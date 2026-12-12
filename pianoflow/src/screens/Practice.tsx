@@ -1,0 +1,177 @@
+import { useEffect, useState } from 'react';
+import { Cover, Icon, Stars, ugUrl } from '../components/ui';
+import { ChordSheet, LyricsView, SheetEditor } from '../components/sheet';
+import { saveSheet, setStatus, setTranspose, songById, toggleFav, useApp } from '../lib/store';
+import { fetchLyrics, type Lyrics } from '../lib/lyrics';
+import { uniqueChords, sheetChords } from '../lib/chordpro';
+import * as sp from '../lib/spotify';
+import { cycleLoop, fmt, playTrack, positionNow, seekBy, seekTo, setTrack, togglePlay, usePlayer, useTicker, clearError } from '../lib/player';
+
+function PlayerCard({ track, go }: { track: sp.Track | null; go: (t: string) => void }) {
+  useTicker(500);
+  const p = usePlayer();
+  const connected = sp.isConnected();
+  const mine = !!track && p.st?.trackId === track.id;
+  const playing = mine && !!p.st?.playing;
+  const pos = mine ? positionNow() : 0;
+  const dur = track?.durationMs || 1;
+  if (!connected) return (
+    <div className="card player-card">
+      <p className="small">Connecte Spotify pour lancer la chanson pendant que tu restes ici.</p>
+      <button className="btn cyan" onClick={() => go('settings')}><Icon n="spotify" size={18} /> Connecter Spotify</button>
+    </div>
+  );
+  return (
+    <div className="card player-card">
+      <div className="prog" onClick={e => { if (!mine) return; const r = e.currentTarget.getBoundingClientRect(); seekTo(((e.clientX - r.left) / r.width) * dur); }}>
+        <i style={{ width: `${(pos / dur) * 100}%` }} />
+        {mine && p.loopA !== null && <u style={{ left: `${(p.loopA / dur) * 100}%`, width: p.loopB !== null ? `${((p.loopB - p.loopA) / dur) * 100}%` : '3px' }} />}
+      </div>
+      <div className="row small"><span>{fmt(pos)}</span><span>{track ? fmt(dur) : '--:--'}</span></div>
+      <div className="transport">
+        <button className="iconbtn lg" onClick={() => seekBy(-10000)} disabled={!mine} aria-label="Reculer de 10 secondes"><Icon n="back10" size={28} /></button>
+        <button className="btn pink playbtn" disabled={!track || p.busy} onClick={() => (mine ? togglePlay() : track && playTrack(track))} aria-label={playing ? 'Pause' : 'Lecture'}>
+          <Icon n={playing ? 'pause' : 'play'} size={34} />
+        </button>
+        <button className="iconbtn lg" onClick={() => seekBy(10000)} disabled={!mine} aria-label="Avancer de 10 secondes"><Icon n="fwd10" size={28} /></button>
+        <button className={'iconbtn lg loopbtn' + (p.loopA !== null ? ' on' : '')} onClick={cycleLoop} disabled={!mine} aria-label="Boucle A-B">
+          <Icon n="loop" size={24} /><small>{p.loopA === null ? 'A-B' : p.loopB === null ? 'B ?' : 'ON'}</small>
+        </button>
+      </div>
+      {mine && p.loopA !== null && <p className="small center">{p.loopB === null ? 'Point A posé. Touche encore la boucle pour poser B.' : `Boucle ${fmt(p.loopA)} → ${fmt(p.loopB)}. Touche encore pour l'enlever.`}</p>}
+      {!track && <p className="small center">Chanson introuvable sur Spotify.</p>}
+      {p.error && (
+        <div className="err">
+          <span>{p.error}</span>
+          <div className="btnrow">
+            {/Ouvre l'app Spotify/.test(p.error) && <button className="btn lime sm" onClick={() => { clearError(); sp.openSpotifyApp(); }}>Ouvrir Spotify</button>}
+            <button className="btn ghost sm" onClick={clearError}>OK</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Practice({ go, train }: { go: (t: string) => void; train: (chords: string[], title: string) => void }) {
+  const s = useApp();
+  const song = songById(s, s.currentId);
+  const [track, setTrk] = useState<sp.Track | null>(null);
+  const [lyrics, setLyrics] = useState<Lyrics | null | 'loading'>(null);
+  const [view, setView] = useState<'chords' | 'lyrics'>('chords');
+  const [edit, setEdit] = useState(false);
+  const [stand, setStand] = useState(false);
+  const [size, setSize] = useState(1);
+  const p = usePlayer();
+
+  useEffect(() => {
+    setTrk(null); setLyrics(null);
+    if (!song) return;
+    let dead = false;
+    const cached = sp.cachedTrack(song.id);
+    if (cached) { setTrk(cached); setTrack(cached); }
+    else if (sp.isConnected()) sp.findTrack(song.id, song.title, song.artist).then(t => { if (!dead) { setTrk(t); setTrack(t); } }).catch(() => {});
+    if (song.lang !== 'inst') {
+      setLyrics('loading');
+      fetchLyrics(song.artist.split(',')[0], song.title, cached ? cached.durationMs / 1000 : undefined).then(l => { if (!dead) setLyrics(l); });
+    }
+    return () => { dead = true; };
+  }, [song?.id]);
+
+  useEffect(() => {
+    if (!stand) return;
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    return () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  }, [stand]);
+
+  if (!song) return (
+    <div className="screen center-screen">
+      <div className="card empty-card">
+        <Icon n="piano" size={56} />
+        <h2>Aucune chanson choisie</h2>
+        <p>Choisis une chanson dans Découvrir pour commencer à pratiquer.</p>
+        <button className="btn pink big" onClick={() => go('discover')}>Découvrir</button>
+      </div>
+    </div>
+  );
+
+  const sheet = s.sheets[song.id] || '';
+  const tr = s.transpose[song.id] || 0;
+  const fav = s.favorites.includes(song.id);
+  const st = s.status[song.id];
+  const chords = sheet ? uniqueChords(sheet, tr) : [];
+  const lyricsText = lyrics && lyrics !== 'loading' ? (lyrics.plain || (lyrics.synced || []).map(l => l.text).join('\n')) : '';
+  const trackActive = !!track && p.st?.trackId === track.id;
+
+  return (
+    <div className="screen">
+      <section className="song-hero">
+        <Cover song={song} big />
+        <div className="sh-info">
+          <h1 className="sh-title">{song.title}</h1>
+          <p className="sh-artist">{song.artist}</p>
+          <div className="sh-meta">{song.year > 1900 && <span>{song.year}</span>}<span>{song.genre}</span><Stars n={song.level} />{song.top100 && <i className="badge">TOP 100</i>}</div>
+          <div className="btnrow">
+            <button className={'iconbtn fav' + (fav ? ' on' : '')} onClick={() => toggleFav(song.id)} aria-label="Favori"><Icon n="heart" /></button>
+            <button className={'segb' + (st === 'learning' ? ' on' : '')} onClick={() => setStatus(song.id, st === 'learning' ? null : 'learning')}>En cours</button>
+            <button className={'segb' + (st === 'learned' ? ' on' : '')} onClick={() => setStatus(song.id, st === 'learned' ? null : 'learned')}><Icon n="check" size={14} /> Appris</button>
+          </div>
+        </div>
+      </section>
+
+      <PlayerCard track={track} go={go} />
+
+      <div className="seg viewseg">
+        <button className={'segb' + (view === 'chords' ? ' on' : '')} onClick={() => setView('chords')}>Accords</button>
+        <button className={'segb' + (view === 'lyrics' ? ' on' : '')} onClick={() => setView('lyrics')}>Paroles</button>
+      </div>
+
+      {view === 'chords' && (
+        <section className={'card sheet-card' + (stand ? ' stand' : '')}>
+          {sheet ? <>
+            <div className="sheet-tools">
+              <div className="tool"><span className="small">Ton</span>
+                <button className="iconbtn sm" onClick={() => setTranspose(song.id, tr - 1)} aria-label="Descendre d'un demi-ton"><Icon n="minus" size={16} /></button>
+                <b className="tval">{tr > 0 ? '+' + tr : tr}</b>
+                <button className="iconbtn sm" onClick={() => setTranspose(song.id, tr + 1)} aria-label="Monter d'un demi-ton"><Icon n="plus" size={16} /></button>
+              </div>
+              <div className="tool"><span className="small">Taille</span>
+                <button className="iconbtn sm" onClick={() => setSize(x => Math.max(0.7, x - 0.1))} aria-label="Plus petit">A-</button>
+                <button className="iconbtn sm" onClick={() => setSize(x => Math.min(2, x + 0.1))} aria-label="Plus grand">A+</button>
+              </div>
+              <button className="iconbtn" onClick={() => setEdit(true)} aria-label="Modifier les accords"><Icon n="edit" /></button>
+              <button className="iconbtn" onClick={() => setStand(!stand)} aria-label={stand ? 'Quitter le mode pupitre' : 'Mode pupitre'}><Icon n={stand ? 'close' : 'expand'} /></button>
+            </div>
+            <div className="pills">{chords.map(c => <span key={c} className="pill">{c}</span>)}</div>
+            <ChordSheet src={sheet} transpose={tr} size={size * (stand ? 1.3 : 1)} />
+            {stand && <div className="stand-bar"><button className="btn pink sm" onClick={() => togglePlay()}><Icon n={p.st?.playing ? 'pause' : 'play'} size={16} /></button><button className="btn ghost sm" onClick={() => seekBy(-10000)}>-10 s</button><button className="btn ghost sm" onClick={cycleLoop}>A-B</button></div>}
+            {!stand && <div className="btnrow" style={{ marginTop: 16 }}>
+              <button className="btn fire" onClick={() => train(sheetChords(sheet, tr), song.title)}><Icon n="bolt" size={18} /> Entraîner ces accords</button>
+              <a className="btn ghost sm" href={ugUrl(song)} target="_blank" rel="noreferrer"><Icon n="guitar" size={16} /> Ultimate Guitar</a>
+            </div>}
+          </> : (
+            <div className="nosheet">
+              <h2>Ajoute les accords</h2>
+              <p className="small">Ouvre la chanson dans Ultimate Guitar avec ton abonnement, copie la tab, puis colle-la ici : je la convertis automatiquement (accords alignés, transposables et jouables dans Chord Rush).</p>
+              <div className="btnrow">
+                <a className="btn cyan" href={ugUrl(song)} target="_blank" rel="noreferrer"><Icon n="guitar" size={18} /> Ouvrir dans Ultimate Guitar</a>
+                <button className="btn pink" onClick={() => setEdit(true)}><Icon n="edit" size={18} /> Coller / écrire les accords</button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {view === 'lyrics' && (
+        <section className="card">
+          {song.lang === 'inst' ? <p className="empty">Morceau instrumental : pas de paroles.</p>
+            : lyrics === 'loading' ? <p className="empty">Chargement des paroles…</p>
+              : lyrics ? <LyricsView lyrics={lyrics} trackActive={trackActive} />
+                : <p className="empty">Paroles introuvables pour cette chanson. Tu peux les coller avec les accords.</p>}
+        </section>
+      )}
+
+      {edit && <SheetEditor initial={sheet} title={song.title} lyricsSeed={lyricsText} onSave={t => saveSheet(song.id, t)} onClose={() => setEdit(false)} />}
+    </div>
+  );
+}
