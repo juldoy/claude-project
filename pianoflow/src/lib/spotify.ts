@@ -68,8 +68,15 @@ async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T
   if (r.status === 404 && path.startsWith('/me/player')) throw new SpotifyError('no_device', 'Ouvre l\'app Spotify sur ton téléphone, puis réessaie.');
   if (r.status === 403 && path.startsWith('/me/player')) throw new SpotifyError('premium', 'Spotify Premium est requis pour lancer la musique.');
   if (!r.ok) throw new SpotifyError('http', 'Erreur Spotify ' + r.status);
+  return parseBody<T>(r);
+}
+
+/** Player commands may answer 200 with a plain-text body: only parse real JSON. */
+export async function parseBody<T>(r: Response): Promise<T | null> {
+  if (!(r.headers.get('content-type') || '').includes('json')) return null;
   const txt = await r.text();
-  return txt ? (JSON.parse(txt) as T) : null;
+  if (!txt) return null;
+  try { return JSON.parse(txt) as T; } catch { return null; }
 }
 
 export interface Track { id: string; uri: string; name: string; artist: string; album: string; image: string; imageSmall: string; durationMs: number; year: number }
