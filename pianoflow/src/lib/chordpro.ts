@@ -1,4 +1,5 @@
 import { parseChord, transposeChord } from '../chordrush/theory';
+import { DISP as FLATS, NS as SHARPS } from '../chordrush/theory';
 
 export interface Segment { chord: string; text: string }
 export type SheetLine =
@@ -115,4 +116,114 @@ export function normalizeSheet(input: string): string {
     if (m.some(x => parseChord(x.slice(1, -1)))) return input.trim();
   }
   return ugToChordPro(input);
+}
+
+/* ---------- Touch chord placer model ---------- */
+
+/** Marks a word piece glued to the previous one (chord in the middle of a word). */
+export const GLUE = '\u2060';
+
+export type PLine =
+  | { kind: 'section'; label: string }
+  | { kind: 'line'; words: string[]; chords: (string | null)[]; t?: number };
+
+const SHARP_MAJ = [7, 2, 9, 4, 11, 6];
+const SHARP_MIN = [4, 11, 6, 1, 8];
+/** The 7 chords of a key (natural minor for minor keys), spelled with sharps or flats like the key. */
+export function diatonicChords(root: number, minor: boolean): string[] {
+  const names = (minor ? SHARP_MIN : SHARP_MAJ).includes(root) ? SHARPS : FLATS;
+  const steps = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+  const qual = minor ? ['m', 'dim', '', 'm', 'm', '', ''] : ['', 'm', 'm', '', '', 'm', 'dim'];
+  return steps.map((s, i) => names[(root + s) % 12] + qual[i]);
+}
+export const keyName = (root: number, minor: boolean) => ((minor ? SHARP_MIN : SHARP_MAJ).includes(root) ? SHARPS : FLATS)[root] + (minor ? 'm' : '');
+
+/** Lyrics text (one line per lyric line) to editable lines. */
+export function lyricsToLines(rows: { text: string; t?: number }[]): PLine[] {
+  return rows.map(r => {
+    const words = r.text.trim() ? r.text.trim().split(/\s+/) : [];
+    return { kind: 'line' as const, words, chords: words.map(() => null), t: r.t };
+  });
+}
+
+/** ChordPro to editable lines: each chord attaches to the word that follows it ('' = chord without lyric). */
+export function fromChordPro(src: string): PLine[] {
+  const out: PLine[] = [];
+  for (const l of parseChordPro(src)) {
+    if (l.kind === 'section') { out.push(l); continue; }
+    if (l.kind === 'empty') { out.push({ kind: 'line', words: [], chords: [] }); continue; }
+    const words: string[] = [], chords: (string | null)[] = [];
+    for (const s of l.segs) {
+      const ws = s.text.split(/\s+/);
+      const glued = words.length > 0 && s.text !== '' && !/^\s/.test(s.text);
+      ws.forEach((w, i) => {
+        if (i === 0 && s.chord) { words.push(glued ? GLUE + w : w); chords.push(s.chord); }
+        else if (i === 0 && glued && w) { words[words.length - 1] += w; }
+        else if (w) { words.push(w); chords.push(null); }
+      });
+    }
+    out.push({ kind: 'line', words, chords });
+  }
+  return out;
+}
+
+export function toChordPro(lines: PLine[]): string {
+  return lines.map(l => {
+    if (l.kind === 'section') return `{c: ${l.label}}`;
+    return l.words.map((w, i) => (i && !w.startsWith(GLUE) ? ' ' : '') + (l.chords[i] ? `[${l.chords[i]}]` : '') + w.replace(GLUE, '')).join('').replace(/\s+$/, '');
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Set (or clear with null) the chord on a word; returns a new array. */
+export function placeChordAt(lines: PLine[], li: number, wi: number, chord: string | null): PLine[] {
+  return lines.map((l, i) => {
+    if (i !== li || l.kind !== 'line') return l;
+    const chords = [...l.chords];
+    chords[wi] = chord;
+    return { ...l, chords };
+  });
+}
+
+/** Append a chord to the last chord-only line of the grid (creating it if needed). */
+export function appendGridChord(lines: PLine[], chord: string): PLine[] {
+  const out = [...lines];
+  const last = out[out.length - 1];
+  if (last && last.kind === 'line' && last.words.every(w => w === '') && last.words.length < 8) {
+    out[out.length - 1] = { ...last, words: [...last.words, ''], chords: [...last.chords, chord] };
+  } else out.push({ kind: 'line', words: [''], chords: [chord] });
+  return out;
+}
+export function undoGrid(lines: PLine[]): PLine[] {
+  const out = [...lines];
+  const last = out[out.length - 1];
+  if (!last) return out;
+  if (last.kind === 'section' || last.words.length <= 1) out.pop();
+  else out[out.length - 1] = { ...last, words: last.words.slice(0, -1), chords: last.chords.slice(0, -1) };
+  return out;
+}
+
+/** Copy timestamps of synced lyrics onto lines whose text matches, in order. */
+export function attachTimes(lines: PLine[], synced: { t: number; text: string }[]): PLine[] {
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  let k = 0;
+  return lines.map(l => {
+    if (l.kind !== 'line' || !l.words.some(Boolean)) return l;
+    const txt = norm(l.words.join('').replace(/\u2060/g, ''));
+    for (let j = k; j < Math.min(synced.length, k + 6); j++) {
+      if (norm(synced[j].text) === txt) { k = j + 1; return { ...l, t: synced[j].t }; }
+    }
+    return l;
+  });
+}
+
+/** Where to put a chord tapped at time ms: [line index, word index] estimated within the current lyric line. */
+export function chordAtTime(lines: PLine[], ms: number): [number, number] | null {
+  const timed = lines.map((l, i) => ({ l, i })).filter(x => x.l.kind === 'line' && x.l.t !== undefined && x.l.words.length) as { l: Extract<PLine, { kind: 'line' }>; i: number }[];
+  let cur = -1;
+  for (let j = 0; j < timed.length; j++) if (timed[j].l.t! <= ms) cur = j;
+  if (cur < 0) return timed.length ? [timed[0].i, 0] : null;
+  const { l, i } = timed[cur];
+  const end = timed[cur + 1]?.l.t ?? l.t! + 4000;
+  const frac = Math.max(0, Math.min(0.999, (ms - l.t!) / Math.max(1, end - l.t!)));
+  return [i, Math.floor(frac * l.words.length)];
 }

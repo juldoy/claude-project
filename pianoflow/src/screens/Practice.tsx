@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Cover, Icon, Stars, ugUrl } from '../components/ui';
-import { ChordSheet, LyricsView, SheetEditor } from '../components/sheet';
+import { ChordSheet, LyricsView } from '../components/sheet';
+import { ChordPlacer } from '../components/ChordPlacer';
+import { PROGRESSIONS } from '../data/progressions';
 import { saveSheet, setStatus, setTranspose, songById, toggleFav, useApp } from '../lib/store';
 import { fetchLyrics, type Lyrics } from '../lib/lyrics';
 import { uniqueChords, sheetChords } from '../lib/chordpro';
@@ -100,7 +102,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
   const fav = s.favorites.includes(song.id);
   const st = s.status[song.id];
   const chords = sheet ? uniqueChords(sheet, tr) : [];
-  const lyricsText = lyrics && lyrics !== 'loading' ? (lyrics.plain || (lyrics.synced || []).map(l => l.text).join('\n')) : '';
+  const grid = PROGRESSIONS[song.id];
   const trackActive = !!track && p.st?.trackId === track.id;
 
   return (
@@ -151,12 +153,22 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
             </div>}
           </> : (
             <div className="nosheet">
-              <h2>Ajoute les accords</h2>
-              <p className="small">Ouvre la chanson dans Ultimate Guitar avec ton abonnement, copie la tab, puis colle-la ici : je la convertis automatiquement (accords alignés, transposables et jouables dans Chord Rush).</p>
-              <div className="btnrow">
-                <a className="btn cyan" href={ugUrl(song)} target="_blank" rel="noreferrer"><Icon n="guitar" size={18} /> Ouvrir dans Ultimate Guitar</a>
-                <button className="btn pink" onClick={() => setEdit(true)}><Icon n="edit" size={18} /> Coller / écrire les accords</button>
-              </div>
+              {grid ? <>
+                <div className="kicker">Grille suggérée · tonalité {grid.key}</div>
+                {grid.sections.map(([name, seq]) => (
+                  <div key={name} className="gsec"><span className="small">{name}</span><div className="pills">{seq.split(/\s+/).map((c, i) => <span key={i} className="pill">{c}</span>)}</div></div>
+                ))}
+                <p className="small">Grille principale simplifiée, à vérifier à l'oreille.</p>
+                <div className="btnrow">
+                  <button className="btn fire" onClick={() => train(grid.sections.flatMap(x => x[1].split(/\s+/)), song.title)}><Icon n="bolt" size={18} /> Entraîner dans Chord Rush</button>
+                  <button className="btn pink" onClick={() => setEdit(true)}><Icon n="edit" size={18} /> Placer sur les paroles</button>
+                </div>
+              </> : <>
+                <h2>Ajoute les accords</h2>
+                <p className="small">Choisis la tonalité, puis touche les accords et les mots des paroles. Si la chanson joue, tu peux aussi les taper au rythme de la musique.</p>
+                <button className="btn pink big" onClick={() => setEdit(true)}><Icon n="edit" size={20} /> Ajouter les accords</button>
+              </>}
+              <a className="btn ghost sm" href={ugUrl(song)} target="_blank" rel="noreferrer"><Icon n="guitar" size={16} /> Voir sur Ultimate Guitar</a>
             </div>
           )}
         </section>
@@ -171,7 +183,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
         </section>
       )}
 
-      {edit && <SheetEditor initial={sheet} title={song.title} lyricsSeed={lyricsText} onSave={t => saveSheet(song.id, t)} onClose={() => setEdit(false)} />}
+      {edit && <ChordPlacer title={song.title} initial={sheet} lyrics={lyrics === 'loading' ? null : lyrics} grid={grid} trackActive={trackActive} onSave={t => saveSheet(song.id, t)} onClose={() => setEdit(false)} />}
     </div>
   );
 }

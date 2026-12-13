@@ -106,10 +106,10 @@ code{background:#0d0829;border:1px solid var(--line);border-radius:6px;padding:1
 .tval{font:18px var(--disp);min-width:28px;text-align:center;color:var(--amber)}
 .sheet{font-family:var(--body);line-height:1.15;overflow-x:auto}
 .sheet-line{display:flex;flex-wrap:wrap;align-items:flex-end;margin:0 0 10px}
-.seg{display:inline-flex;flex-direction:column;white-space:pre}
-.seg b{font:700 .95em var(--body);color:var(--cyan);text-shadow:0 0 10px rgba(18,230,255,.6);min-height:1.2em;padding-right:4px}
-.seg:not(.has) b{visibility:hidden}
-.seg span{font-size:1.05em;color:var(--fg)}
+.cseg{display:inline-flex;flex-direction:column;white-space:pre}
+.cseg b{font:700 .95em var(--body);color:var(--cyan);text-shadow:0 0 10px rgba(18,230,255,.6);min-height:1.2em;padding-right:4px}
+.cseg:not(.has) b{visibility:hidden}
+.cseg span{font-size:1.05em;color:var(--fg)}
 .sheet-sec{font:.85em var(--disp);color:var(--pink);letter-spacing:.06em;margin:14px 0 6px;text-transform:uppercase;text-shadow:0 0 12px var(--pink)}
 .sheet-gap{height:10px}
 .sheet-card.stand{position:fixed;inset:0;z-index:80;border-radius:0;overflow-y:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 18px 110px}
@@ -168,3 +168,40 @@ code{background:#0d0829;border:1px solid var(--line);border-radius:6px;padding:1
 .bg,.grid{z-index:-1}
 .wrap.app{z-index:auto}
 .cr-root #inSeg{display:grid;grid-template-columns:repeat(3,1fr)}
+
+/* chord placer */
+.placer-tabs{flex-wrap:nowrap;margin:4px 0 10px}.placer-tabs .segb{flex:1;padding:9px 6px;font-size:13px}
+.palette{position:sticky;top:-18px;z-index:2;margin:0 -18px;padding:10px 18px 8px;background:linear-gradient(180deg,var(--panel) 85%,rgba(26,19,66,0));display:flex;flex-direction:column;gap:8px}
+.keyrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.keyrow select{width:auto;padding:6px 10px;font-size:15px}
+.seg.mini .segb{padding:6px 10px;font-size:12px}
+.keyname{font:18px var(--disp);color:var(--amber);text-shadow:0 0 10px var(--amber);margin-left:auto}
+.pchords{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px}
+.pchords::-webkit-scrollbar{display:none}
+.pchord{appearance:none;flex:none;min-width:58px;height:48px;padding:0 12px;border-radius:14px;cursor:pointer;font:17px var(--disp);color:#fff;border:0;
+  background:linear-gradient(180deg,#6cf2ff,#0fb8d6);color:#03242b;box-shadow:0 4px 0 #066a7e,0 8px 16px -6px #0fb8d6;transition:transform .06s}
+.pchord:active{transform:translateY(3px);box-shadow:0 1px 0 #066a7e}
+.pchord.extra{background:linear-gradient(180deg,#c49bff,#7a45f0);color:#fff;box-shadow:0 4px 0 #3d1a99,0 8px 16px -6px #7a45f0}
+.pchord.add,.pchord.tool{background:#251c5e;color:var(--fg);box-shadow:0 4px 0 #120d34;font:600 14px var(--body)}
+.pchord.on{background:linear-gradient(180deg,#ff63b5,#ff2d95);color:#fff;box-shadow:0 4px 0 #9b0b57,0 0 22px var(--pink);transform:translateY(-2px)}
+.picker{display:flex;flex-direction:column;gap:6px;background:rgba(10,6,30,.6);border:1px solid var(--line);border-radius:14px;padding:10px}
+.picker .chips{margin:0}
+.placer-help{margin:0;color:var(--cyan)}
+.placer{padding:8px 0}
+.pline{display:flex;flex-wrap:wrap;gap:2px 6px;margin-bottom:10px;padding:4px;border-radius:10px;transition:background .2s}
+.pline.now{background:rgba(255,45,149,.15);box-shadow:inset 3px 0 0 var(--pink)}
+.pword{appearance:none;border:0;background:none;color:var(--fg);display:inline-flex;flex-direction:column;align-items:flex-start;padding:2px 3px;border-radius:8px;cursor:pointer;font:17px var(--body);min-width:22px}
+.pword b{font:700 14px var(--body);color:var(--cyan);text-shadow:0 0 8px rgba(18,230,255,.6);min-height:18px}
+.pword:active,.pword:hover{background:rgba(143,91,255,.25)}
+.pword.has span{text-decoration:underline;text-decoration-color:var(--cyan);text-underline-offset:4px}
+.pword.glued{margin-left:-6px}
+.gridview{display:flex;flex-direction:column;gap:10px;padding:6px 0}
+.gridview .chips{margin:0}
+.gridlines .pills{margin:4px 0}
+.placer-save{position:sticky;bottom:-18px;background:var(--deep);margin:0 -18px -18px;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px))}
+.gsec{display:flex;flex-direction:column;align-items:center}
+.nosheet .pills{justify-content:center}
+.pill,.pchord{font-family:var(--body)!important;font-weight:700}
+.pchord{font-size:18px}
+.seg.mini{flex-wrap:nowrap}
+.cseg b{padding-right:.6em}
