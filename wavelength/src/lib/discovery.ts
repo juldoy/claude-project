@@ -45,16 +45,14 @@ export async function pickGenreTrack(
   const pool = [...genre.artists];
   for (let attempt = 0; attempt < 6 && pool.length; attempt++) {
     const artist = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    const offset = Math.floor(rng() * 3) * 10; // 0, 10 ou 20 : les titres les plus connus d'abord
-    let tracks = await search(`artist:"${artist}"`, 10, offset);
-    if (!tracks.length && offset) tracks = await search(`artist:"${artist}"`, 10, 0);
-    const fresh = tracks.filter(
-      (t) =>
-        byArtist(t, artist) &&
-        !EXCLUDED.test(t.name) &&
-        !seen.has(songKey(t.name, t.artists)),
-    );
-    if (fresh.length) return { track: fresh[Math.floor(rng() * fresh.length)], artist };
+    // Les titres les plus populaires de l'artiste d'abord ; la page suivante seulement s'ils ont déjà été vus.
+    for (const offset of [0, 10]) {
+      const tracks = await search(`artist:"${artist}"`, 10, offset);
+      const fresh = tracks
+        .filter((t) => byArtist(t, artist) && !EXCLUDED.test(t.name) && !seen.has(songKey(t.name, t.artists)))
+        .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+      if (fresh.length) return { track: fresh[Math.floor(rng() * Math.min(4, fresh.length))], artist };
+    }
   }
   return null;
 }
@@ -109,6 +107,7 @@ export async function nextSuggestion(mode: Mode, extraSeen: string[] = []): Prom
       weeks: e.weeks,
       peakDate: e.peakDate,
       peakWeeks: e.peakWeeks,
+      debut: e.debut,
       source: 'billboard',
       modeLabel: label,
       track: loggedIn ? ((await resolveTrack(e)) ?? undefined) : undefined,

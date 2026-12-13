@@ -38,6 +38,18 @@ describe('suggestions par style', () => {
     expect(res?.track.name).toBe('September');
   });
 
+  it('choisit parmi les titres les plus populaires de l’artiste', async () => {
+    const pops = [10, 90, 20, 80, 30, 70, 40, 60];
+    const search = async (q: string) => {
+      const artist = q.match(/artist:"(.+)"/)![1];
+      return pops.map((p) => ({ ...t(`Song ${p}`, artist), popularity: p }));
+    };
+    for (let i = 0; i < 30; i++) {
+      const res = (await pickGenreTrack(classic, new Set(), search))!;
+      expect(res.track.popularity).toBeGreaterThanOrEqual(60);
+    }
+  });
+
   it('ne répète pas une chanson déjà vue et essaie un autre artiste', async () => {
     const seen = new Set<string>();
     const search = async (q: string) => {

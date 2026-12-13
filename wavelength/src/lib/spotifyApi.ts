@@ -11,6 +11,8 @@ export type TrackLite = {
   durationMs: number;
   year?: number;
   releaseDate?: string;
+  /** 0–100, quand Spotify le fournit. */
+  popularity?: number;
 };
 
 export type Me = { id: string; display_name: string; product?: string; images?: { url: string }[] };
@@ -55,6 +57,7 @@ type RawTrack = {
   uri: string;
   name: string;
   duration_ms: number;
+  popularity?: number;
   external_urls: { spotify: string };
   artists: { name: string }[];
   album: { name: string; release_date?: string; images: { url: string; width: number }[] };
@@ -71,6 +74,7 @@ const toLite = (t: RawTrack): TrackLite => ({
   durationMs: t.duration_ms,
   year: t.album.release_date ? Number(t.album.release_date.slice(0, 4)) : undefined,
   releaseDate: t.album.release_date,
+  popularity: t.popularity,
 });
 
 export const getMe = () => api<Me>('/me');

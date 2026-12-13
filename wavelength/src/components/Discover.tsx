@@ -8,6 +8,7 @@ import { togglePlay } from '../lib/player';
 import { modeLabel } from '../lib/suggest';
 import { useStore, type Suggestion } from '../store/useStore';
 import { Cover } from './Cover';
+import { SongInfo } from './SongInfo';
 import { usePlayback } from './usePlayback';
 
 function SwipeCard({ s, onSwipe, playing }: { s: Suggestion; onSwipe: (dir: 'left' | 'right') => void; playing: boolean }) {
@@ -225,7 +226,7 @@ export function Discover() {
                 <p className="mb-3 text-xs font-semibold uppercase tracking-[0.3em] text-white/50">{current.modeLabel}</p>
                 <h2 className="font-display text-3xl leading-tight font-extrabold sm:text-4xl">{current.track?.name ?? current.title}</h2>
                 <p className="mt-2 text-lg text-white/75">{current.track?.artists ?? current.artist}</p>
-                <SongStats s={current} />
+                <SongInfo s={current} />
                 <div className="mt-6 flex flex-wrap justify-center gap-3 md:justify-start">
                   {me && current.track && (
                     <button onClick={() => addToWavelengthPlaylist(current)} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
@@ -242,57 +243,6 @@ export function Discover() {
           </AnimatePresence>
         </div>
       </div>
-    </div>
-  );
-}
-
-const THIS_YEAR = new Date().getFullYear();
-const fmtDuration = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
-
-function fmtRelease(d?: string) {
-  if (!d) return null;
-  if (d.length < 10) return d.slice(0, 4);
-  return new Date(`${d}T12:00:00`).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-/** Fiche de la chanson : chiffres clés Billboard et Spotify. */
-function SongStats({ s }: { s: Suggestion }) {
-  const year = s.year ?? s.track?.year;
-  const age = year ? THIS_YEAR - year : null;
-  const stats: { label: string; value: string; gold?: boolean; sub?: string }[] = [];
-  if (s.peak) {
-    const when = s.peakDate ? fmtRelease(s.peakDate) : null;
-    const dur = s.peakWeeks ? `${s.peakWeeks} semaine${s.peakWeeks > 1 ? 's' : ''} au sommet` : null;
-    stats.push({ label: 'Sommet Billboard', value: s.peak === 1 ? 'N°1' : `#${s.peak}`, gold: s.peak === 1, sub: [when && `Atteint le ${when}`, dur].filter(Boolean).join('\n') });
-  }
-  if (s.rank) stats.push({ label: `Rang de l’année ${s.year}`, value: `#${s.rank}` });
-  if (s.weeks) stats.push({ label: 'Semaines au Hot 100', value: String(s.weeks) });
-  if (s.track?.durationMs) stats.push({ label: 'Durée', value: fmtDuration(s.track.durationMs) });
-  if (year && stats.length < 4) stats.push({ label: age ? `Il y a ${age} ans` : 'Cette année', value: String(year) });
-
-  const release = fmtRelease(s.track?.releaseDate);
-  return (
-    <div className="mt-5">
-      {stats.length > 0 && (
-        <div className="grid grid-cols-2 gap-2.5">
-          {stats.slice(0, 4).map((st) => (
-            <div key={st.label} className={`rounded-2xl p-3.5 text-left ${st.gold ? 'bg-gradient-to-br from-amber-300 to-orange-500 text-black' : 'glass'}`}>
-              <p className="font-display text-2xl font-extrabold leading-none">{st.value}</p>
-              <p className={`mt-1.5 text-xs font-medium ${st.gold ? 'text-black/70' : 'text-white/55'}`}>{st.label}</p>
-              {st.sub && <p className={`mt-1 whitespace-pre-line text-[11px] leading-snug font-semibold ${st.gold ? 'text-black/80' : 'text-white/75'}`}>{st.sub}</p>}
-            </div>
-          ))}
-        </div>
-      )}
-      {(s.track?.album || release) && (
-        <div className="glass mt-2.5 flex items-center gap-3 rounded-2xl p-3 text-left">
-          {s.track?.image && <img src={s.track.image} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />}
-          <div className="min-w-0">
-            {s.track?.album && <p className="truncate text-sm font-semibold">{s.track.album}</p>}
-            {release && <p className="text-xs text-white/55">Sortie : {release}</p>}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

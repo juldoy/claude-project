@@ -15,6 +15,7 @@ export type Suggestion = {
   weeks?: number;
   peakDate?: string;
   peakWeeks?: number;
+  debut?: string;
   source: 'billboard' | 'genre';
   modeLabel: string;
   track?: TrackLite;

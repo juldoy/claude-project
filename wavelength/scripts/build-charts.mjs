@@ -10,12 +10,13 @@ const weeks = input
 
 // points[clé][année] = somme de (101 - position) ; peak[clé] = meilleure position
 const songs = new Map();
-for (const week of weeks) {
+for (const [wi, week] of weeks.entries()) {
   const year = Number(week.date.slice(0, 4));
   for (const e of week.data) {
     const key = `${e.song}\u0000${e.artist}`;
     let s = songs.get(key);
-    if (!s) songs.set(key, (s = { song: e.song, artist: e.artist, peak: 101, peakDate: '', peakWeeks: 0, weeks: 0, pts: {} }));
+    if (!s) songs.set(key, (s = { song: e.song, artist: e.artist, peak: 101, peakDate: '', peakWeeks: 0, weeks: 0, pts: {}, debut: week.date, debutIdx: wi, run: [] }));
+    s.run[wi - s.debutIdx] = e.this_week; // parcours semaine par semaine
     if (e.this_week < s.peak) {
       s.peak = e.this_week;
       s.peakDate = week.date; // 1re semaine au sommet (les semaines sont en ordre chronologique)
@@ -34,10 +35,15 @@ for (const s of songs.values()) {
 }
 
 const out = {};
+const runs = {};
 for (const [year, list] of Object.entries(byYear)) {
   list.sort((a, b) => b.score - a.score);
-  // [titre, artiste, rang annuel, meilleure position, semaines au palmarès, date du sommet, semaines au sommet]
-  out[year] = list.slice(0, 100).map((s, i) => [s.song, s.artist, i + 1, s.peak, s.weeks, s.peakDate, s.peakWeeks]);
+  const top = list.slice(0, 100);
+  // [titre, artiste, rang annuel, meilleure position, semaines au palmarès, date du sommet, semaines au sommet, date d'entrée]
+  out[year] = top.map((s, i) => [s.song, s.artist, i + 1, s.peak, s.weeks, s.peakDate, s.peakWeeks, s.debut]);
+  // Parcours (positions hebdo depuis l'entrée, 0 = hors palmarès), chargé à la demande.
+  top.forEach((s, i) => (runs[`${year}:${i + 1}`] = Array.from(s.run, (p) => p ?? 0)));
 }
 await writeFile(new URL('../src/data/charts.json', import.meta.url), JSON.stringify(out));
+await writeFile(new URL('../public/runs.json', import.meta.url), JSON.stringify(runs));
 console.log(`Années : ${Object.keys(out).length}, chansons : ${Object.values(out).flat().length}`);
