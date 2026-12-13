@@ -15,8 +15,12 @@ for (const week of weeks) {
   for (const e of week.data) {
     const key = `${e.song}\u0000${e.artist}`;
     let s = songs.get(key);
-    if (!s) songs.set(key, (s = { song: e.song, artist: e.artist, peak: 101, weeks: 0, pts: {} }));
-    s.peak = Math.min(s.peak, e.this_week);
+    if (!s) songs.set(key, (s = { song: e.song, artist: e.artist, peak: 101, peakDate: '', peakWeeks: 0, weeks: 0, pts: {} }));
+    if (e.this_week < s.peak) {
+      s.peak = e.this_week;
+      s.peakDate = week.date; // 1re semaine au sommet (les semaines sont en ordre chronologique)
+      s.peakWeeks = 1;
+    } else if (e.this_week === s.peak) s.peakWeeks++;
     s.weeks = Math.max(s.weeks, e.weeks_on_chart ?? 0);
     s.pts[year] = (s.pts[year] ?? 0) + (101 - e.this_week);
   }
@@ -32,8 +36,8 @@ for (const s of songs.values()) {
 const out = {};
 for (const [year, list] of Object.entries(byYear)) {
   list.sort((a, b) => b.score - a.score);
-  // [titre, artiste, rang annuel, meilleure position, semaines au palmarès]
-  out[year] = list.slice(0, 100).map((s, i) => [s.song, s.artist, i + 1, s.peak, s.weeks]);
+  // [titre, artiste, rang annuel, meilleure position, semaines au palmarès, date du sommet, semaines au sommet]
+  out[year] = list.slice(0, 100).map((s, i) => [s.song, s.artist, i + 1, s.peak, s.weeks, s.peakDate, s.peakWeeks]);
 }
 await writeFile(new URL('../src/data/charts.json', import.meta.url), JSON.stringify(out));
 console.log(`Années : ${Object.keys(out).length}, chansons : ${Object.values(out).flat().length}`);

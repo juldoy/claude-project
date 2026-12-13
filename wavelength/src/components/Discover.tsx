@@ -241,8 +241,12 @@ function fmtRelease(d?: string) {
 function SongStats({ s }: { s: Suggestion }) {
   const year = s.year ?? s.track?.year;
   const age = year ? THIS_YEAR - year : null;
-  const stats: { label: string; value: string; gold?: boolean }[] = [];
-  if (s.peak) stats.push({ label: 'Sommet Billboard', value: s.peak === 1 ? 'N°1' : `#${s.peak}`, gold: s.peak === 1 });
+  const stats: { label: string; value: string; gold?: boolean; sub?: string }[] = [];
+  if (s.peak) {
+    const when = s.peakDate ? fmtRelease(s.peakDate) : null;
+    const dur = s.peakWeeks ? `${s.peakWeeks} semaine${s.peakWeeks > 1 ? 's' : ''} au sommet` : null;
+    stats.push({ label: 'Sommet Billboard', value: s.peak === 1 ? 'N°1' : `#${s.peak}`, gold: s.peak === 1, sub: [when && `Atteint le ${when}`, dur].filter(Boolean).join('\n') });
+  }
   if (s.rank) stats.push({ label: `Rang de l’année ${s.year}`, value: `#${s.rank}` });
   if (s.weeks) stats.push({ label: 'Semaines au Hot 100', value: String(s.weeks) });
   if (s.track?.durationMs) stats.push({ label: 'Durée', value: fmtDuration(s.track.durationMs) });
@@ -257,6 +261,7 @@ function SongStats({ s }: { s: Suggestion }) {
             <div key={st.label} className={`rounded-2xl p-3.5 text-left ${st.gold ? 'bg-gradient-to-br from-amber-300 to-orange-500 text-black' : 'glass'}`}>
               <p className="font-display text-2xl font-extrabold leading-none">{st.value}</p>
               <p className={`mt-1.5 text-xs font-medium ${st.gold ? 'text-black/70' : 'text-white/55'}`}>{st.label}</p>
+              {st.sub && <p className={`mt-1 whitespace-pre-line text-[11px] leading-snug font-semibold ${st.gold ? 'text-black/80' : 'text-white/75'}`}>{st.sub}</p>}
             </div>
           ))}
         </div>

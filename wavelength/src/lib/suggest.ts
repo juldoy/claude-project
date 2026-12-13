@@ -1,7 +1,7 @@
 import charts from '../data/charts.json';
 import { GENRES } from '../data/genres';
 
-export type ChartEntry = { title: string; artist: string; year: number; rank: number; peak: number; weeks: number };
+export type ChartEntry = { title: string; artist: string; year: number; rank: number; peak: number; weeks: number; peakDate: string; peakWeeks: number };
 
 export type Mode =
   | { kind: 'surprise' }
@@ -12,10 +12,10 @@ export type Mode =
   | { kind: 'top100'; year: number }
   | { kind: 'number1'; decade?: number };
 
-const raw = charts as unknown as Record<string, [string, string, number, number, number][]>;
+const raw = charts as unknown as Record<string, [string, string, number, number, number, string, number][]>;
 
 export const ALL: ChartEntry[] = Object.entries(raw).flatMap(([y, list]) =>
-  list.map(([title, artist, rank, peak, weeks]) => ({ title, artist, year: Number(y), rank, peak, weeks })),
+  list.map(([title, artist, rank, peak, weeks, peakDate, peakWeeks]) => ({ title, artist, year: Number(y), rank, peak, weeks, peakDate, peakWeeks })),
 );
 export const YEARS = Object.keys(raw).map(Number).sort((a, b) => a - b);
 export const FIRST_YEAR = YEARS[0];

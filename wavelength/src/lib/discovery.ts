@@ -82,6 +82,8 @@ export async function nextSuggestion(mode: Mode, extraSeen: string[] = []): Prom
       rank: e.rank,
       peak: e.peak,
       weeks: e.weeks,
+      peakDate: e.peakDate,
+      peakWeeks: e.peakWeeks,
       source: 'billboard',
       modeLabel: label,
       track: loggedIn ? ((await resolveTrack(e)) ?? undefined) : undefined,
