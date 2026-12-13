@@ -23,9 +23,15 @@ let deviceId: string | null = null;
 let initPromise: Promise<string | null> | null = null;
 const listeners = new Set<(s: PlayerState) => void>();
 
+/** Fin de morceau détectée par le SDK : il repasse en pause à la position 0 juste après avoir joué. */
+export const isTrackEnd = (prev: PlayerState | null, st: PlayerState) =>
+  Boolean(prev && !prev.paused && prev.position > 0 && st.paused && st.position === 0 && (!prev.uri || prev.uri === st.uri));
+
 export const onPlayerState = (cb: (s: PlayerState) => void) => {
   listeners.add(cb);
-  return () => listeners.delete(cb);
+  return () => {
+    listeners.delete(cb);
+  };
 };
 
 /** Retourne l'id de l'appareil navigateur, ou null si indisponible (pas Premium, etc.). */

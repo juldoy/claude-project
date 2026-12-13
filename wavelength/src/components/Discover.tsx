@@ -1,10 +1,10 @@
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
-import { ArrowLeft, ExternalLink, ListPlus, Loader2, RotateCcw, Shuffle } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ListPlus, Loader2, Radio, RotateCcw, Shuffle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { addToWavelengthPlaylist, playSuggestion, spotifyLink, toggleLike } from '../lib/actions';
+import { RADIO_SIZE, addToWavelengthPlaylist, playSuggestion, spotifyLink, startRadio, toggleLike } from '../lib/actions';
 import { extractColors, hashColors } from '../lib/color';
 import { nextSuggestion } from '../lib/discovery';
-import { togglePlay } from '../lib/player';
+import { isTrackEnd, onPlayerState, togglePlay, type PlayerState } from '../lib/player';
 import { modeLabel } from '../lib/suggest';
 import { useStore, type Suggestion } from '../store/useStore';
 import { Cover } from './Cover';
@@ -117,6 +117,15 @@ export function Discover() {
     started.current = true;
     void advance();
   }, [advance]);
+
+  // Sur ordi (lecteur web), on enchaîne automatiquement à la fin d'une chanson.
+  useEffect(() => {
+    let prev: PlayerState | null = null;
+    return onPlayerState((st) => {
+      if (isTrackEnd(prev, st)) useStore.getState().skip();
+      prev = st;
+    });
+  }, []);
 
   // Bouton « suivante » du mini-lecteur.
   const lastSkip = useRef(skipTick);
@@ -244,6 +253,7 @@ export function Discover() {
                       <ListPlus className="h-4 w-4" /> Ajouter à ma playlist
                     </button>
                   )}
+                  {me && <RadioButton current={current} />}
                   <a href={spotifyLink(current)} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-[#1DB954] px-4 py-2 text-sm font-bold text-black transition hover:scale-105">
                     <ExternalLink className="h-4 w-4" /> Ouvrir dans Spotify
                   </a>
@@ -255,5 +265,34 @@ export function Discover() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Envoie une file de suggestions à l'app Spotify : la musique continue même Wavelength fermée. */
+function RadioButton({ current }: { current: Suggestion }) {
+  const mode = useStore((st) => st.mode);
+  const [progress, setProgress] = useState<number | null>(null);
+  const run = async () => {
+    setProgress(0);
+    await startRadio(mode, current, setProgress);
+    setProgress(null);
+  };
+  return (
+    <button
+      onClick={run}
+      disabled={progress !== null}
+      title="Envoie 25 suggestions à l’app Spotify : elles continuent de jouer même si tu fermes Wavelength"
+      className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15 disabled:opacity-70"
+    >
+      {progress !== null ? (
+        <>
+          <Loader2 className="h-4 w-4 animate-spin" /> Préparation {progress}/{RADIO_SIZE}…
+        </>
+      ) : (
+        <>
+          <Radio className="h-4 w-4" /> Continuer dans Spotify
+        </>
+      )}
+    </button>
   );
 }

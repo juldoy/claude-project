@@ -127,3 +127,9 @@ export const addToPlaylist = (playlistId: string, t: TrackLite) => {
 
 export const playOnDevice = (deviceId: string, uri: string) =>
   api(`/me/player/play?device_id=${deviceId}`, { method: 'PUT', body: JSON.stringify({ uris: [uri] }) });
+
+export type Device = { id: string; is_active: boolean; type: string; name: string };
+export const getDevices = async (): Promise<Device[]> =>
+  ((await api('/me/player/devices')) as { devices?: Device[] } | null)?.devices ?? [];
+export const playUrisOnDevice = (deviceId: string, uris: string[]) =>
+  api(`/me/player/play?device_id=${deviceId}`, { method: 'PUT', body: JSON.stringify({ uris }) });
