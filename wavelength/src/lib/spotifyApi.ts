@@ -10,6 +10,7 @@ export type TrackLite = {
   url: string;
   durationMs: number;
   year?: number;
+  releaseDate?: string;
 };
 
 export type Me = { id: string; display_name: string; product?: string; images?: { url: string }[] };
@@ -69,6 +70,7 @@ const toLite = (t: RawTrack): TrackLite => ({
   url: t.external_urls.spotify,
   durationMs: t.duration_ms,
   year: t.album.release_date ? Number(t.album.release_date.slice(0, 4)) : undefined,
+  releaseDate: t.album.release_date,
 });
 
 export const getMe = () => api<Me>('/me');

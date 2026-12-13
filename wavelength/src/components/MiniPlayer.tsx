@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, Pause, Play, SkipForward, X } from 'lucide-react';
-import { spotifyLink } from '../lib/actions';
+import { ExternalLink, Heart, Pause, Play, SkipForward, X } from 'lucide-react';
+import { playSuggestion, spotifyLink, toggleLike } from '../lib/actions';
 import { pause, seek, togglePlay } from '../lib/player';
 import { useStore } from '../store/useStore';
 import { Cover } from './Cover';
@@ -10,7 +10,7 @@ const fmt = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms %
 
 function Equalizer({ active }: { active: boolean }) {
   return (
-    <div className="flex h-5 items-end gap-[3px]">
+    <div className="flex h-4 shrink-0 items-end gap-[3px]">
       {[0.9, 0.5, 1, 0.7].map((h, i) => (
         <motion.span
           key={i}
@@ -23,95 +23,110 @@ function Equalizer({ active }: { active: boolean }) {
   );
 }
 
+const side = 'grid h-14 w-14 shrink-0 place-items-center rounded-full transition hover:scale-110 active:scale-90';
+
+/** Lecteur unique, collé en bas : toutes les commandes de lecture sont ici. */
 export function MiniPlayer() {
-  const { nowPlaying: s, play, me, view, skip } = useStore();
+  const { nowPlaying, current, play, me, view, skip, liked } = useStore();
   const { isPlaying, position, duration, sdk, uri } = usePlayback();
-  const sdkActive = sdk && s?.track && uri === s.track.uri;
+  const onDiscover = view === 'discover';
+  const s = (onDiscover ? current : null) ?? nowPlaying;
+  if (!s) return <AnimatePresence />;
+
+  const isLoaded = nowPlaying?.key === s.key;
+  const sdkActive = Boolean(sdk && s.track && uri === s.track.uri);
+  const playing = sdkActive && isPlaying;
+  const embed = isLoaded && me && s.track && !sdk; // compte sans Web Playback : lecteur Spotify intégré
+  const isLiked = liked.includes(s.key);
+
+  const onPlay = () => {
+    if (sdkActive) togglePlay();
+    else playSuggestion(s);
+  };
 
   return (
     <AnimatePresence>
-      {s && (
-        <motion.div
-          initial={{ y: 140, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 140, opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-          className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-3xl pb-[env(safe-area-inset-bottom)]"
-        >
-          <div className="glass overflow-hidden rounded-3xl bg-black/50 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.9)]">
-            {sdkActive || !s.track ? (
-              <div className="flex items-center gap-3 p-3">
-                <Cover s={s} className="h-12 w-12 shrink-0 rounded-xl" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <Equalizer active={Boolean(sdkActive && isPlaying)} />
-                    <p className="truncate text-sm font-semibold">{s.track?.name ?? s.title}</p>
-                  </div>
-                  <p className="truncate text-xs text-white/60">
-                    {s.track
-                      ? s.track.artists
-                      : me
-                        ? 'Introuvable sur Spotify — essaie « Ouvrir dans Spotify »'
-                        : 'Connecte Spotify pour écouter ici'}
-                  </p>
+      <motion.div
+        key="player"
+        initial={{ y: 160, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 160, opacity: 0 }}
+        transition={{ type: 'spring', stiffness: 220, damping: 26 }}
+        className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-xl pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="glass overflow-hidden rounded-[1.75rem] bg-black/55 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.9)]">
+          {embed ? (
+            <iframe
+              key={s.track!.id}
+              title={`Lecteur Spotify : ${s.track!.name}`}
+              src={`https://open.spotify.com/embed/track/${s.track!.id}?utm_source=wavelength&theme=0`}
+              className="block h-[80px] w-full"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+            />
+          ) : (
+            <div className="flex items-center gap-3 px-4 pt-3.5">
+              <Cover s={s} className="h-12 w-12 shrink-0 rounded-xl" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <Equalizer active={playing} />
+                  <p className="truncate font-semibold">{s.track?.name ?? s.title}</p>
                 </div>
-                {sdkActive ? (
-                  <button onClick={() => togglePlay()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-black transition hover:scale-110" aria-label={isPlaying ? 'Pause' : 'Lecture'}>
-                    {isPlaying ? <Pause className="h-5 w-5 fill-black" /> : <Play className="ml-0.5 h-5 w-5 fill-black" />}
-                  </button>
-                ) : (
-                  <a href={spotifyLink(s)} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#1DB954] px-3 py-2 text-xs font-bold text-black">
-                    <ExternalLink className="h-3.5 w-3.5" /> Spotify
-                  </a>
-                )}
-{view === 'discover' && (
-                  <button onClick={skip} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 transition hover:scale-110 hover:bg-white/20" aria-label="Chanson suivante" title="Chanson suivante">
-                    <SkipForward className="h-5 w-5 fill-white" />
-                  </button>
-                )}
-                <button onClick={() => (pause(), play(null))} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white" aria-label="Fermer">
-                  <X className="h-4 w-4" />
-                </button>
+                <p className="truncate text-sm text-white/60">{s.track?.artists ?? s.artist}</p>
               </div>
+              {!onDiscover && (
+                <button onClick={() => (pause(), play(null))} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white" aria-label="Fermer">
+                  <X className="h-5 w-5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {sdkActive && duration > 0 && (
+            <div className="flex items-center gap-2 px-4 pt-3 text-[11px] text-white/50 tabular-nums">
+              <span className="w-8">{fmt(position)}</span>
+              <div
+                className="relative h-2 flex-1 cursor-pointer rounded-full bg-white/15"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  seek(((e.clientX - r.left) / r.width) * duration);
+                }}
+              >
+                <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-pink-500 to-cyan-300" style={{ width: `${(position / duration) * 100}%` }} />
+              </div>
+              <span className="w-8 text-right">{fmt(duration)}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-center gap-5 px-4 pt-2.5 pb-3.5 sm:gap-7">
+            <button onClick={() => toggleLike(s)} className={`${side} ${isLiked ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/10 text-white'}`} aria-label="J’adore" title="J’adore (L)">
+              <motion.span key={String(isLiked)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 12 }}>
+                <Heart className={`h-6 w-6 ${isLiked ? 'fill-emerald-300' : ''}`} strokeWidth={2.4} />
+              </motion.span>
+            </button>
+
+            {me && s.track && !embed ? (
+              <button onClick={onPlay} className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full bg-white text-black shadow-[0_10px_30px_-8px_rgba(255,255,255,0.6)] transition hover:scale-105 active:scale-90" aria-label={playing ? 'Pause' : 'Écouter'}>
+                {playing ? <Pause className="h-8 w-8 fill-black" /> : <Play className="ml-1 h-8 w-8 fill-black" />}
+              </button>
+            ) : !embed ? (
+              <a href={spotifyLink(s)} target="_blank" rel="noreferrer" className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full bg-white text-black transition hover:scale-105" aria-label="Écouter sur Spotify" title={me ? 'Écouter sur Spotify' : 'Connecte Spotify pour écouter ici'}>
+                <Play className="ml-1 h-8 w-8 fill-black" />
+              </a>
+            ) : null}
+
+            {onDiscover ? (
+              <button onClick={skip} className={`${side} bg-white/10`} aria-label="Chanson suivante" title="Chanson suivante (→)">
+                <SkipForward className="h-6 w-6 fill-white" />
+              </button>
             ) : (
-              // Pas de Web Playback (compte gratuit, navigateur non compatible…) : lecteur intégré Spotify.
-              <div className="flex items-center gap-2 pr-2">
-                <iframe
-                  key={s.track.id}
-                  title={`Lecteur Spotify : ${s.track.name}`}
-                  src={`https://open.spotify.com/embed/track/${s.track.id}?utm_source=wavelength&theme=0`}
-                  className="block h-[80px] min-w-0 flex-1"
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  loading="lazy"
-                />
-                {view === 'discover' && (
-                  <button onClick={skip} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-black transition hover:scale-110" aria-label="Chanson suivante" title="Chanson suivante">
-                    <SkipForward className="h-5 w-5 fill-black" />
-                  </button>
-                )}
-                <button onClick={() => play(null)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white" aria-label="Fermer">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-            {sdkActive && duration > 0 && (
-              <div className="flex items-center gap-2 px-4 pb-3 text-[10px] text-white/50 tabular-nums">
-                <span>{fmt(position)}</span>
-                <div
-                  className="group relative h-1.5 flex-1 cursor-pointer rounded-full bg-white/15"
-                  onClick={(e) => {
-                    const r = e.currentTarget.getBoundingClientRect();
-                    seek(((e.clientX - r.left) / r.width) * duration);
-                  }}
-                >
-                  <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-pink-500 to-cyan-300" style={{ width: `${(position / duration) * 100}%` }} />
-                </div>
-                <span>{fmt(duration)}</span>
-              </div>
+              <a href={spotifyLink(s)} target="_blank" rel="noreferrer" className={`${side} bg-[#1DB954] text-black`} aria-label="Ouvrir dans Spotify">
+                <ExternalLink className="h-6 w-6" />
+              </a>
             )}
           </div>
-        </motion.div>
-      )}
+        </div>
+      </motion.div>
     </AnimatePresence>
   );
 }

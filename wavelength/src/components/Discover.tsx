@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
-import { ArrowLeft, ExternalLink, Heart, ListPlus, Loader2, Pause, Play, RotateCcw, Shuffle, SkipForward } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ListPlus, Loader2, RotateCcw, Shuffle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { addToWavelengthPlaylist, playSuggestion, spotifyLink, toggleLike } from '../lib/actions';
 import { extractColors, hashColors } from '../lib/color';
@@ -9,18 +9,6 @@ import { modeLabel } from '../lib/suggest';
 import { useStore, type Suggestion } from '../store/useStore';
 import { Cover } from './Cover';
 import { usePlayback } from './usePlayback';
-
-function RoundButton({ onClick, label, caption, size = 'md', className = '', children }: { onClick: () => void; label: string; caption?: string; size?: 'sm' | 'md' | 'lg'; className?: string; children: React.ReactNode }) {
-  const dims = { sm: 'h-12 w-12', md: 'h-16 w-16', lg: 'h-20 w-20' }[size];
-  return (
-    <div className="flex flex-col items-center gap-1.5">
-      <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.88 }} onClick={onClick} aria-label={label} title={label} className={`grid place-items-center rounded-full ${dims} ${className}`}>
-        {children}
-      </motion.button>
-      {caption && <span className="text-xs font-semibold text-white/60">{caption}</span>}
-    </div>
-  );
-}
 
 function SwipeCard({ s, onSwipe, playing }: { s: Suggestion; onSwipe: (dir: 'left' | 'right') => void; playing: boolean }) {
   const x = useMotionValue(0);
@@ -125,6 +113,17 @@ export function Discover() {
     void advance();
   }, [skipTick, advance]);
 
+  // Le lecteur du bas affiche la chanson courante.
+  useEffect(() => {
+    useStore.setState({ current });
+  }, [current]);
+  useEffect(
+    () => () => {
+      useStore.setState({ current: null });
+    },
+    [],
+  );
+
   // Couleurs d'ambiance tirées de la pochette.
   useEffect(() => {
     if (!current) return;
@@ -159,10 +158,9 @@ export function Discover() {
     return () => window.removeEventListener('keydown', onKey);
   }, [current, advance, onPlay]);
 
-  const isLiked = current ? liked.includes(current.key) : false;
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-80px)] max-w-5xl flex-col overflow-x-clip px-5 pb-40 sm:px-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-80px)] max-w-5xl flex-col overflow-x-clip px-5 pb-56 sm:px-8">
       <div className="flex items-center justify-between gap-3 py-4">
         <button onClick={() => go('home')} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
           <ArrowLeft className="h-4 w-4" /> Accueil
@@ -209,36 +207,8 @@ export function Discover() {
                 <p className="mb-3 text-xs font-semibold uppercase tracking-[0.3em] text-white/50">{current.modeLabel}</p>
                 <h2 className="font-display text-3xl leading-tight font-extrabold sm:text-4xl">{current.track?.name ?? current.title}</h2>
                 <p className="mt-2 text-lg text-white/75">{current.track?.artists ?? current.artist}</p>
-                <div className="mt-4 flex flex-wrap justify-center gap-2 md:justify-start">
-                  {current.year && <span className="glass rounded-full px-3 py-1 text-xs font-semibold">📅 {current.year}</span>}
-                  {current.rank && <span className="glass rounded-full px-3 py-1 text-xs font-semibold">🏆 #{current.rank} de l’année</span>}
-                  {current.peak && <span className="rounded-full bg-gradient-to-r from-amber-300 to-orange-500 px-3 py-1 text-xs font-bold text-black">{current.peak === 1 ? '👑 N°1 Billboard' : `Sommet : #${current.peak}`}</span>}
-                  {current.track?.album && <span className="glass max-w-full truncate rounded-full px-3 py-1 text-xs">💿 {current.track.album}</span>}
-                </div>
-
-                <div className="mt-8 flex items-end justify-center gap-5 md:justify-start">
-                  <RoundButton onClick={advance} label="Chanson suivante (→)" caption="Suivante" className="glass text-sky-300 hover:bg-sky-500/20">
-                    <SkipForward className="h-7 w-7 fill-sky-300/30" strokeWidth={2.5} />
-                  </RoundButton>
-                  <RoundButton onClick={onPlay} label="Écouter (espace)" caption={isCurrentPlaying ? 'Pause' : 'Écouter'} size="lg" className="bg-gradient-to-br from-pink-500 via-fuchsia-500 to-indigo-500 shadow-[0_15px_40px_-10px_rgba(236,72,153,0.8)]">
-                    {isCurrentPlaying ? <Pause className="h-9 w-9 fill-white" /> : <Play className="ml-1 h-9 w-9 fill-white" />}
-                  </RoundButton>
-                  <RoundButton onClick={() => toggleLike(current)} label="J’adore (L)" caption="J’adore" className={`glass ${isLiked ? 'bg-emerald-500/25 text-emerald-300' : 'text-emerald-300'} hover:bg-emerald-500/20`}>
-                    <motion.span key={String(isLiked)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 12 }}>
-                      <Heart className={`h-7 w-7 ${isLiked ? 'fill-emerald-300' : ''}`} strokeWidth={2.5} />
-                    </motion.span>
-                  </RoundButton>
-                </div>
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={advance}
-                  disabled={loading}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 font-display text-sm font-semibold text-black shadow-[0_10px_40px_-10px_rgba(255,255,255,0.6)] disabled:opacity-60 md:w-auto md:px-8"
-                >
-                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <SkipForward className="h-5 w-5 fill-black" />} Chanson suivante
-                </motion.button>
-                <div className="mt-4 flex flex-wrap justify-center gap-3 md:justify-start">
+                <SongStats s={current} />
+                <div className="mt-6 flex flex-wrap justify-center gap-3 md:justify-start">
                   {me && current.track && (
                     <button onClick={() => addToWavelengthPlaylist(current)} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
                       <ListPlus className="h-4 w-4" /> Ajouter à ma playlist
@@ -248,12 +218,58 @@ export function Discover() {
                     <ExternalLink className="h-4 w-4" /> Ouvrir dans Spotify
                   </a>
                 </div>
-                <p className="mt-6 hidden text-xs text-white/40 md:block">Glisse la pochette → pour aimer, ← pour passer · Espace = lecture · L = j’adore</p>
+                <p className="mt-6 hidden text-xs text-white/40 md:block">Glisse la pochette → pour aimer, ← pour passer · Espace = lecture · → = suivante · L = j’adore</p>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
       </div>
+    </div>
+  );
+}
+
+const THIS_YEAR = new Date().getFullYear();
+const fmtDuration = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
+
+function fmtRelease(d?: string) {
+  if (!d) return null;
+  if (d.length < 10) return d.slice(0, 4);
+  return new Date(`${d}T12:00:00`).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** Fiche de la chanson : chiffres clés Billboard et Spotify. */
+function SongStats({ s }: { s: Suggestion }) {
+  const year = s.year ?? s.track?.year;
+  const age = year ? THIS_YEAR - year : null;
+  const stats: { label: string; value: string; gold?: boolean }[] = [];
+  if (s.peak) stats.push({ label: 'Sommet Billboard', value: s.peak === 1 ? 'N°1' : `#${s.peak}`, gold: s.peak === 1 });
+  if (s.rank) stats.push({ label: `Rang de l’année ${s.year}`, value: `#${s.rank}` });
+  if (s.weeks) stats.push({ label: 'Semaines au Hot 100', value: String(s.weeks) });
+  if (s.track?.durationMs) stats.push({ label: 'Durée', value: fmtDuration(s.track.durationMs) });
+  if (year && stats.length < 4) stats.push({ label: age ? `Il y a ${age} ans` : 'Cette année', value: String(year) });
+
+  const release = fmtRelease(s.track?.releaseDate);
+  return (
+    <div className="mt-5">
+      {stats.length > 0 && (
+        <div className="grid grid-cols-2 gap-2.5">
+          {stats.slice(0, 4).map((st) => (
+            <div key={st.label} className={`rounded-2xl p-3.5 text-left ${st.gold ? 'bg-gradient-to-br from-amber-300 to-orange-500 text-black' : 'glass'}`}>
+              <p className="font-display text-2xl font-extrabold leading-none">{st.value}</p>
+              <p className={`mt-1.5 text-xs font-medium ${st.gold ? 'text-black/70' : 'text-white/55'}`}>{st.label}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {(s.track?.album || release) && (
+        <div className="glass mt-2.5 flex items-center gap-3 rounded-2xl p-3 text-left">
+          {s.track?.image && <img src={s.track.image} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />}
+          <div className="min-w-0">
+            {s.track?.album && <p className="truncate text-sm font-semibold">{s.track.album}</p>}
+            {release && <p className="text-xs text-white/55">Sortie : {release}</p>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@ export type Suggestion = {
   year?: number;
   rank?: number;
   peak?: number;
+  weeks?: number;
   source: 'billboard' | 'genre';
   modeLabel: string;
   track?: TrackLite;
@@ -28,6 +29,8 @@ type State = {
   trackCache: Record<string, TrackLite | null>;
   playlistId: string | null;
   nowPlaying: Suggestion | null;
+  /** Chanson affichée sur l'écran Découverte. */
+  current: Suggestion | null;
   accent: [string, string];
   toast: string | null;
   skipTick: number;
@@ -59,6 +62,7 @@ export const useStore = create<State>()(
       trackCache: {},
       playlistId: null,
       nowPlaying: null,
+      current: null,
       accent: ['#ff3cac', '#2b86c5'],
       toast: null,
       skipTick: 0,
