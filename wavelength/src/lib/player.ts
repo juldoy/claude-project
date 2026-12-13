@@ -7,6 +7,7 @@ type SdkPlayer = {
   togglePlay: () => Promise<void>;
   pause: () => Promise<void>;
   seek: (ms: number) => Promise<void>;
+  activateElement?: () => Promise<void>;
 };
 export type PlayerState = { paused: boolean; position: number; duration: number; uri?: string };
 
@@ -68,3 +69,8 @@ export const getDeviceId = () => deviceId;
 export const togglePlay = () => player?.togglePlay();
 export const pause = () => player?.pause();
 export const seek = (ms: number) => player?.seek(ms);
+
+/** À appeler pendant un clic : autorise le navigateur (surtout mobile) à jouer du son. */
+export function unlockAudio() {
+  player?.activateElement?.().catch(() => {});
+}

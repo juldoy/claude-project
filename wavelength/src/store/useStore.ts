@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Me, TrackLite } from '../lib/spotifyApi';
 import type { Mode } from '../lib/suggest';
+import { hasSession } from '../lib/spotifyAuth';
+import { initPlayer, unlockAudio } from '../lib/player';
 
 export type Suggestion = {
   key: string;
@@ -29,6 +31,7 @@ type State = {
   accent: [string, string];
   toast: string | null;
   skipTick: number;
+  autoplay: boolean;
   skip: () => void;
 
   setMe: (me: Me | null) => void;
@@ -59,11 +62,19 @@ export const useStore = create<State>()(
       accent: ['#ff3cac', '#2b86c5'],
       toast: null,
       skipTick: 0,
+      autoplay: false,
       skip: () => set((st) => ({ skipTick: st.skipTick + 1 })),
 
       setMe: (me) => set({ me }),
       go: (view) => set({ view }),
-      start: (mode) => set({ mode, view: 'discover' }),
+      start: (mode) => {
+        // Clic sur Surprends-moi / une catégorie : on prépare le lecteur et la 1re chanson démarre seule.
+        if (hasSession()) {
+          unlockAudio();
+          void initPlayer();
+        }
+        set({ mode, view: 'discover', autoplay: true });
+      },
       markSeen: (s) =>
         set((st) => ({
           seen: st.seen.includes(s.key) ? st.seen : [...st.seen, s.key],

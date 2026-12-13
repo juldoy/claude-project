@@ -98,7 +98,9 @@ export function Discover() {
       markSeen(s);
       setCurrent(s);
       // Si la musique jouait, on enchaîne directement sur la nouvelle chanson.
-      if (useStore.getState().nowPlaying) playSuggestion(s);
+      const st = useStore.getState();
+      if (st.nowPlaying || (st.autoplay && st.me)) playSuggestion(s);
+      if (st.autoplay) useStore.setState({ autoplay: false });
       prefetch([s.key]);
     } catch (e) {
       setError((e as Error).message);
