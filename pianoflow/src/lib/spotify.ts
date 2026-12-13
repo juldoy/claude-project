@@ -87,13 +87,19 @@ const toTrack = (t: RawTrack): Track => ({
   durationMs: t.duration_ms, year: parseInt(t.album.release_date) || 0
 });
 
-export async function searchTracks(q: string, limit = 10): Promise<Track[]> {
-  const d = await api<{ tracks: { items: RawTrack[] } }>('/search?' + new URLSearchParams({ q, type: 'track', limit: String(limit) }));
-  return (d?.tracks.items || []).map(toTrack);
+export async function searchTracks(q: string, limit = 10, offset = 0): Promise<Track[]> {
+  return (await searchPage(q, limit, offset)).items;
+}
+export async function searchPage(q: string, limit = 10, offset = 0): Promise<{ items: Track[]; total: number }> {
+  const d = await api<{ tracks: { items: RawTrack[]; total: number } }>('/search?' + new URLSearchParams({ q, type: 'track', limit: String(limit), offset: String(offset) }));
+  return { items: (d?.tracks.items || []).filter(Boolean).map(toTrack), total: d?.tracks.total || 0 };
 }
 
 const TRACK_CACHE = 'pianoflow.tracks';
 export function cachedTrack(key: string): Track | undefined { try { return JSON.parse(localStorage.getItem(TRACK_CACHE) || '{}')[key]; } catch { return undefined; } }
+export function cacheTrack(key: string, t: Track) {
+  try { const all = JSON.parse(localStorage.getItem(TRACK_CACHE) || '{}'); all[key] = t; localStorage.setItem(TRACK_CACHE, JSON.stringify(all)); } catch { /* full */ }
+}
 /** Find the Spotify track for a catalog song (cached locally). */
 export async function findTrack(key: string, title: string, artist: string): Promise<Track | null> {
   const c = cachedTrack(key);
@@ -103,7 +109,7 @@ export async function findTrack(key: string, title: string, artist: string): Pro
   if (!items.length) items = await searchTracks(`${title} ${firstArtist}`, 5);
   const t = items[0];
   if (!t) return null;
-  try { const all = JSON.parse(localStorage.getItem(TRACK_CACHE) || '{}'); all[key] = t; localStorage.setItem(TRACK_CACHE, JSON.stringify(all)); } catch { /* full */ }
+  cacheTrack(key, t);
   return t;
 }
 

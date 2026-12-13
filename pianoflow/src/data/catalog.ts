@@ -1,7 +1,10 @@
 // Built-in catalog of piano-friendly songs. Metadata only: no lyrics or chords.
 // top100 = the song reached the Billboard Hot 100.
 export type Genre = 'Pop' | 'Rock' | 'Ballade' | 'Soul / R&B' | 'Jazz' | 'Folk' | 'Country' | 'Film & musicals' | 'Classique' | 'Chanson française' | 'Québec';
-export interface Song { id: string; title: string; artist: string; year: number; genre: Genre; level: 1 | 2 | 3 | 4 | 5; top100: boolean; lang: 'en' | 'fr' | 'inst'; custom?: boolean }
+export interface Song {
+  id: string; title: string; artist: string; year: number; genre?: Genre; level?: 1 | 2 | 3 | 4 | 5; top100: boolean; lang: 'en' | 'fr' | 'inst';
+  custom?: boolean; curated?: boolean; peak?: number; weeks?: number
+}
 
 type Row = [string, string, number, Genre, number, 0 | 1, ('en' | 'fr' | 'inst')?];
 const R: Row[] = [
@@ -218,7 +221,7 @@ const R: Row[] = [
 export const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const CATALOG: Song[] = R.map(([title, artist, year, genre, level, top, lang]) => ({
-  id: slug(artist + ' ' + title), title, artist, year, genre, level: level as Song['level'], top100: !!top, lang: lang || 'en'
+  id: slug(artist + ' ' + title), title, artist, year, genre, level: level as Song['level'], top100: !!top, lang: lang || 'en', curated: true
 }));
 
 export const GENRES: Genre[] = ['Pop', 'Rock', 'Ballade', 'Soul / R&B', 'Jazz', 'Folk', 'Country', 'Film & musicals', 'Classique', 'Chanson française', 'Québec'];
@@ -226,22 +229,66 @@ export const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
 export const decadeOf = (y: number) => (y < 1960 ? 1950 : Math.floor(y / 10) * 10);
 export const decadeLabel = (d: number) => (d === 1950 ? 'Avant 1960' : `Années ${String(d).slice(2)}`);
 
-export interface Filters { q: string; decades: number[]; genres: Genre[]; levels: number[]; top100: boolean; lang: '' | 'en' | 'fr' | 'inst'; yearFrom: number; yearTo: number }
-export const EMPTY_FILTERS: Filters = { q: '', decades: [], genres: [], levels: [], top100: false, lang: '', yearFrom: 0, yearTo: 0 };
+export type Source = 'all' | 'piano' | 'hot100' | 'spotify';
+export type Sort = 'hits' | 'recent' | 'az';
+export interface Filters {
+  q: string; decades: number[]; genres: Genre[]; levels: number[]; rank: 0 | 1 | 10 | 40 | 100;
+  lang: '' | 'en' | 'fr' | 'inst'; yearFrom: number; yearTo: number; source: Source; sort: Sort
+}
+export const EMPTY_FILTERS: Filters = { q: '', decades: [], genres: [], levels: [], rank: 0, lang: '', yearFrom: 0, yearTo: 0, source: 'all', sort: 'hits' };
 
-const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Best chart position known for a song (curated top-100 songs without data count as 100). */
+export const peakOf = (s: Song) => s.peak ?? (s.top100 ? 100 : 999);
 export function filterSongs(songs: Song[], f: Filters): Song[] {
   const q = norm(f.q.trim());
   return songs.filter(s =>
+    (f.source === 'all' || f.source === 'spotify' || (f.source === 'piano' ? s.curated || s.custom : s.peak !== undefined)) &&
     (!q || norm(s.title + ' ' + s.artist).includes(q)) &&
     (!f.decades.length || f.decades.includes(decadeOf(s.year))) &&
-    (!f.genres.length || f.genres.includes(s.genre)) &&
-    (!f.levels.length || f.levels.includes(s.level)) &&
-    (!f.top100 || s.top100) &&
+    (!f.genres.length || (!!s.genre && f.genres.includes(s.genre))) &&
+    (!f.levels.length || (!!s.level && f.levels.includes(s.level))) &&
+    (!f.rank || peakOf(s) <= f.rank) &&
     (!f.lang || s.lang === f.lang) &&
     (!f.yearFrom || s.year >= f.yearFrom) &&
     (!f.yearTo || s.year <= f.yearTo)
   );
+}
+
+/** Hit score: higher peak and longer chart run first; curated piano picks get a small boost. */
+export const hitScore = (s: Song) => (s.peak ? 101 - s.peak : s.top100 ? 30 : 10) + (s.weeks || 0) * 1.5 + (s.curated ? 25 : 0);
+export function sortSongs(list: Song[], sort: Sort): Song[] {
+  const a = [...list];
+  if (sort === 'hits') a.sort((x, y) => hitScore(y) - hitScore(x));
+  else if (sort === 'recent') a.sort((x, y) => y.year - x.year || hitScore(y) - hitScore(x));
+  else a.sort((x, y) => x.title.localeCompare(y.title, 'fr'));
+  return a;
+}
+
+export function rankLabel(s: Song): string | null {
+  const p = s.peak;
+  if (p === 1) return 'N°1';
+  if (p && p <= 10) return 'TOP 10';
+  if (p && p <= 40) return 'TOP 40';
+  return s.top100 ? 'TOP 100' : null;
+}
+
+/** Key used to match the same song across sources. */
+export const matchKey = (title: string, artist: string) =>
+  norm(title).replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '') + '|' +
+  norm(artist.split(/,| & | feat\.?| featuring | x | and | et /i)[0]).replace(/[^a-z0-9]/g, '');
+
+/** Curated songs first (enriched with chart data), then every other Hot 100 song. */
+export function mergeCatalog(curated: Song[], hot: Song[]): Song[] {
+  const byKey = new Map(hot.map(h => [matchKey(h.title, h.artist), h]));
+  const used = new Set<string>();
+  const merged = curated.map(c => {
+    const k = matchKey(c.title, c.artist), h = byKey.get(k);
+    if (!h) return c;
+    used.add(k);
+    return { ...c, peak: h.peak, weeks: h.weeks, top100: true };
+  });
+  return [...merged, ...hot.filter(h => !used.has(matchKey(h.title, h.artist)))];
 }
 
 /** Deterministic "song of the day" from a list. */

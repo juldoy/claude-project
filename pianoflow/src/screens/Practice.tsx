@@ -3,6 +3,7 @@ import { Cover, Icon, Stars, ugUrl } from '../components/ui';
 import { ChordSheet, LyricsView } from '../components/sheet';
 import { ChordPlacer } from '../components/ChordPlacer';
 import { PROGRESSIONS } from '../data/progressions';
+import { rankLabel } from '../data/catalog';
 import { saveSheet, setStatus, setTranspose, songById, toggleFav, useApp } from '../lib/store';
 import { fetchLyrics, type Lyrics } from '../lib/lyrics';
 import { uniqueChords, sheetChords } from '../lib/chordpro';
@@ -112,7 +113,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
         <div className="sh-info">
           <h1 className="sh-title">{song.title}</h1>
           <p className="sh-artist">{song.artist}</p>
-          <div className="sh-meta">{song.year > 1900 && <span>{song.year}</span>}<span>{song.genre}</span><Stars n={song.level} />{song.top100 && <i className="badge">TOP 100</i>}</div>
+          <div className="sh-meta">{song.year > 1900 && <span>{song.year}</span>}{song.genre && <span>{song.genre}</span>}{song.level && <Stars n={song.level} />}{rankLabel(song) && <i className="badge">{rankLabel(song)}</i>}{song.weeks ? <span>{song.weeks} sem. au Hot 100</span> : null}</div>
           <div className="btnrow">
             <button className={'iconbtn fav' + (fav ? ' on' : '')} onClick={() => toggleFav(song.id)} aria-label="Favori"><Icon n="heart" /></button>
             <button className={'segb' + (st === 'learning' ? ' on' : '')} onClick={() => setStatus(song.id, st === 'learning' ? null : 'learning')}>En cours</button>

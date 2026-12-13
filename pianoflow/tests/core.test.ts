@@ -70,7 +70,7 @@ describe('LRC', () => {
 describe('catalog', () => {
   it('has unique ids and filters work', () => {
     expect(new Set(CATALOG.map(s => s.id)).size).toBe(CATALOG.length);
-    const r = filterSongs(CATALOG, { ...EMPTY_FILTERS, decades: [1970], top100: true });
+    const r = filterSongs(CATALOG, { ...EMPTY_FILTERS, decades: [1970], rank: 100 });
     expect(r.length).toBeGreaterThan(5);
     expect(r.every(s => decadeOf(s.year) === 1970 && s.top100)).toBe(true);
     expect(filterSongs(CATALOG, { ...EMPTY_FILTERS, q: 'celine' }).length).toBeGreaterThan(3);

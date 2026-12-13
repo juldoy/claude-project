@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { CATALOG, EMPTY_FILTERS, type Filters, type Song } from '../data/catalog';
+import { EMPTY_FILTERS, type Filters, type Song } from '../data/catalog';
+import { catalogNow, loadCatalog } from '../data/hot100';
 
 export type Status = 'learning' | 'learned';
 export interface AppState {
@@ -32,7 +33,14 @@ export function useApp(): AppState {
   return useSyncExternalStore(cb => { subs.add(cb); return () => subs.delete(cb); }, () => state);
 }
 
-export const allSongs = (s: AppState) => [...s.custom, ...CATALOG];
+let allCache: { custom: Song[]; base: Song[]; all: Song[] } | null = null;
+export const allSongs = (s: AppState) => {
+  const base = catalogNow();
+  if (!allCache || allCache.custom !== s.custom || allCache.base !== base) allCache = { custom: s.custom, base, all: [...s.custom, ...base] };
+  return allCache.all;
+};
+/** Loads the full catalog (Hot 100) once and re-renders subscribers. */
+export const initCatalog = () => loadCatalog().then(() => { state = { ...state }; subs.forEach(f => f()); });
 export const songById = (s: AppState, id: string | null) => (id ? allSongs(s).find(x => x.id === id) : undefined);
 
 export const toggleFav = (id: string) => setState(s => ({ favorites: s.favorites.includes(id) ? s.favorites.filter(x => x !== id) : [id, ...s.favorites] }));

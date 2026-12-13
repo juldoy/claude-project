@@ -7,6 +7,7 @@ import { Icon } from './components/ui';
 import { mountChordRush, type ChordRushApi } from './chordrush/engine';
 import { pauseIfPlaying, usePlayerSync } from './lib/player';
 import * as sp from './lib/spotify';
+import { initCatalog } from './lib/store';
 
 const TABS = [
   { id: 'discover', label: 'Découvrir', icon: 'compass' },
@@ -26,6 +27,7 @@ export default function App() {
 
   const go = (t: string) => { setTab(t); sessionStorage.setItem('pf.tab', t); window.scrollTo({ top: 0 }); };
 
+  useEffect(() => { initCatalog(); }, []);
   useEffect(() => {
     sp.handleRedirect().then(r => {
       if (!r) return;

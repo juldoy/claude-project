@@ -205,3 +205,8 @@ code{background:#0d0829;border:1px solid var(--line);border-radius:6px;padding:1
 .pchord{font-size:18px}
 .seg.mini{flex-wrap:nowrap}
 .cseg b{padding-right:.6em}
+.sources{flex-wrap:nowrap}.sources .segb{flex:1;padding:9px 4px;font-size:13px}
+.flabel small{text-transform:none;letter-spacing:0;opacity:.75}
+.badge.gold{background:linear-gradient(180deg,#fff27a,#ffb703);box-shadow:0 0 10px rgba(255,183,3,.6)}
+.badge.piano{background:linear-gradient(180deg,#c49bff,#7a45f0);color:#fff}
+.sentinel{display:flex;justify-content:center;padding:16px;color:var(--mute);min-height:40px}
