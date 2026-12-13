@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
-import { ArrowLeft, ExternalLink, Heart, ListPlus, Loader2, Pause, Play, RotateCcw, Shuffle, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Heart, ListPlus, Loader2, Pause, Play, RotateCcw, Shuffle, SkipForward } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { addToWavelengthPlaylist, playSuggestion, spotifyLink, toggleLike } from '../lib/actions';
 import { extractColors, hashColors } from '../lib/color';
@@ -10,12 +10,15 @@ import { useStore, type Suggestion } from '../store/useStore';
 import { Cover } from './Cover';
 import { usePlayback } from './usePlayback';
 
-function RoundButton({ onClick, label, size = 'md', className = '', children }: { onClick: () => void; label: string; size?: 'sm' | 'md' | 'lg'; className?: string; children: React.ReactNode }) {
+function RoundButton({ onClick, label, caption, size = 'md', className = '', children }: { onClick: () => void; label: string; caption?: string; size?: 'sm' | 'md' | 'lg'; className?: string; children: React.ReactNode }) {
   const dims = { sm: 'h-12 w-12', md: 'h-16 w-16', lg: 'h-20 w-20' }[size];
   return (
-    <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.88 }} onClick={onClick} aria-label={label} title={label} className={`grid place-items-center rounded-full ${dims} ${className}`}>
-      {children}
-    </motion.button>
+    <div className="flex flex-col items-center gap-1.5">
+      <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.88 }} onClick={onClick} aria-label={label} title={label} className={`grid place-items-center rounded-full ${dims} ${className}`}>
+        {children}
+      </motion.button>
+      {caption && <span className="text-xs font-semibold text-white/60">{caption}</span>}
+    </div>
   );
 }
 
@@ -65,7 +68,7 @@ function SwipeCard({ s, onSwipe, playing }: { s: Suggestion; onSwipe: (dir: 'lef
 }
 
 export function Discover() {
-  const { mode, go, markSeen, liked, me, setAccent, start, resetSeen, nowPlaying } = useStore();
+  const { mode, go, markSeen, liked, me, setAccent, start, resetSeen, nowPlaying, skipTick } = useStore();
   const [current, setCurrent] = useState<Suggestion | null>(null);
   const [loading, setLoading] = useState(true);
   const [exhausted, setExhausted] = useState(false);
@@ -94,6 +97,8 @@ export function Discover() {
       setExhausted(false);
       markSeen(s);
       setCurrent(s);
+      // Si la musique jouait, on enchaîne directement sur la nouvelle chanson.
+      if (useStore.getState().nowPlaying) playSuggestion(s);
       prefetch([s.key]);
     } catch (e) {
       setError((e as Error).message);
@@ -110,6 +115,14 @@ export function Discover() {
     void advance();
   }, [advance]);
 
+  // Bouton « suivante » du mini-lecteur.
+  const lastSkip = useRef(skipTick);
+  useEffect(() => {
+    if (skipTick === lastSkip.current) return;
+    lastSkip.current = skipTick;
+    void advance();
+  }, [skipTick, advance]);
+
   // Couleurs d'ambiance tirées de la pochette.
   useEffect(() => {
     if (!current) return;
@@ -125,6 +138,7 @@ export function Discover() {
   }, [current, nowPlaying]);
 
   const onSwipe = (dir: 'left' | 'right') => {
+    if (loading) return;
     if (current && dir === 'right' && !liked.includes(current.key)) toggleLike(current);
     advance();
   };
@@ -146,7 +160,7 @@ export function Discover() {
   const isLiked = current ? liked.includes(current.key) : false;
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-80px)] max-w-5xl flex-col px-5 pb-40 sm:px-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-80px)] max-w-5xl flex-col overflow-x-clip px-5 pb-40 sm:px-8">
       <div className="flex items-center justify-between gap-3 py-4">
         <button onClick={() => go('home')} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
           <ArrowLeft className="h-4 w-4" /> Accueil
@@ -200,20 +214,29 @@ export function Discover() {
                   {current.track?.album && <span className="glass max-w-full truncate rounded-full px-3 py-1 text-xs">💿 {current.track.album}</span>}
                 </div>
 
-                <div className="mt-8 flex items-center justify-center gap-4 md:justify-start">
-                  <RoundButton onClick={advance} label="Suivante (→)" className="glass text-rose-300 hover:bg-rose-500/20">
-                    <X className="h-7 w-7" strokeWidth={2.5} />
+                <div className="mt-8 flex items-end justify-center gap-5 md:justify-start">
+                  <RoundButton onClick={advance} label="Chanson suivante (→)" caption="Suivante" className="glass text-sky-300 hover:bg-sky-500/20">
+                    <SkipForward className="h-7 w-7 fill-sky-300/30" strokeWidth={2.5} />
                   </RoundButton>
-                  <RoundButton onClick={onPlay} label="Écouter (espace)" size="lg" className="bg-gradient-to-br from-pink-500 via-fuchsia-500 to-indigo-500 shadow-[0_15px_40px_-10px_rgba(236,72,153,0.8)]">
+                  <RoundButton onClick={onPlay} label="Écouter (espace)" caption={isCurrentPlaying ? 'Pause' : 'Écouter'} size="lg" className="bg-gradient-to-br from-pink-500 via-fuchsia-500 to-indigo-500 shadow-[0_15px_40px_-10px_rgba(236,72,153,0.8)]">
                     {isCurrentPlaying ? <Pause className="h-9 w-9 fill-white" /> : <Play className="ml-1 h-9 w-9 fill-white" />}
                   </RoundButton>
-                  <RoundButton onClick={() => toggleLike(current)} label="J’adore (L)" className={`glass ${isLiked ? 'bg-emerald-500/25 text-emerald-300' : 'text-emerald-300'} hover:bg-emerald-500/20`}>
+                  <RoundButton onClick={() => toggleLike(current)} label="J’adore (L)" caption="J’adore" className={`glass ${isLiked ? 'bg-emerald-500/25 text-emerald-300' : 'text-emerald-300'} hover:bg-emerald-500/20`}>
                     <motion.span key={String(isLiked)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 12 }}>
                       <Heart className={`h-7 w-7 ${isLiked ? 'fill-emerald-300' : ''}`} strokeWidth={2.5} />
                     </motion.span>
                   </RoundButton>
                 </div>
-                <div className="mt-5 flex flex-wrap justify-center gap-3 md:justify-start">
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={advance}
+                  disabled={loading}
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 font-display text-sm font-semibold text-black shadow-[0_10px_40px_-10px_rgba(255,255,255,0.6)] disabled:opacity-60 md:w-auto md:px-8"
+                >
+                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <SkipForward className="h-5 w-5 fill-black" />} Chanson suivante
+                </motion.button>
+                <div className="mt-4 flex flex-wrap justify-center gap-3 md:justify-start">
                   {me && current.track && (
                     <button onClick={() => addToWavelengthPlaylist(current)} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
                       <ListPlus className="h-4 w-4" /> Ajouter à ma playlist

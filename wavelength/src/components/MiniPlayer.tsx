@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, Pause, Play, X } from 'lucide-react';
+import { ExternalLink, Pause, Play, SkipForward, X } from 'lucide-react';
 import { spotifyLink } from '../lib/actions';
 import { pause, seek, togglePlay } from '../lib/player';
 import { useStore } from '../store/useStore';
@@ -24,7 +24,7 @@ function Equalizer({ active }: { active: boolean }) {
 }
 
 export function MiniPlayer() {
-  const { nowPlaying: s, play, me } = useStore();
+  const { nowPlaying: s, play, me, view, skip } = useStore();
   const { isPlaying, position, duration, sdk, uri } = usePlayback();
   const sdkActive = sdk && s?.track && uri === s.track.uri;
 
@@ -64,23 +64,33 @@ export function MiniPlayer() {
                     <ExternalLink className="h-3.5 w-3.5" /> Spotify
                   </a>
                 )}
+{view === 'discover' && (
+                  <button onClick={skip} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 transition hover:scale-110 hover:bg-white/20" aria-label="Chanson suivante" title="Chanson suivante">
+                    <SkipForward className="h-5 w-5 fill-white" />
+                  </button>
+                )}
                 <button onClick={() => (pause(), play(null))} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white" aria-label="Fermer">
                   <X className="h-4 w-4" />
                 </button>
               </div>
             ) : (
               // Pas de Web Playback (compte gratuit, navigateur non compatible…) : lecteur intégré Spotify.
-              <div className="relative">
+              <div className="flex items-center gap-2 pr-2">
                 <iframe
                   key={s.track.id}
                   title={`Lecteur Spotify : ${s.track.name}`}
                   src={`https://open.spotify.com/embed/track/${s.track.id}?utm_source=wavelength&theme=0`}
-                  className="block h-[80px] w-full"
+                  className="block h-[80px] min-w-0 flex-1"
                   allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                   loading="lazy"
                 />
-                <button onClick={() => play(null)} className="absolute top-1 right-1 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-white/80 hover:text-white" aria-label="Fermer">
-                  <X className="h-3.5 w-3.5" />
+                {view === 'discover' && (
+                  <button onClick={skip} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-black transition hover:scale-110" aria-label="Chanson suivante" title="Chanson suivante">
+                    <SkipForward className="h-5 w-5 fill-black" />
+                  </button>
+                )}
+                <button onClick={() => play(null)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white" aria-label="Fermer">
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             )}

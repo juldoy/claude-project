@@ -40,7 +40,7 @@ export default function App() {
       <AuroraBackground />
       <Header />
       <AnimatePresence mode="wait">
-        <motion.main key={view === 'discover' ? `d${JSON.stringify(mode)}` : view} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.3 }}>
+        <motion.main className="overflow-x-clip" key={view === 'discover' ? `d${JSON.stringify(mode)}` : view} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.3 }}>
           {view === 'home' && <Home />}
           {view === 'discover' && <Discover key={JSON.stringify(mode)} />}
           {view === 'history' && <HistoryView />}

@@ -28,6 +28,8 @@ type State = {
   nowPlaying: Suggestion | null;
   accent: [string, string];
   toast: string | null;
+  skipTick: number;
+  skip: () => void;
 
   setMe: (me: Me | null) => void;
   go: (view: State['view']) => void;
@@ -56,6 +58,8 @@ export const useStore = create<State>()(
       nowPlaying: null,
       accent: ['#ff3cac', '#2b86c5'],
       toast: null,
+      skipTick: 0,
+      skip: () => set((st) => ({ skipTick: st.skipTick + 1 })),
 
       setMe: (me) => set({ me }),
       go: (view) => set({ view }),
