@@ -1,9 +1,12 @@
 import { motion } from 'framer-motion';
-import { Crown, Shuffle, Sparkles, Trophy, ListOrdered } from 'lucide-react';
+import { ChevronRight, Crown, Shuffle, Sparkles, Trophy, ListOrdered } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { DECADES, GENRES } from '../data/genres';
 import { ALL, LAST_YEAR, YEARS } from '../lib/suggest';
 import { useStore } from '../store/useStore';
+import { Cover } from './Cover';
+import { Equalizer } from './MiniPlayer';
+import { usePlayback } from './usePlayback';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -28,7 +31,21 @@ export function Home() {
   const wheel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    wheel.current?.querySelector<HTMLElement>(`[data-year="${year}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    // Défilement horizontal de la roue uniquement (scrollIntoView ferait aussi défiler la page).
+    const center = (behavior: ScrollBehavior) => {
+      const w = wheel.current;
+      const el = w?.querySelector<HTMLElement>(`[data-year="${year}"]`);
+      if (w && el) w.scrollTo({ left: el.offsetLeft - w.offsetLeft - (w.clientWidth - el.offsetWidth) / 2, behavior });
+    };
+    center('smooth');
+    // Les polices et animations changent la largeur des années : on recentre une fois tout chargé.
+    let alive = true;
+    const t = setTimeout(() => alive && center('smooth'), 700);
+    void document.fonts?.ready.then(() => alive && center('auto'));
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
   }, [year]);
 
   return (
@@ -65,6 +82,7 @@ export function Home() {
             Surprends-moi
           </span>
         </motion.button>
+        <ResumeCard />
       </section>
 
       {/* DÉCENNIES */}
@@ -196,5 +214,42 @@ export function Home() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Raccourci vers l'écran de la chanson en cours. */
+function ResumeCard() {
+  const current = useStore((s) => s.current);
+  const nowPlaying = useStore((s) => s.nowPlaying);
+  const resume = useStore((s) => s.resume);
+  const { isPlaying, uri } = usePlayback();
+  if (!current) return null;
+  const playing = isPlaying && nowPlaying?.key === current.key && (!current.track || uri === current.track.uri);
+  return (
+    <motion.button
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.3 }}
+      whileHover={{ scale: 1.03 }}
+      whileTap={{ scale: 0.97 }}
+      onClick={resume}
+      className="glass mt-6 flex w-full max-w-sm items-center gap-3 rounded-2xl p-2.5 pr-4 text-left"
+    >
+      <Cover s={current} className="h-14 w-14 shrink-0 rounded-xl" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/55">
+          {playing ? (
+            <>
+              <Equalizer active /> En écoute
+            </>
+          ) : (
+            'Reprendre'
+          )}
+        </span>
+        <span className="block truncate font-semibold">{current.track?.name ?? current.title}</span>
+        <span className="block truncate text-sm text-white/60">{current.track?.artists ?? current.artist}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-white/60" />
+    </motion.button>
   );
 }

@@ -46,6 +46,8 @@ type State = {
   setMe: (me: Me | null) => void;
   go: (view: State['view']) => void;
   start: (mode: Mode) => void;
+  /** Retour à l'écran de la chanson en cours, sans en tirer une nouvelle. */
+  resume: () => void;
   markSeen: (s: Suggestion) => void;
   toggleLike: (key: string) => void;
   cacheTrack: (key: string, t: TrackLite | null) => void;
@@ -85,7 +87,10 @@ export const useStore = create<State>()(
           unlockAudio();
           void initPlayer();
         }
-        set({ mode, view: 'discover', autoplay: true });
+        set({ mode, view: 'discover', autoplay: true, current: null });
+      },
+      resume: () => {
+        set({ view: 'discover' });
       },
       markSeen: (s) =>
         set((st) => ({

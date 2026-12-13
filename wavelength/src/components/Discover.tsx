@@ -68,8 +68,9 @@ function SwipeCard({ s, onSwipe, playing }: { s: Suggestion; onSwipe: (dir: 'lef
 
 export function Discover() {
   const { mode, go, markSeen, liked, me, setAccent, start, resetSeen, nowPlaying, skipTick } = useStore();
-  const [current, setCurrent] = useState<Suggestion | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Retour depuis l'accueil : on retrouve la chanson en cours.
+  const [current, setCurrent] = useState<Suggestion | null>(() => useStore.getState().current);
+  const [loading, setLoading] = useState(() => !useStore.getState().current);
   const [exhausted, setExhausted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Direction de sortie de la carte : celle du swipe, sinon vers la gauche (bouton ⏭, flèche).
@@ -115,8 +116,10 @@ export function Discover() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void advance();
-  }, [advance]);
+    const resumed = useStore.getState().current;
+    if (resumed) return prefetch([resumed.key]);
+    void Promise.resolve().then(advance);
+  }, [advance, prefetch]);
 
   // Sur ordi (lecteur web), on enchaîne automatiquement à la fin d'une chanson.
   useEffect(() => {
@@ -146,12 +149,6 @@ export function Discover() {
   useEffect(() => {
     useStore.setState({ current });
   }, [current]);
-  useEffect(
-    () => () => {
-      useStore.setState({ current: null });
-    },
-    [],
-  );
 
   // Couleurs d'ambiance tirées de la pochette.
   useEffect(() => {

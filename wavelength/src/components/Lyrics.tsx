@@ -52,7 +52,7 @@ function Panel({ s, onClose }: { s: Suggestion; onClose: () => void }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#07060d]"
+      className="fixed inset-0 z-50 flex touch-pan-y flex-col overflow-hidden bg-[#07060d]"
       role="dialog"
       aria-label="Paroles"
     >
@@ -77,7 +77,7 @@ function Panel({ s, onClose }: { s: Suggestion; onClose: () => void }) {
         </button>
       </motion.div>
 
-      <div className="relative z-10 flex-1 overflow-y-auto px-6 sm:px-10 [mask-image:linear-gradient(transparent,black_8%,black_88%,transparent)]">
+      <div className="relative z-10 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 sm:px-10 [mask-image:linear-gradient(transparent,black_8%,black_88%,transparent)]">
         <div className="mx-auto max-w-2xl py-[30vh]">
           {load.status === 'loading' && (
             <p className="flex items-center justify-center gap-3 text-white/70">
@@ -109,7 +109,7 @@ function Empty({ text }: { text: string }) {
 
 function Plain({ text }: { text: string }) {
   return (
-    <div className="space-y-1 font-display text-2xl leading-snug font-bold text-white/85 sm:text-3xl">
+    <div className="space-y-1 font-display text-2xl break-words [overflow-wrap:anywhere] leading-snug font-bold text-white/85 sm:text-3xl">
       {text.split('\n').map((l, i) => (l.trim() ? <p key={i}>{l}</p> : <div key={i} className="h-6" />))}
     </div>
   );
@@ -132,8 +132,8 @@ function Synced({ lines, position }: { lines: { t: number; line: string }[]; pos
             refs.current[i] = el;
           }}
           onClick={() => seek(l.t)}
-          className={`block w-full origin-left text-left font-display text-2xl leading-snug font-extrabold transition-all duration-500 sm:text-4xl ${
-            i === idx ? 'scale-105 text-white [text-shadow:0_0_30px_rgba(255,255,255,0.45)]' : i < idx ? 'text-white/30' : 'text-white/45 hover:text-white/75'
+          className={`block w-full text-left font-display break-words [overflow-wrap:anywhere] text-2xl leading-snug font-extrabold transition-all duration-500 sm:text-4xl ${
+            i === idx ? 'text-white [text-shadow:0_0_30px_rgba(255,255,255,0.45)]' : i < idx ? 'text-white/30' : 'text-white/45 hover:text-white/75'
           }`}
         >
           {l.line || '♪'}

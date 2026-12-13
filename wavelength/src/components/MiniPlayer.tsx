@@ -8,7 +8,7 @@ import { usePlayback } from './usePlayback';
 
 const fmt = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 
-function Equalizer({ active }: { active: boolean }) {
+export function Equalizer({ active }: { active: boolean }) {
   return (
     <div className="flex h-4 shrink-0 items-end gap-[3px]">
       {[0.9, 0.5, 1, 0.7].map((h, i) => (
