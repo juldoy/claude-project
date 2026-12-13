@@ -8,7 +8,7 @@ import { togglePlay } from '../lib/player';
 import { modeLabel } from '../lib/suggest';
 import { useStore, type Suggestion } from '../store/useStore';
 import { Cover } from './Cover';
-import { SongInfo } from './SongInfo';
+import { SongInfo, YearCard } from './SongInfo';
 import { usePlayback } from './usePlayback';
 
 function SwipeCard({ s, onSwipe, playing }: { s: Suggestion; onSwipe: (dir: 'left' | 'right') => void; playing: boolean }) {
@@ -191,11 +191,22 @@ export function Discover() {
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center gap-8 md:flex-row md:gap-14">
-        <div className="relative isolate z-0 flex w-full max-w-sm items-center justify-center md:w-1/2">
-          <AnimatePresence mode="popLayout" custom={exitDir}>
-            {current && <SwipeCard key={current.key} s={current} onSwipe={onSwipe} playing={isCurrentPlaying} />}
-          </AnimatePresence>
-          {!current && loading && <Loader2 className="h-12 w-12 animate-spin text-white/60" />}
+        <div className="flex w-full max-w-sm flex-col items-center md:w-1/2">
+          <div className="relative isolate z-0 flex w-full items-center justify-center">
+            <AnimatePresence mode="popLayout" custom={exitDir}>
+              {current && <SwipeCard key={current.key} s={current} onSwipe={onSwipe} playing={isCurrentPlaying} />}
+            </AnimatePresence>
+            {!current && loading && <Loader2 className="h-12 w-12 animate-spin text-white/60" />}
+          </div>
+          <div className="relative z-10 mt-8 hidden w-full md:block">
+            <AnimatePresence mode="wait">
+              {current && (
+                <motion.div key={current.key} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.35 }}>
+                  <YearCard s={current} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
 
         <div className="relative z-10 w-full max-w-md md:w-1/2">

@@ -26,11 +26,31 @@ const fade = (i: number) => ({
   transition: { delay: 0.08 * i, duration: 0.45, ease: [0.22, 1, 0.36, 1] as const },
 });
 
-export function SongInfo({ s }: { s: Suggestion }) {
+export function YearCard({ s }: { s: Suggestion }) {
   const year = releaseYear(s);
   const age = year ? THIS_YEAR - year : null;
   const decade = year ? `Années ${String(Math.floor(year / 10) * 10).slice(2)}` : null;
   const exactRelease = s.track?.releaseDate && s.track.releaseDate.length >= 10 && Number(s.track.releaseDate.slice(0, 4)) === year ? fmtDate(toDate(s.track.releaseDate)) : null;
+  if (!year) return null;
+  return (
+    <motion.div {...fade(0)} className="glass relative overflow-hidden rounded-3xl p-5">
+          {/* Grande année en filigrane */}
+          <span className="pointer-events-none absolute -right-3 -bottom-8 font-display text-[7.5rem] leading-none font-extrabold text-white/[0.06]">{year}</span>
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-white/55">
+            <Calendar className="h-3.5 w-3.5" /> Année de sortie
+          </p>
+          <p className="mt-1 bg-gradient-to-r from-white via-pink-200 to-cyan-200 bg-clip-text font-display text-6xl leading-none font-extrabold text-transparent sm:text-7xl">{year}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            {age !== null && age > 0 && <span className="rounded-full bg-white/10 px-3 py-1 font-semibold">Il y a {age} an{age > 1 ? 's' : ''}</span>}
+            {decade && <span className="rounded-full bg-white/10 px-3 py-1 font-semibold">{decade}</span>}
+            {exactRelease && <span className="text-white/60">Sortie le {exactRelease}</span>}
+          </div>
+          {s.debut && <p className="mt-2 text-xs text-white/50">Entrée au Hot 100 le {fmtDate(toDate(s.debut))}</p>}
+        </motion.div>
+  );
+}
+
+export function SongInfo({ s }: { s: Suggestion }) {
 
   const stats: { icon: typeof Crown; value: string; label: string; sub?: string; gold?: boolean }[] = [];
   if (s.peak) {
@@ -48,22 +68,9 @@ export function SongInfo({ s }: { s: Suggestion }) {
 
   return (
     <div className="mt-6 space-y-3 text-left">
-      {year && (
-        <motion.div {...fade(0)} className="glass relative overflow-hidden rounded-3xl p-5">
-          {/* Grande année en filigrane */}
-          <span className="pointer-events-none absolute -right-3 -bottom-8 font-display text-[7.5rem] leading-none font-extrabold text-white/[0.06]">{year}</span>
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-white/55">
-            <Calendar className="h-3.5 w-3.5" /> Année de sortie
-          </p>
-          <p className="mt-1 bg-gradient-to-r from-white via-pink-200 to-cyan-200 bg-clip-text font-display text-6xl leading-none font-extrabold text-transparent sm:text-7xl">{year}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            {age !== null && age > 0 && <span className="rounded-full bg-white/10 px-3 py-1 font-semibold">Il y a {age} an{age > 1 ? 's' : ''}</span>}
-            {decade && <span className="rounded-full bg-white/10 px-3 py-1 font-semibold">{decade}</span>}
-            {exactRelease && <span className="text-white/60">Sortie le {exactRelease}</span>}
-          </div>
-          {s.debut && <p className="mt-2 text-xs text-white/50">Entrée au Hot 100 le {fmtDate(toDate(s.debut))}</p>}
-        </motion.div>
-      )}
+      <div className="md:hidden">
+        <YearCard s={s} />
+      </div>
 
       {stats.length > 0 && (
         <div className="grid grid-cols-2 gap-3">
