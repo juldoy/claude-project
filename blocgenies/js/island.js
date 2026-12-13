@@ -63,9 +63,22 @@
         <div class="hotbar"></div>
       </div>`;
     const cv = U.$('canvas', root);
-    const resize = () => { const w = U.$('.icanvas', root).clientWidth; const dpr = Math.min(2, devicePixelRatio || 1); cv.width = w * dpr; cv.height = Math.round(w * .78) * dpr; cv.style.height = Math.round(w * .78) + 'px'; draw(cv); };
+    // l'île doit tenir dans l'écran avec la barre de blocs : sur ordinateur, on réduit la vue au lieu de faire défiler
+    const resize = () => {
+      const wrap = U.$('.icanvas', root); if (!wrap) return;
+      const full = wrap.clientWidth, hb = U.$('.hotbar', root);
+      const side = hb && getComputedStyle(hb).gridArea.startsWith('hot');
+      const top = wrap.getBoundingClientRect().top + scrollY;
+      const avail = innerHeight - top - (side ? 0 : (hb ? hb.offsetHeight + 14 : 0)) - 18;
+      const w = Math.round(Math.max(Math.min(full, 300), Math.min(full, avail / .78)));
+      const h = Math.round(w * .78), dpr = Math.min(2, devicePixelRatio || 1);
+      cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      root.style.setProperty('--ih', (h + 8) + 'px');
+      draw(cv);
+    };
     const ro = new ResizeObserver(resize); ro.observe(U.$('.icanvas', root));
-    BG.games.onCleanup(() => ro.disconnect());
+    addEventListener('resize', resize);
+    BG.games.onCleanup(() => { ro.disconnect(); removeEventListener('resize', resize); });
     U.$$('.itool', root).forEach(b => b.onclick = () => { st.tool = b.dataset.t; U.$$('.itool', root).forEach(x => x.classList.toggle('on', x === b)); F.click(); hot(root); tip(root); });
     // rotation de la vue : flèches ou glisser le doigt, avec une petite animation de pivot
     let turning = false;

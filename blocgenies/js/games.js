@@ -7,6 +7,15 @@
   G.onCleanup = f => cleanups.push(f);
   G.key = fn => { const h = e => { if (e.target && /input|textarea/i.test(e.target.tagName) && !e.target.dataset.game) return; fn(e); }; addEventListener('keydown', h); G.onCleanup(() => removeEventListener('keydown', h)); };
 
+  // pendant une partie, la page derrière est inerte : le bouton cliqué pour lancer le jeu garde sinon le focus,
+  // et la touche Entrée le « reclique », ce qui relançait la partie (et remettait les cœurs à 3)
+  const syncInert = () => {
+    const g = U.$('#game'), v = U.$('#view'); if (!g || !v) return;
+    v.inert = !g.hidden;
+    if (!g.hidden && document.activeElement && v.contains(document.activeElement)) document.activeElement.blur();
+  };
+  const gEl = U.$('#game'); if (gEl) new MutationObserver(syncInert).observe(gEl, { attributes: true, attributeFilter: ['hidden'] });
+
   // ---------- coque de jeu
   G.shell = ({ title, lives = 0, onQuit }) => {
     G.cleanup();
@@ -83,7 +92,7 @@
     G.key(e => {
       if (/^[0-9]$/.test(e.key)) press(e.key);
       else if (e.key === 'Backspace') press('del');
-      else if (e.key === 'Enter') press('ok');
+      else if (e.key === 'Enter') { e.preventDefault(); press('ok'); }
       else if (rem && (e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); f = f === 'q' ? 'r' : 'q'; draw(); }
     });
     draw();
