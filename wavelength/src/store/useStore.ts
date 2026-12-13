@@ -38,6 +38,9 @@ type State = {
   toast: string | null;
   skipTick: number;
   autoplay: boolean;
+  /** Chanson dont les paroles sont affichées. */
+  lyrics: Suggestion | null;
+  showLyrics: (s: Suggestion | null) => void;
   skip: () => void;
 
   setMe: (me: Me | null) => void;
@@ -70,6 +73,8 @@ export const useStore = create<State>()(
       toast: null,
       skipTick: 0,
       autoplay: false,
+      lyrics: null,
+      showLyrics: (lyrics) => set({ lyrics }),
       skip: () => set((st) => ({ skipTick: st.skipTick + 1 })),
 
       setMe: (me) => set({ me }),

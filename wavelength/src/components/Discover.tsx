@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
-import { ArrowLeft, ExternalLink, ListPlus, Loader2, Radio, RotateCcw, Shuffle } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ListPlus, Loader2, Mic2, Radio, RotateCcw, Shuffle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RADIO_SIZE, addToWavelengthPlaylist, playSuggestion, spotifyLink, startRadio, toggleLike } from '../lib/actions';
 import { extractColors, hashColors } from '../lib/color';
@@ -136,6 +136,12 @@ export function Discover() {
     void advance();
   }, [skipTick, advance]);
 
+  // Paroles ouvertes : elles suivent la chanson suivante.
+  useEffect(() => {
+    const st = useStore.getState();
+    if (current && st.lyrics && st.lyrics.key !== current.key) st.showLyrics(current);
+  }, [current]);
+
   // Le lecteur du bas affiche la chanson courante.
   useEffect(() => {
     useStore.setState({ current });
@@ -181,6 +187,10 @@ export function Discover() {
         onPlay();
       }
       if (e.key === 'l') toggleLike(current);
+      if (e.key === 'p') {
+        const st = useStore.getState();
+        st.showLyrics(st.lyrics ? null : current);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -253,12 +263,15 @@ export function Discover() {
                       <ListPlus className="h-4 w-4" /> Ajouter à ma playlist
                     </button>
                   )}
+                  <button onClick={() => useStore.getState().showLyrics(current)} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
+                    <Mic2 className="h-4 w-4" /> Paroles
+                  </button>
                   {me && <RadioButton current={current} />}
                   <a href={spotifyLink(current)} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-[#1DB954] px-4 py-2 text-sm font-bold text-black transition hover:scale-105">
                     <ExternalLink className="h-4 w-4" /> Ouvrir dans Spotify
                   </a>
                 </div>
-                <p className="mt-6 hidden text-xs text-white/40 md:block">Glisse la pochette → pour aimer, ← pour passer · Espace = lecture · → = suivante · L = j’adore</p>
+                <p className="mt-6 hidden text-xs text-white/40 md:block">Glisse la pochette → pour aimer, ← pour passer · Espace = lecture · → = suivante · L = j’adore · P = paroles</p>
               </motion.div>
             )}
           </AnimatePresence>

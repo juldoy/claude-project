@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, Heart, Pause, Play, SkipForward, X } from 'lucide-react';
+import { ExternalLink, Heart, Mic2, Pause, Play, SkipForward, X } from 'lucide-react';
 import { playSuggestion, spotifyLink, toggleLike } from '../lib/actions';
 import { pause, seek, togglePlay } from '../lib/player';
 import { useStore } from '../store/useStore';
@@ -27,7 +27,7 @@ const side = 'grid h-14 w-14 shrink-0 place-items-center rounded-full transition
 
 /** Lecteur unique, collé en bas : toutes les commandes de lecture sont ici. */
 export function MiniPlayer() {
-  const { nowPlaying, current, play, me, view, skip, liked } = useStore();
+  const { nowPlaying, current, play, me, view, skip, liked, showLyrics } = useStore();
   const { isPlaying, position, duration, sdk, uri } = usePlayback();
   const onDiscover = view === 'discover';
   const s = (onDiscover ? current : null) ?? nowPlaying;
@@ -98,7 +98,10 @@ export function MiniPlayer() {
             </div>
           )}
 
-          <div className="flex items-center justify-center gap-5 px-4 pt-2.5 pb-3.5 sm:gap-7">
+          <div className="flex items-center justify-center gap-4 px-4 pt-2.5 pb-3.5 sm:gap-7">
+            <button onClick={() => showLyrics(s)} className={`${side} bg-white/10`} aria-label="Paroles" title="Paroles (P)">
+              <Mic2 className="h-6 w-6" />
+            </button>
             <button onClick={() => toggleLike(s)} className={`${side} ${isLiked ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/10 text-white'}`} aria-label="J’adore" title="J’adore (L)">
               <motion.span key={String(isLiked)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 12 }}>
                 <Heart className={`h-6 w-6 ${isLiked ? 'fill-emerald-300' : ''}`} strokeWidth={2.4} />

@@ -5,6 +5,7 @@ import { Discover } from './components/Discover';
 import { Header } from './components/Header';
 import { HistoryView } from './components/HistoryView';
 import { Home } from './components/Home';
+import { LyricsPanel } from './components/Lyrics';
 import { MiniPlayer } from './components/MiniPlayer';
 import { Toast } from './components/Toast';
 import { getMe } from './lib/spotifyApi';
@@ -47,6 +48,7 @@ export default function App() {
         </motion.main>
       </AnimatePresence>
       <MiniPlayer />
+      <LyricsPanel />
       <Toast />
     </>
   );
