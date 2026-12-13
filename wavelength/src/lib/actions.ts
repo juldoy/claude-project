@@ -1,5 +1,5 @@
 import { useStore, type Suggestion } from '../store/useStore';
-import { nextSuggestion } from './discovery';
+import { ensureTrack, nextSuggestion } from './discovery';
 import { getDeviceId, initPlayer } from './player';
 import type { Mode } from './suggest';
 import { addToPlaylist, createPlaylist, getDevices, playOnDevice, playUrisOnDevice, saveTrack, unsaveTrack, type Device } from './spotifyApi';
@@ -45,12 +45,20 @@ export async function addToWavelengthPlaylist(s: Suggestion) {
 
 export async function playSuggestion(s: Suggestion) {
   const { me, play } = useStore.getState();
+  if (!me) return notify('Connecte Spotify (en haut à droite) pour écouter ici.');
+  if (!s.track) {
+    const full = await ensureTrack(s);
+    if (!full.track) return notify('Chanson introuvable sur Spotify — essaie ⏭');
+    // On remplace la suggestion partout où elle est affichée.
+    useStore.setState((st) => ({ current: st.current?.key === s.key ? full : st.current }));
+    s = full;
+  }
   play(s);
-  if (!me || !s.track) return;
+  const uri = s.track!.uri;
   const device = await initPlayer();
   if (!device) return; // le mini-lecteur bascule sur le lecteur intégré Spotify
   try {
-    await playOnDevice(device, s.track.uri);
+    await playOnDevice(device, uri);
   } catch (e) {
     notify(`Lecture impossible : ${(e as Error).message}`);
   }

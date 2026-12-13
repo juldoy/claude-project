@@ -7,12 +7,13 @@ const clean = (s: string) => s.replace(/\(.*?\)|\[.*?\]/g, '').replace(/["']/g, 
 const mainArtist = (a: string) => a.split(/,| & | featuring | feat\.? | with | x | and /i)[0].trim();
 
 /** Trouve la piste Spotify correspondant à une entrée Billboard (avec cache). */
-async function resolveTrack(e: ChartEntry): Promise<TrackLite | null> {
-  const key = entryKey(e);
+async function resolveTrack(e: Pick<ChartEntry, 'title' | 'artist'>, retryMissing = false): Promise<TrackLite | null> {
+  const key = songKey(e.title, e.artist);
   const cache = useStore.getState().trackCache;
-  if (key in cache) return cache[key];
+  if (key in cache && (cache[key] || !retryMissing)) return cache[key];
   const title = clean(e.title);
   const artist = mainArtist(e.artist);
+  const wanted = normName(artist);
   let found: TrackLite | null = null;
   try {
     for (const q of [`track:${title} artist:${artist}`, `${title} ${artist}`]) {
@@ -20,11 +21,23 @@ async function resolveTrack(e: ChartEntry): Promise<TrackLite | null> {
       found = res.find((t) => songKey(t.name, t.artists) === key) ?? res.find((t) => songKey(t.name, '') === songKey(title, '')) ?? null;
       if (found) break;
     }
+    // Dernier essai : le titre seul, en gardant un résultat du bon artiste (« featuring », accents…).
+    if (!found && wanted) {
+      const res = await searchTracks(title, 10);
+      found = res.find((t) => normName(t.artists).includes(wanted)) ?? null;
+    }
   } catch {
     return null; // erreur réseau : on ne met pas en cache
   }
   useStore.getState().cacheTrack(key, found);
   return found;
+}
+
+/** Complète une suggestion sans piste Spotify (créée avant la connexion, ou recherche ratée). */
+export async function ensureTrack(s: Suggestion): Promise<Suggestion> {
+  if (s.track || !useStore.getState().me || s.source !== 'billboard') return s;
+  const track = await resolveTrack(s, true);
+  return track ? { ...s, track } : s;
 }
 
 const EXCLUDED = /\b(live|karaoke|tribute|instrumental|remix|cover|acoustic version)\b/i;

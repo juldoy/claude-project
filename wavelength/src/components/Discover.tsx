@@ -3,7 +3,7 @@ import { ArrowLeft, ExternalLink, ListPlus, Loader2, Mic2, Radio, RotateCcw, Shu
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RADIO_SIZE, addToWavelengthPlaylist, playSuggestion, spotifyLink, startRadio, toggleLike } from '../lib/actions';
 import { extractColors, hashColors } from '../lib/color';
-import { nextSuggestion } from '../lib/discovery';
+import { ensureTrack, nextSuggestion } from '../lib/discovery';
 import { isTrackEnd, onPlayerState, togglePlay, type PlayerState } from '../lib/player';
 import { modeLabel } from '../lib/suggest';
 import { useStore, type Suggestion } from '../store/useStore';
@@ -138,6 +138,29 @@ export function Discover() {
     setExitDir('left');
     void advance();
   }, [skipTick, advance]);
+
+  // Piste trouvée après coup (connexion terminée, ou ▶ sur une chanson sans piste) : on met l'écran à jour.
+  useEffect(
+    () =>
+      useStore.subscribe((st) => {
+        const c = st.current;
+        if (c?.track) setCurrent((cur) => (cur && cur.key === c.key && !cur.track ? c : cur));
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (!me || !current || current.track) return;
+    queue.current = null; // préchargée sans compte : à refaire
+    let alive = true;
+    void ensureTrack(current).then((full) => {
+      if (!alive || !full.track) return;
+      setCurrent((cur) => (cur?.key === full.key ? full : cur));
+      prefetch([full.key]);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [me, current, prefetch]);
 
   // Paroles ouvertes : elles suivent la chanson suivante.
   useEffect(() => {

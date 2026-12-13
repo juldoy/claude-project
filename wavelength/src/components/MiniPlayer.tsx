@@ -108,15 +108,11 @@ export function MiniPlayer() {
               </motion.span>
             </button>
 
-            {me && s.track && !embed ? (
+            {!embed && (
               <button onClick={onPlay} className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full bg-white text-black shadow-[0_10px_30px_-8px_rgba(255,255,255,0.6)] transition hover:scale-105 active:scale-90" aria-label={playing ? 'Pause' : 'Écouter'}>
                 {playing ? <Pause className="h-8 w-8 fill-black" /> : <Play className="ml-1 h-8 w-8 fill-black" />}
               </button>
-            ) : !embed ? (
-              <a href={spotifyLink(s)} target="_blank" rel="noreferrer" className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full bg-white text-black transition hover:scale-105" aria-label="Écouter sur Spotify" title={me ? 'Écouter sur Spotify' : 'Connecte Spotify pour écouter ici'}>
-                <Play className="ml-1 h-8 w-8 fill-black" />
-              </a>
-            ) : null}
+            )}
 
             {onDiscover ? (
               <button onClick={skip} className={`${side} bg-white/10`} aria-label="Chanson suivante" title="Chanson suivante (→)">
