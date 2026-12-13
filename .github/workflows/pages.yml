@@ -19,15 +19,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: pianoflow/package-lock.json
+          cache-dependency-path: |
+            pianoflow/package-lock.json
+            wavelength/package-lock.json
       - run: npm ci && npm test && npm run build
         working-directory: pianoflow
+      - run: npm ci && npm test && npm run build
+        working-directory: wavelength
       - name: Assemble site
         run: |
           mkdir -p _site
           cp -r chord-rush _site/chord-rush
           cp -r pianoflow/dist _site/pianoflow
-          printf '<!doctype html><meta charset="utf-8"><title>Projets</title><ul><li><a href="pianoflow/">PianoFlow</a></li><li><a href="chord-rush/">Chord Rush</a></li></ul>' > _site/index.html
+          cp -r wavelength/dist _site/wavelength
+          printf '<!doctype html><meta charset="utf-8"><title>Projets</title><ul><li><a href="pianoflow/">PianoFlow</a></li><li><a href="chord-rush/">Chord Rush</a></li><li><a href="wavelength/">Wavelength</a></li></ul>' > _site/index.html
       - uses: actions/upload-pages-artifact@v3
   deploy:
     needs: build

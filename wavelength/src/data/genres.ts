@@ -1,0 +1,48 @@
+// `query` = valeur du filtre genre:"..." de la recherche Spotify.
+export type Genre = { id: string; label: string; query: string; emoji: string; colors: [string, string]; from?: number };
+
+export const GENRES: Genre[] = [
+  { id: 'rock', label: 'Rock', query: 'rock', emoji: '🎸', colors: ['#ff416c', '#ff4b2b'] },
+  { id: 'classic-rock', label: 'Classic Rock', query: 'classic rock', emoji: '🤘', colors: ['#c94b4b', '#4b134f'], from: 1960 },
+  { id: 'pop', label: 'Pop', query: 'pop', emoji: '🍭', colors: ['#f953c6', '#b91d73'] },
+  { id: 'hip-hop', label: 'Hip-Hop', query: 'hip hop', emoji: '🎤', colors: ['#f7971e', '#ffd200'], from: 1979 },
+  { id: 'rap', label: 'Rap', query: 'rap', emoji: '🔥', colors: ['#ee0979', '#ff6a00'], from: 1979 },
+  { id: 'rnb', label: 'R&B', query: 'r&b', emoji: '💜', colors: ['#8e2de2', '#4a00e0'] },
+  { id: 'soul', label: 'Soul', query: 'soul', emoji: '🕊️', colors: ['#d38312', '#a83279'] },
+  { id: 'funk', label: 'Funk', query: 'funk', emoji: '🕺', colors: ['#fc4a1a', '#f7b733'], from: 1965 },
+  { id: 'disco', label: 'Disco', query: 'disco', emoji: '🪩', colors: ['#da22ff', '#9733ee'], from: 1972 },
+  { id: 'jazz', label: 'Jazz', query: 'jazz', emoji: '🎷', colors: ['#c79081', '#dfa579'] },
+  { id: 'blues', label: 'Blues', query: 'blues', emoji: '🎺', colors: ['#2193b0', '#6dd5ed'] },
+  { id: 'country', label: 'Country', query: 'country', emoji: '🤠', colors: ['#d1913c', '#ffd194'] },
+  { id: 'folk', label: 'Folk', query: 'folk', emoji: '🪕', colors: ['#56ab2f', '#a8e063'] },
+  { id: 'indie', label: 'Indie', query: 'indie', emoji: '🌙', colors: ['#5f2c82', '#49a09d'], from: 1985 },
+  { id: 'alternative', label: 'Alternative', query: 'alternative', emoji: '⚡', colors: ['#3a1c71', '#d76d77'], from: 1980 },
+  { id: 'grunge', label: 'Grunge', query: 'grunge', emoji: '🖤', colors: ['#434343', '#000000'], from: 1988 },
+  { id: 'punk', label: 'Punk', query: 'punk', emoji: '🧷', colors: ['#ff0099', '#493240'], from: 1975 },
+  { id: 'metal', label: 'Metal', query: 'metal', emoji: '⚔️', colors: ['#232526', '#414345'], from: 1970 },
+  { id: 'electro', label: 'Électro', query: 'electronic', emoji: '🎛️', colors: ['#00c6ff', '#0072ff'], from: 1978 },
+  { id: 'house', label: 'House', query: 'house', emoji: '🏠', colors: ['#11998e', '#38ef7d'], from: 1985 },
+  { id: 'techno', label: 'Techno', query: 'techno', emoji: '🤖', colors: ['#0f0c29', '#302b63'], from: 1988 },
+  { id: 'edm', label: 'EDM', query: 'edm', emoji: '🚀', colors: ['#fc00ff', '#00dbde'], from: 2005 },
+  { id: 'reggae', label: 'Reggae', query: 'reggae', emoji: '🌴', colors: ['#1d976c', '#f7b733'], from: 1968 },
+  { id: 'latin', label: 'Latino', query: 'latin', emoji: '💃', colors: ['#ff512f', '#dd2476'] },
+  { id: 'reggaeton', label: 'Reggaeton', query: 'reggaeton', emoji: '🔊', colors: ['#f12711', '#f5af19'], from: 2000 },
+  { id: 'kpop', label: 'K-Pop', query: 'k-pop', emoji: '🌸', colors: ['#ff9a9e', '#fad0c4'], from: 2005 },
+  { id: 'french', label: 'Chanson française', query: 'chanson', emoji: '🥖', colors: ['#002395', '#ed2939'] },
+  { id: 'quebec', label: 'Québécois', query: 'quebec indie', emoji: '⚜️', colors: ['#003da5', '#7fb2ff'], from: 1970 },
+  { id: 'synthwave', label: 'Synthwave', query: 'synthwave', emoji: '🌆', colors: ['#ff00cc', '#333399'], from: 2008 },
+  { id: 'lofi', label: 'Lo-fi', query: 'lo-fi', emoji: '☕', colors: ['#a18cd1', '#fbc2eb'], from: 2012 },
+  { id: 'gospel', label: 'Gospel', query: 'gospel', emoji: '✨', colors: ['#f6d365', '#fda085'] },
+  { id: 'classical', label: 'Classique', query: 'classical', emoji: '🎻', colors: ['#bdc3c7', '#2c3e50'] },
+];
+
+export const DECADES = [
+  { decade: 1950, label: '50s', title: 'Rock’n’roll & doo-wop', colors: ['#5ee7df', '#f7a1c4'] },
+  { decade: 1960, label: '60s', title: 'Psychédélique & Motown', colors: ['#ff9a00', '#c13584'] },
+  { decade: 1970, label: '70s', title: 'Disco, funk & glam', colors: ['#f7b733', '#8e3200'] },
+  { decade: 1980, label: '80s', title: 'Synthés & néons', colors: ['#ff00a8', '#00e5ff'] },
+  { decade: 1990, label: '90s', title: 'Grunge, R&B & eurodance', colors: ['#00b09b', '#7b2ff7'] },
+  { decade: 2000, label: '2000s', title: 'Pop chromée & hip-hop', colors: ['#4facfe', '#c0c0ff'] },
+  { decade: 2010, label: '2010s', title: 'EDM, trap & streaming', colors: ['#a855f7', '#f472b6'] },
+  { decade: 2020, label: '2020s', title: 'Hyperpop & TikTok', colors: ['#c6ff00', '#00ffa3'] },
+] as const;

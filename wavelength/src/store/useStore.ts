@@ -1,0 +1,88 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { Me, TrackLite } from '../lib/spotifyApi';
+import type { Mode } from '../lib/suggest';
+
+export type Suggestion = {
+  key: string;
+  title: string;
+  artist: string;
+  year?: number;
+  rank?: number;
+  peak?: number;
+  source: 'billboard' | 'genre';
+  modeLabel: string;
+  track?: TrackLite;
+  shownAt: number;
+};
+
+type State = {
+  me: Me | null;
+  view: 'home' | 'discover' | 'history';
+  mode: Mode;
+  seen: string[];
+  history: Suggestion[];
+  liked: string[]; // clés de chansons
+  trackCache: Record<string, TrackLite | null>;
+  playlistId: string | null;
+  nowPlaying: Suggestion | null;
+  accent: [string, string];
+  toast: string | null;
+
+  setMe: (me: Me | null) => void;
+  go: (view: State['view']) => void;
+  start: (mode: Mode) => void;
+  markSeen: (s: Suggestion) => void;
+  toggleLike: (key: string) => void;
+  cacheTrack: (key: string, t: TrackLite | null) => void;
+  setPlaylistId: (id: string) => void;
+  play: (s: Suggestion | null) => void;
+  setAccent: (c: [string, string]) => void;
+  notify: (msg: string | null) => void;
+  resetSeen: () => void;
+};
+
+export const useStore = create<State>()(
+  persist(
+    (set) => ({
+      me: null,
+      view: 'home',
+      mode: { kind: 'surprise' },
+      seen: [],
+      history: [],
+      liked: [],
+      trackCache: {},
+      playlistId: null,
+      nowPlaying: null,
+      accent: ['#ff3cac', '#2b86c5'],
+      toast: null,
+
+      setMe: (me) => set({ me }),
+      go: (view) => set({ view }),
+      start: (mode) => set({ mode, view: 'discover' }),
+      markSeen: (s) =>
+        set((st) => ({
+          seen: st.seen.includes(s.key) ? st.seen : [...st.seen, s.key],
+          history: [s, ...st.history].slice(0, 500),
+        })),
+      toggleLike: (key) =>
+        set((st) => ({ liked: st.liked.includes(key) ? st.liked.filter((k) => k !== key) : [...st.liked, key] })),
+      cacheTrack: (key, t) => set((st) => ({ trackCache: { ...st.trackCache, [key]: t } })),
+      setPlaylistId: (playlistId) => set({ playlistId }),
+      play: (nowPlaying) => set({ nowPlaying }),
+      setAccent: (accent) => set({ accent }),
+      notify: (toast) => set({ toast }),
+      resetSeen: () => set({ seen: [] }),
+    }),
+    {
+      name: 'wl.store',
+      partialize: (s) => ({
+        seen: s.seen,
+        history: s.history,
+        liked: s.liked,
+        trackCache: s.trackCache,
+        playlistId: s.playlistId,
+      }),
+    },
+  ),
+);

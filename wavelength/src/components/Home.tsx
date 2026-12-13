@@ -1,0 +1,200 @@
+import { motion } from 'framer-motion';
+import { Crown, Shuffle, Sparkles, Trophy, ListOrdered } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { DECADES, GENRES } from '../data/genres';
+import { ALL, LAST_YEAR, YEARS } from '../lib/suggest';
+import { useStore } from '../store/useStore';
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 30 },
+  show: (i = 0) => ({ opacity: 1, y: 0, transition: { delay: i * 0.05, duration: 0.6, ease: [0.22, 1, 0.36, 1] as const } }),
+};
+
+function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
+  return (
+    <div className="mb-5 flex items-end justify-between gap-4">
+      <div>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-[0.3em] text-white/50">{kicker}</p>
+        <h2 className="font-display text-2xl font-semibold sm:text-3xl">{title}</h2>
+      </div>
+    </div>
+  );
+}
+
+export function Home() {
+  const start = useStore((s) => s.start);
+  const me = useStore((s) => s.me);
+  const [year, setYear] = useState(1985);
+  const wheel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    wheel.current?.querySelector<HTMLElement>(`[data-year="${year}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [year]);
+
+  return (
+    <div className="mx-auto max-w-6xl px-5 pb-40 sm:px-8">
+      {/* HERO */}
+      <section className="flex flex-col items-center pt-10 pb-16 text-center sm:pt-16">
+        <motion.p variants={fadeUp} initial="hidden" animate="show" className="glass mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium text-white/80">
+          <Sparkles className="h-3.5 w-3.5 text-pink-300" />
+          {ALL.length.toLocaleString('fr-CA')} hits Billboard · {YEARS.length} ans · {GENRES.length} styles
+        </motion.p>
+        <motion.h1 variants={fadeUp} initial="hidden" animate="show" custom={1} className="font-display text-[clamp(2.3rem,7vw,5.5rem)] leading-[0.95] font-extrabold tracking-tight">
+          <span className="text-gradient">Ta prochaine</span>
+          <br />
+          chanson préférée
+          <br />
+          <span className="text-gradient">t’attend.</span>
+        </motion.h1>
+        <motion.p variants={fadeUp} initial="hidden" animate="show" custom={2} className="mt-6 max-w-xl text-base text-white/65 sm:text-lg">
+          Des décennies de tubes, les classements Billboard et tous les styles. Jamais deux fois la même suggestion.
+        </motion.p>
+        <motion.button
+          variants={fadeUp}
+          initial="hidden"
+          animate="show"
+          custom={3}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.96 }}
+          onClick={() => start({ kind: 'surprise' })}
+          className="group relative mt-10 rounded-full p-[3px] shadow-[0_0_80px_-10px_rgba(255,60,172,0.7)]"
+        >
+          <span className="rainbow-ring absolute inset-0 rounded-full" />
+          <span className="relative flex items-center gap-3 rounded-full bg-[#0d0b16] px-9 py-5 font-display text-lg font-semibold sm:text-xl">
+            <Shuffle className="h-6 w-6 transition-transform duration-500 group-hover:rotate-180" />
+            Surprends-moi
+          </span>
+        </motion.button>
+      </section>
+
+      {/* DÉCENNIES */}
+      <section className="mb-16">
+        <SectionTitle kicker="Voyage dans le temps" title="Par décennie" />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {DECADES.map((d, i) => (
+            <motion.button
+              key={d.decade}
+              variants={fadeUp}
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true }}
+              custom={i}
+              whileHover={{ y: -6, rotate: i % 2 ? 1 : -1 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => start({ kind: 'decade', decade: d.decade })}
+              className="group relative aspect-[5/4] overflow-hidden rounded-3xl p-5 text-left"
+              style={{ background: `linear-gradient(140deg, ${d.colors[0]}, ${d.colors[1]})`, boxShadow: `0 20px 50px -20px ${d.colors[0]}` }}
+            >
+              <span className="absolute -right-6 -bottom-8 font-display text-[7rem] leading-none font-extrabold text-black/15 transition-transform duration-500 group-hover:scale-110 sm:text-[8rem]">
+                {d.label}
+              </span>
+              <span className="absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,rgb(255_255_255/0.35),transparent_60%)]" />
+              <span className="relative flex h-full flex-col justify-between text-black/85">
+                <span className="font-display text-4xl font-extrabold sm:text-5xl">{d.label}</span>
+                <span className="text-sm font-semibold">{d.title}</span>
+              </span>
+            </motion.button>
+          ))}
+        </div>
+      </section>
+
+      {/* BILLBOARD */}
+      <section className="mb-16">
+        <SectionTitle kicker="Les classements" title="Billboard Hot 100" />
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { icon: Crown, label: 'Les N°1', sub: 'Tous les numéros 1 depuis 1958', mode: { kind: 'number1' } as const, g: 'from-amber-300 via-orange-500 to-rose-600' },
+            { icon: Trophy, label: 'Top 10', sub: 'Les chansons qui ont atteint le top 10', mode: { kind: 'top10' } as const, g: 'from-fuchsia-500 via-purple-600 to-indigo-700' },
+            { icon: ListOrdered, label: `Top 100 · ${year}`, sub: 'Le palmarès de l’année choisie ci-dessous', mode: { kind: 'top100', year } as const, g: 'from-cyan-400 via-sky-600 to-blue-800' },
+          ].map((c, i) => (
+            <motion.button
+              key={c.label}
+              variants={fadeUp}
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true }}
+              custom={i}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => start(c.mode)}
+              className={`group relative overflow-hidden rounded-3xl bg-gradient-to-br ${c.g} p-6 text-left shadow-2xl`}
+            >
+              <span className="absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgb(255_255_255/0.35)_50%,transparent_70%)] translate-x-[-120%] transition-transform duration-1000 group-hover:translate-x-[120%]" />
+              <c.icon className="mb-8 h-10 w-10 drop-shadow-lg" />
+              <p className="font-display text-2xl font-extrabold">{c.label}</p>
+              <p className="mt-1 text-sm text-white/80">{c.sub}</p>
+            </motion.button>
+          ))}
+        </div>
+      </section>
+
+      {/* ANNÉES */}
+      <section className="mb-16">
+        <SectionTitle kicker="Choisis ton millésime" title="Par année" />
+        <div className="glass rounded-3xl p-4 sm:p-6">
+          <div className="relative">
+            <div ref={wheel} className="no-scrollbar flex snap-x gap-2 overflow-x-auto px-[45%] py-3 [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]">
+              {YEARS.map((y) => (
+                <button
+                  key={y}
+                  data-year={y}
+                  onClick={() => setYear(y)}
+                  className={`shrink-0 snap-center rounded-2xl px-4 py-3 font-display font-semibold transition-all duration-300 ${
+                    y === year ? 'scale-125 bg-white text-black shadow-[0_0_40px_rgba(255,255,255,0.5)]' : 'text-white/45 hover:text-white'
+                  }`}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <input
+              type="range"
+              min={YEARS[0]}
+              max={LAST_YEAR}
+              value={year}
+              onChange={(e) => setYear(Number(e.target.value))}
+              className="w-full accent-pink-400 sm:w-64"
+              aria-label="Année"
+            />
+            <button onClick={() => start({ kind: 'year', year })} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black transition hover:scale-105">
+              Découvrir {year}
+            </button>
+            <button onClick={() => start({ kind: 'top10', year })} className="glass rounded-full px-5 py-2.5 text-sm font-semibold transition hover:scale-105">
+              Top 10 · {year}
+            </button>
+            <button onClick={() => start({ kind: 'top100', year })} className="glass rounded-full px-5 py-2.5 text-sm font-semibold transition hover:scale-105">
+              Top 100 · {year}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* STYLES */}
+      <section>
+        <SectionTitle kicker={me ? 'Explore tous les genres' : 'Connecte Spotify pour débloquer'} title="Par style" />
+        <div className="flex flex-wrap gap-2.5 sm:gap-3">
+          {GENRES.map((g, i) => (
+            <motion.button
+              key={g.id}
+              variants={fadeUp}
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true }}
+              custom={i * 0.3}
+              whileHover={{ scale: 1.08, y: -3 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => start({ kind: 'genre', genreId: g.id })}
+              className={`relative overflow-hidden rounded-full px-5 py-3 text-sm font-semibold shadow-lg ${me ? '' : 'opacity-60'}`}
+              style={{ background: `linear-gradient(120deg, ${g.colors[0]}, ${g.colors[1]})`, boxShadow: `0 10px 30px -12px ${g.colors[0]}` }}
+            >
+              <span className="mr-1.5">{g.emoji}</span>
+              <span className="drop-shadow">{g.label}</span>
+            </motion.button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
