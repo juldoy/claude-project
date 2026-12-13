@@ -81,17 +81,6 @@ export function surpriseMode(allowGenres: boolean, rng = Math.random): Exclude<M
   return { kind: 'year', year: pick(YEARS, rng) };
 }
 
-/** Plage d'années aléatoire (une décennie) pour une recherche par genre. */
-export function genreYearRange(genreId: string, rng = Math.random): [number, number] {
-  const g = GENRES.find((x) => x.id === genreId);
-  const start = Math.max(g?.from ?? 1955, 1950);
-  const end = new Date().getFullYear();
-  const decades: number[] = [];
-  for (let d = Math.floor(start / 10) * 10; d <= end; d += 10) decades.push(d);
-  const d = pick(decades, rng);
-  return [Math.max(d, start), Math.min(d + 9, end)];
-}
-
 export function modeLabel(mode: Mode): string {
   switch (mode.kind) {
     case 'surprise':

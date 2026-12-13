@@ -1,7 +1,7 @@
-import { GENRES } from '../data/genres';
+import { GENRES, type Genre } from '../data/genres';
 import { useStore, type Suggestion } from '../store/useStore';
 import { searchTracks, type TrackLite } from './spotifyApi';
-import { chartPool, entryKey, genreYearRange, modeLabel, pickFromPool, songKey, surpriseMode, type ChartEntry, type Mode } from './suggest';
+import { chartPool, entryKey, modeLabel, pickFromPool, songKey, surpriseMode, type ChartEntry, type Mode } from './suggest';
 
 const clean = (s: string) => s.replace(/\(.*?\)|\[.*?\]/g, '').replace(/["']/g, '').trim();
 const mainArtist = (a: string) => a.split(/,| & | featuring | feat\.? | with | x | and /i)[0].trim();
@@ -27,29 +27,54 @@ async function resolveTrack(e: ChartEntry): Promise<TrackLite | null> {
   return found;
 }
 
+const EXCLUDED = /\b(live|karaoke|tribute|instrumental|remix|cover|acoustic version)\b/i;
+// Garde les virgules : « Earth, Wind & Fire » doit rester un seul nom.
+const normName = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9,]/g, '');
+const byArtist = (t: TrackLite, artist: string) => `,${normName(t.artists)},`.includes(`,${normName(artist)},`);
+
+/**
+ * Tire une chanson d'un style : un artiste de référence au hasard, puis un de ses titres populaires.
+ * `search` est injectable pour les tests.
+ */
+export async function pickGenreTrack(
+  genre: Genre,
+  seen: Set<string>,
+  search: (q: string, limit: number, offset: number) => Promise<TrackLite[]> = searchTracks,
+  rng = Math.random,
+): Promise<{ track: TrackLite; artist: string } | null> {
+  const pool = [...genre.artists];
+  for (let attempt = 0; attempt < 6 && pool.length; attempt++) {
+    const artist = pool.splice(Math.floor(rng() * pool.length), 1)[0];
+    const offset = Math.floor(rng() * 3) * 10; // 0, 10 ou 20 : les titres les plus connus d'abord
+    let tracks = await search(`artist:"${artist}"`, 10, offset);
+    if (!tracks.length && offset) tracks = await search(`artist:"${artist}"`, 10, 0);
+    const fresh = tracks.filter(
+      (t) =>
+        byArtist(t, artist) &&
+        !EXCLUDED.test(t.name) &&
+        !seen.has(songKey(t.name, t.artists)),
+    );
+    if (fresh.length) return { track: fresh[Math.floor(rng() * fresh.length)], artist };
+  }
+  return null;
+}
+
 async function fromGenre(genreId: string, seen: Set<string>, label: string): Promise<Suggestion | null> {
   const g = GENRES.find((x) => x.id === genreId);
   if (!g) return null;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const [from, to] = genreYearRange(genreId);
-    const offset = Math.floor(Math.random() * (attempt < 2 ? 150 : 40));
-    const tracks = await searchTracks(`genre:"${g.query}" year:${from}-${to}`, 10, offset);
-    const fresh = tracks.filter((t) => !seen.has(songKey(t.name, t.artists)));
-    if (fresh.length) {
-      const t = fresh[Math.floor(Math.random() * fresh.length)];
-      return {
-        key: songKey(t.name, t.artists),
-        title: t.name,
-        artist: t.artists,
-        year: t.year,
-        source: 'genre',
-        modeLabel: label,
-        track: t,
-        shownAt: Date.now(),
-      };
-    }
-  }
-  return null;
+  const res = await pickGenreTrack(g, seen);
+  if (!res) return null;
+  const t = res.track;
+  return {
+    key: songKey(t.name, t.artists),
+    title: t.name,
+    artist: t.artists,
+    year: t.year,
+    source: 'genre',
+    modeLabel: `${label} · ${res.artist}`,
+    track: t,
+    shownAt: Date.now(),
+  };
 }
 
 /**
