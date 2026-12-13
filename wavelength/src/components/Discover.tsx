@@ -15,6 +15,8 @@ function SwipeCard({ s, onSwipe, playing }: { s: Suggestion; onSwipe: (dir: 'lef
   const rotate = useTransform(x, [-250, 250], [-14, 14]);
   const likeOpacity = useTransform(x, [30, 140], [0, 1]);
   const skipOpacity = useTransform(x, [-140, -30], [1, 0]);
+  // Le disque s'efface pendant le glissement pour ne jamais recouvrir l'info.
+  const vinylOpacity = useTransform(x, [-80, 0, 80], [0, 1, 0]);
   const accent = useStore((st) => st.accent);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
@@ -30,15 +32,23 @@ function SwipeCard({ s, onSwipe, playing }: { s: Suggestion; onSwipe: (dir: 'lef
       onDragEnd={onDragEnd}
       initial={{ opacity: 0, scale: 0.85, y: 40 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.25 } }}
+      variants={{
+        exit: (dir: 'left' | 'right') => ({
+          x: dir === 'right' ? 600 : -600,
+          rotate: dir === 'right' ? 25 : -25,
+          opacity: 0,
+          transition: { duration: 0.3, ease: 'easeIn' },
+        }),
+      }}
+      exit="exit"
       transition={{ type: 'spring', stiffness: 260, damping: 24 }}
       className="relative w-full max-w-[17rem] cursor-grab sm:max-w-sm touch-pan-y active:cursor-grabbing"
     >
       {/* Vinyle qui sort de la pochette */}
       <motion.div
         className="vinyl absolute top-[4%] left-[4%] aspect-square w-[92%] rounded-full"
-        style={{ ['--c1' as string]: accent[0] }}
-        animate={{ x: playing ? '38%' : '18%', rotate: playing ? 360 : 0 }}
+        style={{ ['--c1' as string]: accent[0], opacity: vinylOpacity }}
+        animate={{ x: playing ? '30%' : '18%', rotate: playing ? 360 : 0 }}
         transition={{ x: { type: 'spring', stiffness: 120, damping: 18 }, rotate: playing ? { duration: 3, repeat: Infinity, ease: 'linear' } : { duration: 0.6 } }}
       />
       <div className="relative aspect-square overflow-hidden rounded-[2rem] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/15 [container-type:inline-size]">
@@ -61,6 +71,8 @@ export function Discover() {
   const [loading, setLoading] = useState(true);
   const [exhausted, setExhausted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Direction de sortie de la carte : celle du swipe, sinon vers la gauche (bouton ⏭, flèche).
+  const [exitDir, setExitDir] = useState<'left' | 'right'>('left');
   const queue = useRef<Promise<Suggestion | null> | null>(null);
   const { isPlaying } = usePlayback();
 
@@ -110,6 +122,7 @@ export function Discover() {
   useEffect(() => {
     if (skipTick === lastSkip.current) return;
     lastSkip.current = skipTick;
+    setExitDir('left');
     void advance();
   }, [skipTick, advance]);
 
@@ -138,7 +151,9 @@ export function Discover() {
     else playSuggestion(current);
   }, [current, nowPlaying]);
 
+
   const onSwipe = (dir: 'left' | 'right') => {
+    setExitDir(dir);
     if (loading) return;
     if (current && dir === 'right' && !liked.includes(current.key)) toggleLike(current);
     advance();
@@ -147,7 +162,10 @@ export function Discover() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!current || e.target instanceof HTMLInputElement) return;
-      if (e.key === 'ArrowRight' || e.key === 'n') advance();
+      if (e.key === 'ArrowRight' || e.key === 'n') {
+        setExitDir('left');
+        advance();
+      }
       if (e.key === ' ') {
         e.preventDefault();
         onPlay();
@@ -172,14 +190,14 @@ export function Discover() {
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center gap-8 md:flex-row md:gap-14">
-        <div className="flex w-full max-w-sm items-center justify-center md:w-1/2">
-          <AnimatePresence mode="popLayout">
+        <div className="relative isolate z-0 flex w-full max-w-sm items-center justify-center md:w-1/2">
+          <AnimatePresence mode="popLayout" custom={exitDir}>
             {current && <SwipeCard key={current.key} s={current} onSwipe={onSwipe} playing={isCurrentPlaying} />}
           </AnimatePresence>
           {!current && loading && <Loader2 className="h-12 w-12 animate-spin text-white/60" />}
         </div>
 
-        <div className="w-full max-w-md md:w-1/2">
+        <div className="relative z-10 w-full max-w-md md:w-1/2">
           {error && (
             <div className="glass rounded-3xl p-6 text-center">
               <p className="mb-4">{error}</p>
