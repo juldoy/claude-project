@@ -1,12 +1,15 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Heart, Mic2, Pause, Play, SkipForward, X } from 'lucide-react';
 import { playSuggestion, spotifyLink, toggleLike } from '../lib/actions';
+import { embedSeek, embedTogglePlay, loadEmbedUri, mountEmbed, unmountEmbed } from '../lib/embedPlayer';
 import { pause, seek, togglePlay } from '../lib/player';
+import type { TrackLite } from '../lib/spotifyApi';
 import { useStore } from '../store/useStore';
 import { Cover } from './Cover';
-import { usePlayback } from './usePlayback';
+import { ProgressBar } from './ProgressBar';
+import { useEmbedPlayback, usePlayback } from './usePlayback';
 
-const fmt = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 
 export function Equalizer({ active }: { active: boolean }) {
   return (
@@ -29,18 +32,22 @@ const side = 'grid h-14 w-14 shrink-0 place-items-center rounded-full transition
 export function MiniPlayer() {
   const { nowPlaying, current, play, me, view, skip, liked, showLyrics } = useStore();
   const { isPlaying, position, duration, sdk, uri } = usePlayback();
+  const ep = useEmbedPlayback();
   const onDiscover = view === 'discover';
   const s = (onDiscover ? current : null) ?? nowPlaying;
   if (!s) return <AnimatePresence />;
 
   const isLoaded = nowPlaying?.key === s.key;
   const sdkActive = Boolean(sdk && s.track && uri === s.track.uri);
-  const playing = sdkActive && isPlaying;
   const embed = isLoaded && me && s.track && !sdk; // compte sans Web Playback : lecteur Spotify intégré
+  // Lecteur intégré piloté par l'API iFrame : on peut afficher nos propres commandes.
+  const embedLive = Boolean(embed && ep.duration > 0 && ep.uri === s.track?.uri);
+  const playing = (sdkActive && isPlaying) || (embedLive && ep.isPlaying);
   const isLiked = liked.includes(s.key);
 
   const onPlay = () => {
-    if (sdkActive) togglePlay();
+    if (embedLive) embedTogglePlay();
+    else if (sdkActive) togglePlay();
     else playSuggestion(s);
   };
 
@@ -56,14 +63,7 @@ export function MiniPlayer() {
       >
         <div className="glass overflow-hidden rounded-[1.75rem] bg-black/55 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.9)]">
           {embed ? (
-            <iframe
-              key={s.track!.id}
-              title={`Lecteur Spotify : ${s.track!.name}`}
-              src={`https://open.spotify.com/embed/track/${s.track!.id}?utm_source=wavelength&theme=0`}
-              className="block h-[80px] w-full"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              loading="lazy"
-            />
+            <EmbedPlayer track={s.track!} />
           ) : (
             <div className="flex items-center gap-3 px-4 pt-3.5">
               <Cover s={s} className="h-12 w-12 shrink-0 rounded-xl" />
@@ -83,18 +83,13 @@ export function MiniPlayer() {
           )}
 
           {sdkActive && duration > 0 && (
-            <div className="flex items-center gap-2 px-4 pt-3 text-[11px] text-white/50 tabular-nums">
-              <span className="w-8">{fmt(position)}</span>
-              <div
-                className="relative h-2 flex-1 cursor-pointer rounded-full bg-white/15"
-                onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  seek(((e.clientX - r.left) / r.width) * duration);
-                }}
-              >
-                <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-pink-500 to-cyan-300" style={{ width: `${(position / duration) * 100}%` }} />
-              </div>
-              <span className="w-8 text-right">{fmt(duration)}</span>
+            <div className="px-4 pt-2">
+              <ProgressBar position={position} duration={duration} onSeek={(ms) => void seek(ms)} />
+            </div>
+          )}
+          {embedLive && (
+            <div className="px-4 pt-1">
+              <ProgressBar position={ep.position} duration={ep.duration} onSeek={embedSeek} />
             </div>
           )}
 
@@ -108,7 +103,7 @@ export function MiniPlayer() {
               </motion.span>
             </button>
 
-            {!embed && (
+            {(!embed || embedLive) && (
               <button onClick={onPlay} className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full bg-white text-black shadow-[0_10px_30px_-8px_rgba(255,255,255,0.6)] transition hover:scale-105 active:scale-90" aria-label={playing ? 'Pause' : 'Écouter'}>
                 {playing ? <Pause className="h-8 w-8 fill-black" /> : <Play className="ml-1 h-8 w-8 fill-black" />}
               </button>
@@ -128,4 +123,45 @@ export function MiniPlayer() {
       </motion.div>
     </AnimatePresence>
   );
+}
+
+/** Lecteur Spotify intégré, piloté par l'API iFrame (repli : iframe simple). */
+function EmbedPlayer({ track }: { track: TrackLite }) {
+  const host = useRef<HTMLDivElement>(null);
+  const latest = useRef(track.uri);
+  const ready = useRef(false);
+  const [fallback, setFallback] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void mountEmbed(host.current!, latest.current).then((ok) => {
+      if (!alive) return;
+      if (!ok) return setFallback(true);
+      ready.current = true;
+      loadEmbedUri(latest.current);
+    });
+    return () => {
+      alive = false;
+      ready.current = false;
+      unmountEmbed();
+    };
+  }, []);
+
+  useEffect(() => {
+    latest.current = track.uri;
+    if (ready.current) loadEmbedUri(track.uri);
+  }, [track.uri]);
+
+  if (fallback)
+    return (
+      <iframe
+        key={track.id}
+        title={`Lecteur Spotify : ${track.name}`}
+        src={`https://open.spotify.com/embed/track/${track.id}?utm_source=wavelength&theme=0`}
+        className="block h-[80px] w-full"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+        loading="lazy"
+      />
+    );
+  return <div ref={host} className="block h-[80px] w-full [&_iframe]:block [&_iframe]:h-[80px] [&_iframe]:w-full" />;
 }

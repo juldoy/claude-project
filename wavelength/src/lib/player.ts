@@ -7,6 +7,7 @@ type SdkPlayer = {
   togglePlay: () => Promise<void>;
   pause: () => Promise<void>;
   seek: (ms: number) => Promise<void>;
+  getCurrentState?: () => Promise<{ paused: boolean; position: number; duration: number; track_window?: { current_track?: { uri: string } } } | null>;
   activateElement?: () => Promise<void>;
 };
 export type PlayerState = { paused: boolean; position: number; duration: number; uri?: string };
@@ -74,7 +75,13 @@ export function initPlayer(): Promise<string | null> {
 export const getDeviceId = () => deviceId;
 export const togglePlay = () => player?.togglePlay();
 export const pause = () => player?.pause();
-export const seek = (ms: number) => player?.seek(ms);
+/** Avance à `ms`, puis rafraîchit tout de suite l'affichage avec l'état réel du lecteur. */
+export async function seek(ms: number) {
+  if (!player) return;
+  await player.seek(Math.max(0, Math.round(ms)));
+  const s = await player.getCurrentState?.();
+  if (s) listeners.forEach((l) => l({ paused: s.paused, position: s.position, duration: s.duration, uri: s.track_window?.current_track?.uri }));
+}
 
 /** À appeler pendant un clic : autorise le navigateur (surtout mobile) à jouer du son. */
 export function unlockAudio() {
