@@ -279,9 +279,11 @@ export function Discover() {
                     <Mic2 className="h-4 w-4" /> Paroles
                   </button>
                   {me && <RadioButton current={current} />}
-                  <a href={spotifyLink(current)} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-[#1DB954] px-4 py-2 text-sm font-bold text-black transition hover:scale-105">
-                    <ExternalLink className="h-4 w-4" /> Ouvrir dans Spotify
-                  </a>
+                  {!me && (
+                    <a href={spotifyLink(current)} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-[#1DB954] px-4 py-2 text-sm font-bold text-black transition hover:scale-105">
+                      <ExternalLink className="h-4 w-4" /> Ouvrir dans Spotify
+                    </a>
+                  )}
                 </div>
                 <p className="mt-6 hidden text-xs text-white/40 md:block">Glisse la pochette → pour aimer, ← pour passer · Espace = lecture · → = suivante · L = j’adore · P = paroles</p>
               </motion.div>
@@ -307,7 +309,7 @@ function RadioButton({ current }: { current: Suggestion }) {
       onClick={run}
       disabled={progress !== null}
       title="Envoie 25 suggestions à l’app Spotify : elles continuent de jouer même si tu fermes Wavelength"
-      className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15 disabled:opacity-70"
+      className="flex items-center gap-2 rounded-full bg-[#1DB954] px-4 py-2 text-sm font-bold text-black transition hover:scale-105 disabled:opacity-70"
     >
       {progress !== null ? (
         <>
@@ -315,7 +317,7 @@ function RadioButton({ current }: { current: Suggestion }) {
         </>
       ) : (
         <>
-          <Radio className="h-4 w-4" /> Continuer dans Spotify
+          <Radio className="h-4 w-4" /> Radio : 25 chansons dans Spotify
         </>
       )}
     </button>
