@@ -12,7 +12,7 @@ export function HistoryView() {
   const unique = list.filter((s, i) => list.findIndex((x) => x.key === s.key) === i);
 
   return (
-    <div className="mx-auto max-w-3xl px-5 pt-8 pb-40 sm:px-8">
+    <div className="mx-auto max-w-3xl px-5 pt-8 pb-72 sm:px-8">
       <div className="mb-6 flex items-center justify-between gap-3">
         <button onClick={() => go('home')} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
           <ArrowLeft className="h-4 w-4" /> Accueil

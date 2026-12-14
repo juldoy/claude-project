@@ -60,7 +60,7 @@ export function Home() {
   }, [focusYear]);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-40 sm:px-8">
+    <div className="mx-auto max-w-6xl px-5 pb-72 sm:px-8">
       {/* HERO */}
       <section className="flex flex-col items-center pt-10 pb-16 text-center sm:pt-16">
         <motion.p variants={fadeUp} initial="hidden" animate="show" className="glass mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium text-white/80">

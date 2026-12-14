@@ -238,7 +238,7 @@ export function Discover() {
 
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-80px)] max-w-5xl flex-col overflow-x-clip px-5 pb-56 sm:px-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-80px)] max-w-5xl flex-col overflow-x-clip px-5 pb-72 sm:px-8">
       <div className="flex items-center justify-between gap-3 py-4">
         <button onClick={() => go('home')} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
           <ArrowLeft className="h-4 w-4" /> Accueil
