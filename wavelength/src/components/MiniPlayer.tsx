@@ -12,14 +12,14 @@ import { useEmbedPlayback, usePlayback } from './usePlayback';
 
 
 export function Equalizer({ active }: { active: boolean }) {
+  // Animation CSS (scaleY) : aucun calcul JavaScript ni de mise en page à chaque image.
   return (
     <div className="flex h-4 shrink-0 items-end gap-[3px]">
-      {[0.9, 0.5, 1, 0.7].map((h, i) => (
-        <motion.span
+      {[0, 1, 2, 3].map((i) => (
+        <span
           key={i}
-          className="w-[3px] rounded-full bg-gradient-to-t from-pink-500 to-cyan-300"
-          animate={active ? { height: ['20%', `${h * 100}%`, '35%', `${h * 80}%`, '20%'] } : { height: '20%' }}
-          transition={{ duration: 1 + i * 0.15, repeat: Infinity, ease: 'easeInOut' }}
+          className={`wl-eq h-full w-[3px] rounded-full bg-gradient-to-t from-pink-500 to-cyan-300 ${active ? '' : 'wl-paused'}`}
+          style={{ animationDuration: `${0.9 + i * 0.17}s`, animationDelay: `${-i * 0.3}s` }}
         />
       ))}
     </div>
@@ -31,7 +31,7 @@ const side = 'grid h-14 w-14 shrink-0 place-items-center rounded-full transition
 /** Lecteur unique, collé en bas : toutes les commandes de lecture sont ici. */
 export function MiniPlayer() {
   const { nowPlaying, current, play, me, view, liked, showLyrics, wake } = useStore();
-  const { isPlaying, position, duration, sdk, uri } = usePlayback();
+  const { isPlaying, duration, sdk, uri } = usePlayback();
   const ep = useEmbedPlayback();
   const onDiscover = view === 'discover';
   const s = (onDiscover ? current : null) ?? nowPlaying;
@@ -88,12 +88,12 @@ export function MiniPlayer() {
 
           {sdkActive && duration > 0 && (
             <div className="px-4 pt-2">
-              <ProgressBar position={position} duration={duration} onSeek={(ms) => void seek(ms)} />
+              <LiveProgress />
             </div>
           )}
           {embedLive && (
             <div className="px-4 pt-1">
-              <ProgressBar position={ep.position} duration={ep.duration} onSeek={embedSeek} />
+              <LiveProgress embed />
             </div>
           )}
 
@@ -183,4 +183,12 @@ function WakeSpotify({ s }: { s: Suggestion }) {
       </div>
     </div>
   );
+}
+
+/** Seule partie qui se redessine chaque seconde : la barre de progression. */
+function LiveProgress({ embed = false }: { embed?: boolean }) {
+  const web = usePlayback(embed ? 0 : 1000);
+  const emb = useEmbedPlayback(embed ? 1000 : 0);
+  const p = embed ? emb : web;
+  return <ProgressBar position={p.position} duration={p.duration} onSeek={embed ? embedSeek : (ms) => void seek(ms)} />;
 }

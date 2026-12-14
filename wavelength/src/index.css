@@ -29,14 +29,13 @@ body {
 .glass {
   background: linear-gradient(135deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03));
   border: 1px solid rgb(255 255 255 / 0.12);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
 }
 
 .grain {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
-  opacity: 0.09;
-  mix-blend-mode: overlay;
+  opacity: 0.05;
 }
 
 .text-gradient {
@@ -46,18 +45,45 @@ body {
   color: transparent;
 }
 
-/* Bordure arc-en-ciel animée du bouton « Surprends-moi » */
-@property --angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
+/* Bordure arc-en-ciel animée du bouton « Surprends-moi » : un dégradé fixe qui tourne
+   (transform, géré par la carte graphique) dans un anneau qui le découpe. */
 .rainbow-ring {
-  background: conic-gradient(from var(--angle), #ff3cac, #ffb800, #3cffd0, #2b86c5, #b14cff, #ff3cac);
-  animation: wl-angle 4s linear infinite;
+  overflow: hidden;
 }
-@keyframes wl-angle {
-  to { --angle: 360deg; }
+.rainbow-ring::before {
+  content: "";
+  position: absolute;
+  inset: 50%;
+  width: 300%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(#ff3cac, #ffb800, #3cffd0, #2b86c5, #b14cff, #ff3cac);
+  animation: wl-rotate 4s linear infinite;
+}
+
+/* Animations légères (transform uniquement) */
+@keyframes wl-rotate {
+  to { rotate: 360deg; }
+}
+.wl-spin {
+  animation: wl-rotate 3s linear infinite;
+}
+.wl-eq {
+  transform-origin: bottom;
+  animation: wl-eq 1s ease-in-out infinite;
+}
+@keyframes wl-eq {
+  0%, 100% { transform: scaleY(0.25); }
+  30% { transform: scaleY(1); }
+  60% { transform: scaleY(0.45); }
+  80% { transform: scaleY(0.8); }
+}
+.wl-paused {
+  animation-play-state: paused;
+}
+.wl-eq.wl-paused {
+  animation: none;
+  transform: scaleY(0.25);
 }
 
 .vinyl {

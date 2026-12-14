@@ -48,11 +48,14 @@ function SwipeCard({ s, onSwipe, playing }: { s: Suggestion; onSwipe: (dir: 'lef
     >
       {/* Vinyle qui sort de la pochette */}
       <motion.div
-        className="vinyl absolute top-[4%] left-[4%] aspect-square w-[92%] rounded-full"
-        style={{ ['--c1' as string]: accent[0], opacity: vinylOpacity }}
-        animate={{ x: playing ? '30%' : '18%', rotate: playing ? 360 : 0 }}
-        transition={{ x: { type: 'spring', stiffness: 120, damping: 18 }, rotate: playing ? { duration: 3, repeat: Infinity, ease: 'linear' } : { duration: 0.6 } }}
-      />
+        className="absolute top-[4%] left-[4%] aspect-square w-[92%]"
+        style={{ opacity: vinylOpacity }}
+        animate={{ x: playing ? '30%' : '18%' }}
+        transition={{ x: { type: 'spring', stiffness: 120, damping: 18 } }}
+      >
+        {/* Rotation en CSS (carte graphique), seulement pendant la lecture */}
+        <div className={`vinyl wl-spin h-full w-full rounded-full ${playing ? '' : 'wl-paused'}`} style={{ ['--c1' as string]: accent[0] }} />
+      </motion.div>
       <div className="relative aspect-square overflow-hidden rounded-[2rem] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/15 [container-type:inline-size]">
         <Cover s={s} className="h-full w-full" />
         <div className="absolute inset-0 bg-[linear-gradient(135deg,rgb(255_255_255/0.18),transparent_40%)]" />

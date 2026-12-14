@@ -40,8 +40,14 @@ let controller: Controller | null = null;
 let currentUri: string | undefined;
 const listeners = new Set<(s: PlayerState) => void>();
 
+let lastState: PlayerState | null = null;
+const remember = (st: PlayerState) => {
+  lastState = st;
+};
 export const onEmbedState = (cb: (s: PlayerState) => void) => {
   listeners.add(cb);
+  // Un composant qui apparaît en cours de lecture reçoit tout de suite le dernier état connu.
+  if (lastState) cb(lastState);
   return () => {
     listeners.delete(cb);
   };
@@ -59,6 +65,7 @@ export async function mountEmbed(host: HTMLElement, uri: string): Promise<boolea
       controller = c;
       c.addListener('playback_update', (e) => {
         const st = { paused: e.data.isPaused, position: e.data.position, duration: e.data.duration, uri: currentUri };
+        remember(st);
         listeners.forEach((l) => l(st));
       });
       c.addListener('ready', () => c.play());

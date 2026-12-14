@@ -31,7 +31,7 @@ type Load = { status: 'loading' } | { status: 'done'; data: LyricsData | null } 
 function Panel({ s, onClose }: { s: Suggestion; onClose: () => void }) {
   const accent = useStore((st) => st.accent);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const { position, isPlaying, uri, sdk } = usePlayback();
+  const { position, isPlaying, uri, sdk } = usePlayback(250);
   const sdkActive = Boolean(sdk && s.track && uri === s.track.uri);
 
   useEffect(() => {

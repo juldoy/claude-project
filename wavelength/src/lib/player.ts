@@ -27,8 +27,14 @@ const listeners = new Set<(s: PlayerState) => void>();
 const readyWaiters = new Set<(id: string) => void>();
 
 
+let lastState: PlayerState | null = null;
+const remember = (st: PlayerState) => {
+  lastState = st;
+};
 export const onPlayerState = (cb: (s: PlayerState) => void) => {
   listeners.add(cb);
+  // Un composant qui apparaît en cours de lecture reçoit tout de suite le dernier état connu.
+  if (lastState) cb(lastState);
   return () => {
     listeners.delete(cb);
   };
@@ -67,7 +73,7 @@ export function initPlayer(): Promise<string | null> {
       player.addListener('player_state_changed', (s: { paused: boolean; position: number; duration: number; track_window?: { current_track?: { uri: string } } } | null) => {
         if (!s) return;
         const st = { paused: s.paused, position: s.position, duration: s.duration, uri: s.track_window?.current_track?.uri };
-        listeners.forEach((l) => l(st));
+        emitState(st);
       });
       player.connect();
     };
@@ -89,7 +95,10 @@ export const setRemoteControl = (r: RemoteControl | null) => {
   remote = r;
 };
 export const isRemote = () => remote !== null;
-export const emitState = (st: PlayerState) => listeners.forEach((l) => l(st));
+export const emitState = (st: PlayerState) => {
+  remember(st);
+  listeners.forEach((l) => l(st));
+};
 
 /**
  * Reconnecte le lecteur web quand Spotify ne trouve plus l'appareil
@@ -117,7 +126,7 @@ export async function seek(ms: number) {
   if (!player) return;
   await player.seek(Math.max(0, Math.round(ms)));
   const s = await player.getCurrentState?.();
-  if (s) listeners.forEach((l) => l({ paused: s.paused, position: s.position, duration: s.duration, uri: s.track_window?.current_track?.uri }));
+  if (s) emitState({ paused: s.paused, position: s.position, duration: s.duration, uri: s.track_window?.current_track?.uri });
 }
 
 /** À appeler pendant un clic : autorise le navigateur (surtout mobile) à jouer du son. */
