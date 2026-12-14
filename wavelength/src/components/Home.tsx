@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { ChevronRight, Crown, Shuffle, Sparkles, Trophy, ListOrdered } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { DECADES, GENRES } from '../data/genres';
-import { ALL, LAST_YEAR, YEARS } from '../lib/suggest';
+import { ALL, LAST_YEAR, YEARS, yearsLabel, type Mode } from '../lib/suggest';
 import { useStore } from '../store/useStore';
 import { Cover } from './Cover';
 import { Equalizer } from './MiniPlayer';
@@ -27,14 +27,25 @@ function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
 export function Home() {
   const start = useStore((s) => s.start);
   const me = useStore((s) => s.me);
-  const [year, setYear] = useState(1985);
+  const [year, setYear] = useState(2003);
+  // Intervalle d'années (mode « Intervalle »)
+  const [range, setRange] = useState(false);
+  const [from, setFrom] = useState(1998);
+  const [to, setTo] = useState(2003);
+  const focusYear = range ? Math.round((from + to) / 2) : year;
+  const pickYear = (y: number) => {
+    if (!range) return setYear(y);
+    // Toucher une année déplace la borne la plus proche.
+    if (Math.abs(y - from) <= Math.abs(y - to)) setFrom(Math.min(y, to));
+    else setTo(Math.max(y, from));
+  };
   const wheel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Défilement horizontal de la roue uniquement (scrollIntoView ferait aussi défiler la page).
     const center = (behavior: ScrollBehavior) => {
       const w = wheel.current;
-      const el = w?.querySelector<HTMLElement>(`[data-year="${year}"]`);
+      const el = w?.querySelector<HTMLElement>(`[data-year="${focusYear}"]`);
       if (w && el) w.scrollTo({ left: el.offsetLeft - w.offsetLeft - (w.clientWidth - el.offsetWidth) / 2, behavior });
     };
     center('smooth');
@@ -46,7 +57,7 @@ export function Home() {
       alive = false;
       clearTimeout(t);
     };
-  }, [year]);
+  }, [focusYear]);
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-40 sm:px-8">
@@ -123,7 +134,7 @@ export function Home() {
           {[
             { icon: Crown, label: 'Les N°1', sub: 'Tous les numéros 1 depuis 1958', mode: { kind: 'number1' } as const, g: 'from-amber-300 via-orange-500 to-rose-600' },
             { icon: Trophy, label: 'Top 10', sub: 'Les chansons qui ont atteint le top 10', mode: { kind: 'top10' } as const, g: 'from-fuchsia-500 via-purple-600 to-indigo-700' },
-            { icon: ListOrdered, label: `Top 100 · ${year}`, sub: 'Le palmarès de l’année choisie ci-dessous', mode: { kind: 'top100', year } as const, g: 'from-cyan-400 via-sky-600 to-blue-800' },
+            { icon: ListOrdered, label: 'Top 100', sub: 'Toutes les chansons classées au Hot 100', mode: { kind: 'top100' } as const, g: 'from-cyan-400 via-sky-600 to-blue-800' },
           ].map((c, i) => (
             <motion.button
               key={c.label}
@@ -149,6 +160,20 @@ export function Home() {
       {/* ANNÉES */}
       <section className="mb-16">
         <SectionTitle kicker="Choisis ton millésime" title="Par année" />
+        <div className="mb-4 flex gap-2">
+          {[
+            [false, 'Une année'],
+            [true, 'Intervalle'],
+          ].map(([v, l]) => (
+            <button
+              key={String(v)}
+              onClick={() => setRange(v as boolean)}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${range === v ? 'bg-white text-black' : 'glass'}`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
         <div className="glass rounded-3xl p-4 sm:p-6">
           <div className="relative">
             <div ref={wheel} className="no-scrollbar flex snap-x gap-2 overflow-x-auto px-[45%] py-3 [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]">
@@ -156,9 +181,13 @@ export function Home() {
                 <button
                   key={y}
                   data-year={y}
-                  onClick={() => setYear(y)}
+                  onClick={() => pickYear(y)}
                   className={`shrink-0 snap-center rounded-2xl px-4 py-3 font-display font-semibold transition-all duration-300 ${
-                    y === year ? 'scale-125 bg-white text-black shadow-[0_0_40px_rgba(255,255,255,0.5)]' : 'text-white/45 hover:text-white'
+                    (range ? y === from || y === to : y === year)
+                      ? 'scale-125 bg-white text-black shadow-[0_0_40px_rgba(255,255,255,0.5)]'
+                      : range && y > from && y < to
+                        ? 'bg-white/15 text-white'
+                        : 'text-white/45 hover:text-white'
                   }`}
                 >
                   {y}
@@ -166,26 +195,36 @@ export function Home() {
               ))}
             </div>
           </div>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <input
-              type="range"
-              min={YEARS[0]}
-              max={LAST_YEAR}
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className="w-full accent-pink-400 sm:w-64"
-              aria-label="Année"
-            />
-            <button onClick={() => start({ kind: 'year', year })} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black transition hover:scale-105">
-              Découvrir {year}
-            </button>
-            <button onClick={() => start({ kind: 'top10', year })} className="glass rounded-full px-5 py-2.5 text-sm font-semibold transition hover:scale-105">
-              Top 10 · {year}
-            </button>
-            <button onClick={() => start({ kind: 'top100', year })} className="glass rounded-full px-5 py-2.5 text-sm font-semibold transition hover:scale-105">
-              Top 100 · {year}
-            </button>
-          </div>
+          {range ? (
+            <div className="mt-5 space-y-3">
+              <p className="text-center font-display text-4xl font-extrabold tabular-nums sm:text-5xl">
+                <span className="text-gradient">{from}</span> <span className="text-white/40">–</span> <span className="text-gradient">{to}</span>
+              </p>
+              <div className="mx-auto grid max-w-md gap-2 text-xs font-semibold text-white/60">
+                <label className="flex items-center gap-3">
+                  <span className="w-6">De</span>
+                  <input type="range" min={YEARS[0]} max={LAST_YEAR} value={from} onChange={(e) => setFrom(Math.min(Number(e.target.value), to))} className="w-full accent-pink-400" aria-label="Première année" />
+                </label>
+                <label className="flex items-center gap-3">
+                  <span className="w-6">À</span>
+                  <input type="range" min={YEARS[0]} max={LAST_YEAR} value={to} onChange={(e) => setTo(Math.max(Number(e.target.value), from))} className="w-full accent-cyan-300" aria-label="Dernière année" />
+                </label>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-5 flex justify-center">
+              <input
+                type="range"
+                min={YEARS[0]}
+                max={LAST_YEAR}
+                value={year}
+                onChange={(e) => setYear(Number(e.target.value))}
+                className="w-full accent-pink-400 sm:w-64"
+                aria-label="Année"
+              />
+            </div>
+          )}
+          <YearButtons start={start} from={range ? from : year} to={range ? to : undefined} />
         </div>
       </section>
 
@@ -251,5 +290,24 @@ function ResumeCard() {
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-white/60" />
     </motion.button>
+  );
+}
+
+/** Boutons de lancement pour une année ou un intervalle. */
+function YearButtons({ start, from, to }: { start: (m: Mode) => void; from: number; to?: number }) {
+  const label = yearsLabel(from, to);
+  const span = to !== undefined && to !== from ? { year: from, to } : { year: from };
+  return (
+    <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+      <button onClick={() => start({ kind: 'year', ...span })} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black transition hover:scale-105">
+        Découvrir {label}
+      </button>
+      <button onClick={() => start({ kind: 'top10', ...span })} className="glass rounded-full px-5 py-2.5 text-sm font-semibold transition hover:scale-105">
+        Top 10 · {label}
+      </button>
+      <button onClick={() => start({ kind: 'top100', ...span })} className="glass rounded-full px-5 py-2.5 text-sm font-semibold transition hover:scale-105">
+        Top 100 · {label}
+      </button>
+    </div>
   );
 }

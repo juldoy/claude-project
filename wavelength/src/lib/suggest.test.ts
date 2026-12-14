@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, chartPool, entryKey, pickFromPool, songKey, surpriseMode } from './suggest';
+import { ALL, chartPool, entryKey, modeLabel, pickFromPool, songKey, surpriseMode } from './suggest';
 
 describe('moteur de suggestions', () => {
   it('contient des données Billboard de 1958 à aujourd’hui', () => {
@@ -22,6 +22,18 @@ describe('moteur de suggestions', () => {
     expect(chartPool({ kind: 'top10' })!.every((e) => e.peak <= 10)).toBe(true);
     expect(chartPool({ kind: 'number1', decade: 1970 })!.every((e) => e.peak === 1 && e.year < 1980)).toBe(true);
     expect(chartPool({ kind: 'top100', year: 1999 })).toHaveLength(100);
+  });
+
+  it('intervalles d’années et Top 100 toutes années', () => {
+    expect(chartPool({ kind: 'top100' })).toHaveLength(ALL.length);
+    const range = chartPool({ kind: 'year', year: 1998, to: 2003 })!;
+    expect(range).toHaveLength(600);
+    expect(range.every((e) => e.year >= 1998 && e.year <= 2003)).toBe(true);
+    expect(chartPool({ kind: 'top10', year: 1998, to: 2003 })!.every((e) => e.peak <= 10 && e.year >= 1998 && e.year <= 2003)).toBe(true);
+    expect(modeLabel({ kind: 'top100' })).toBe('Top 100 Billboard');
+    expect(modeLabel({ kind: 'year', year: 1998, to: 2003 })).toBe('1998 – 2003');
+    expect(modeLabel({ kind: 'year', year: 2003 })).toBe('Année 2003');
+    expect(modeLabel({ kind: 'top10', year: 1998, to: 2003 })).toBe('Top 10 · 1998 – 2003');
   });
 
   it('retourne null quand le pool est épuisé', () => {

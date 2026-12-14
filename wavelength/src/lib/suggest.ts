@@ -6,10 +6,10 @@ export type ChartEntry = { title: string; artist: string; year: number; rank: nu
 export type Mode =
   | { kind: 'surprise' }
   | { kind: 'decade'; decade: number }
-  | { kind: 'year'; year: number }
+  | { kind: 'year'; year: number; to?: number }
   | { kind: 'genre'; genreId: string }
-  | { kind: 'top10'; year?: number }
-  | { kind: 'top100'; year: number }
+  | { kind: 'top10'; year?: number; to?: number }
+  | { kind: 'top100'; year?: number; to?: number }
   | { kind: 'number1'; decade?: number };
 
 const raw = charts as unknown as Record<string, [string, string, number, number, number, string, number, string][]>;
@@ -36,6 +36,12 @@ export function songKey(title: string, artist: string) {
 
 export const entryKey = (e: ChartEntry) => songKey(e.title, e.artist);
 
+/** L'entrée est dans l'année `from` (ou l'intervalle `from`–`to`) ; sans `from`, toutes les années. */
+export const inYears = (e: ChartEntry, from?: number, to?: number) => from === undefined || (e.year >= from && e.year <= (to ?? from));
+
+/** « 1998 – 2003 » ou « 2003 ». */
+export const yearsLabel = (from: number, to?: number) => (to !== undefined && to !== from ? `${from} – ${to}` : String(from));
+
 /** Pool Billboard d'un mode ; null si le mode ne vient pas des classements (genre). */
 export function chartPool(mode: Mode): ChartEntry[] | null {
   switch (mode.kind) {
@@ -43,9 +49,9 @@ export function chartPool(mode: Mode): ChartEntry[] | null {
       return ALL.filter((e) => e.year >= mode.decade && e.year < mode.decade + 10);
     case 'year':
     case 'top100':
-      return ALL.filter((e) => e.year === mode.year);
+      return ALL.filter((e) => inYears(e, mode.year, mode.to));
     case 'top10':
-      return ALL.filter((e) => e.peak <= 10 && (mode.year === undefined || e.year === mode.year));
+      return ALL.filter((e) => e.peak <= 10 && inYears(e, mode.year, mode.to));
     case 'number1':
       return ALL.filter(
         (e) => e.peak === 1 && (mode.decade === undefined || (e.year >= mode.decade && e.year < mode.decade + 10)),
@@ -88,13 +94,13 @@ export function modeLabel(mode: Mode): string {
     case 'decade':
       return `Années ${String(mode.decade).slice(2)}`;
     case 'year':
-      return `Année ${mode.year}`;
+      return mode.to !== undefined && mode.to !== mode.year ? yearsLabel(mode.year, mode.to) : `Année ${mode.year}`;
     case 'genre':
       return GENRES.find((g) => g.id === mode.genreId)?.label ?? 'Style';
     case 'top10':
-      return mode.year ? `Top 10 · ${mode.year}` : 'Top 10 Billboard';
+      return mode.year ? `Top 10 · ${yearsLabel(mode.year, mode.to)}` : 'Top 10 Billboard';
     case 'top100':
-      return `Top 100 · ${mode.year}`;
+      return mode.year ? `Top 100 · ${yearsLabel(mode.year, mode.to)}` : 'Top 100 Billboard';
     case 'number1':
       return mode.decade ? `N°1 des ${String(mode.decade).slice(2)}s` : 'Les N°1 Billboard';
   }
