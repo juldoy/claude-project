@@ -5,7 +5,7 @@ import { playNext, playSuggestion, toggleLike } from '../lib/actions';
 import { embedSeek, embedTogglePlay, loadEmbedUri, mountEmbed, unmountEmbed } from '../lib/embedPlayer';
 import { pause, seek, togglePlay } from '../lib/player';
 import type { TrackLite } from '../lib/spotifyApi';
-import { useStore } from '../store/useStore';
+import { useStore, type Suggestion } from '../store/useStore';
 import { Cover } from './Cover';
 import { ProgressBar } from './ProgressBar';
 import { useEmbedPlayback, usePlayback } from './usePlayback';
@@ -30,7 +30,7 @@ const side = 'grid h-14 w-14 shrink-0 place-items-center rounded-full transition
 
 /** Lecteur unique, collé en bas : toutes les commandes de lecture sont ici. */
 export function MiniPlayer() {
-  const { nowPlaying, current, play, me, view, liked, showLyrics } = useStore();
+  const { nowPlaying, current, play, me, view, liked, showLyrics, wake } = useStore();
   const { isPlaying, position, duration, sdk, uri } = usePlayback();
   const ep = useEmbedPlayback();
   const onDiscover = view === 'discover';
@@ -39,7 +39,8 @@ export function MiniPlayer() {
 
   const isLoaded = nowPlaying?.key === s.key;
   const sdkActive = Boolean(sdk && s.track && uri === s.track.uri);
-  const embed = isLoaded && me && s.track && !sdk; // compte sans Web Playback : lecteur Spotify intégré
+  const sleeping = Boolean(wake && wake.key === s.key && s.track && !sdk);
+  const embed = isLoaded && me && s.track && !sdk && !sleeping; // compte sans Web Playback : lecteur Spotify intégré
   // Lecteur intégré piloté par l'API iFrame : on peut afficher nos propres commandes.
   const embedLive = Boolean(embed && ep.duration > 0 && ep.uri === s.track?.uri);
   const playing = (sdkActive && isPlaying) || (embedLive && ep.isPlaying);
@@ -63,7 +64,9 @@ export function MiniPlayer() {
         className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-xl pb-[env(safe-area-inset-bottom)]"
       >
         <div className="glass overflow-hidden rounded-[1.75rem] bg-black/55 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.9)]">
-          {embed ? (
+          {sleeping ? (
+            <WakeSpotify s={s} />
+          ) : embed ? (
             <EmbedPlayer track={s.track!} />
           ) : (
             <div className="flex items-center gap-3 px-4 pt-3.5">
@@ -159,4 +162,25 @@ function EmbedPlayer({ track }: { track: TrackLite }) {
       />
     );
   return <div ref={host} className="block h-[80px] w-full [&_iframe]:block [&_iframe]:h-[80px] [&_iframe]:w-full" />;
+}
+
+/** iPhone : l'app Spotify dort. On l'ouvre ; au retour dans Safari, la chanson se lance toute seule. */
+function WakeSpotify({ s }: { s: Suggestion }) {
+  return (
+    <div className="flex items-center gap-3 px-4 pt-3.5">
+      <Cover s={s} className="h-12 w-12 shrink-0 rounded-xl" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold">{s.track?.name ?? s.title}</p>
+        <p className="text-xs leading-snug text-white/65">L’app Spotify est en veille : ouvre-la, puis reviens ici, la chanson partira toute seule.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <a href={`spotify:track:${s.track!.id}`} className="rounded-full bg-[#1DB954] px-3 py-1.5 text-xs font-bold text-black">
+            Ouvrir Spotify
+          </a>
+          <button onClick={() => useStore.setState({ wake: null })} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold">
+            Extrait de 30 s ici
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }

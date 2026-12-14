@@ -8,7 +8,7 @@ import { Home } from './components/Home';
 import { LyricsPanel } from './components/Lyrics';
 import { MiniPlayer } from './components/MiniPlayer';
 import { Toast } from './components/Toast';
-import { startAutoAdvance } from './lib/actions';
+import { retryWhenBack, startAutoAdvance } from './lib/actions';
 import { attachConnect, currentRemotePlayback } from './lib/connect';
 import { getDeviceId } from './lib/player';
 import { getMe } from './lib/spotifyApi';
@@ -19,6 +19,7 @@ export default function App() {
   const { view, mode, setMe, notify, setAccent } = useStore();
 
   useEffect(() => startAutoAdvance(), []);
+  useEffect(() => retryWhenBack(), []);
 
   useEffect(() => {
     (async () => {

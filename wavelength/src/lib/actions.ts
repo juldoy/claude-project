@@ -60,8 +60,9 @@ export async function playSuggestion(s: Suggestion) {
     // Pas de lecteur web sur téléphone : on fait jouer l'app Spotify et on la pilote d'ici.
     const ok = await connectPlay(uri, null, true);
     if (!ok) stopConnect();
-    play(s); // sans app Spotify disponible, le mini-lecteur affiche le lecteur intégré
-    if (!ok) notify('Touche ▶ dans le lecteur Spotify — ou ouvre l’app Spotify pour une lecture directe.');
+    // App Spotify en veille (iOS la retire de la liste des appareils) : on propose de la réveiller.
+    useStore.setState({ wake: ok ? null : s });
+    play(s);
     return;
   }
   play(s);
@@ -199,4 +200,18 @@ export function startAutoAdvance() {
     prev = st;
     if (ended) void playNext();
   });
+}
+
+/** Retour dans Safari après avoir ouvert l'app Spotify : on relance la chanson en attente. */
+export function retryWhenBack() {
+  const onVisible = () => {
+    const s = useStore.getState().wake;
+    if (document.visibilityState !== 'visible' || !s) return;
+    // L'app Spotify met un instant à s'annoncer comme appareil disponible.
+    setTimeout(() => {
+      if (useStore.getState().wake?.key === s.key) void playSuggestion(s);
+    }, 800);
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  return () => document.removeEventListener('visibilitychange', onVisible);
 }

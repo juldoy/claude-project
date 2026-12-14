@@ -40,6 +40,8 @@ type State = {
   autoplay: boolean;
   /** Chanson dont les paroles sont affichées. */
   lyrics: Suggestion | null;
+  /** iPhone : l'app Spotify est en veille, la chanson attend qu'on la réveille. */
+  wake: Suggestion | null;
   showLyrics: (s: Suggestion | null) => void;
   skip: () => void;
 
@@ -76,6 +78,7 @@ export const useStore = create<State>()(
       skipTick: 0,
       autoplay: false,
       lyrics: null,
+      wake: null,
       showLyrics: (lyrics) => set({ lyrics }),
       skip: () => set((st) => ({ skipTick: st.skipTick + 1 })),
 

@@ -23,7 +23,7 @@ Object.assign(state, {
   play: (s: unknown) => (state.nowPlaying = s),
 });
 vi.mock('../store/useStore', () => ({
-  useStore: { getState: () => state, setState: (f: (s: St) => Partial<St>) => Object.assign(state, f(state)) },
+  useStore: { getState: () => state, setState: (f: Partial<St> | ((s: St) => Partial<St>)) => Object.assign(state, typeof f === 'function' ? f(state) : f) },
 }));
 
 import { playSuggestion, playWithRetry } from './actions';
@@ -115,10 +115,14 @@ describe('iPhone (sans lecteur web)', () => {
     mobile = false;
   });
 
-  it('sans app Spotify : lecteur intégré + indication', async () => {
+  it('app Spotify en veille : on propose de la réveiller', async () => {
     connectPlay.mockResolvedValue(false);
-    await playSuggestion({ ...(sugg() as object), track: track('X', 'Y') } as never);
-    expect(state.notify).toHaveBeenCalledWith(expect.stringMatching(/Touche ▶/));
+    const s = { ...(sugg() as object), track: track('X', 'Y') } as never;
+    await playSuggestion(s);
+    expect(state.wake).toBe(s);
+    connectPlay.mockResolvedValue(true);
+    await playSuggestion(s);
+    expect(state.wake).toBeNull();
     mobile = false;
   });
 });
