@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const search = vi.fn();
 const playOnDevice = vi.fn();
-vi.mock('./spotifyApi', () => ({ searchTracks: (...a: unknown[]) => search(...a), playOnDevice: (...a: unknown[]) => playOnDevice(...a) }));
-vi.mock('./player', () => ({ initPlayer: async () => 'web', getDeviceId: () => 'web' }));
+const transfer = vi.fn();
+const reconnect = vi.fn();
+vi.mock('./spotifyApi', () => ({ searchTracks: (...a: unknown[]) => search(...a), playOnDevice: (...a: unknown[]) => playOnDevice(...a), transferPlayback: (...a: unknown[]) => transfer(...a) }));
+vi.mock('./player', () => ({ initPlayer: async () => 'web', getDeviceId: () => 'web', reconnectPlayer: () => reconnect() }));
 
 type St = Record<string, unknown> & { me: unknown; trackCache: Record<string, unknown>; current: unknown; nowPlaying: unknown };
 const state: St = { me: { id: 'u' }, trackCache: {}, current: null, nowPlaying: null };
@@ -16,7 +18,7 @@ vi.mock('../store/useStore', () => ({
   useStore: { getState: () => state, setState: (f: (s: St) => Partial<St>) => Object.assign(state, f(state)) },
 }));
 
-import { playSuggestion } from './actions';
+import { playSuggestion, playWithRetry } from './actions';
 
 const track = (name: string, artists: string) => ({ id: name, uri: `spotify:track:${name}`, name, artists, album: '', url: '', durationMs: 1 });
 const sugg = () => ({ key: 'k', title: 'Señorita', artist: 'Shawn Mendes & Camila Cabello', source: 'billboard', modeLabel: '', shownAt: 0 }) as never;
@@ -52,5 +54,36 @@ describe('bouton ▶', () => {
     await playSuggestion(sugg());
     expect(playOnDevice).not.toHaveBeenCalled();
     expect(state.notify).toHaveBeenCalledWith(expect.stringMatching(/introuvable/));
+  });
+});
+
+const lost = Object.assign(new Error('Device not found'), { status: 404 });
+
+describe('« Device not found »', () => {
+  beforeEach(() => {
+    playOnDevice.mockReset();
+    transfer.mockReset();
+    reconnect.mockReset();
+  });
+
+  it('active l’appareil puis réessaie', async () => {
+    playOnDevice.mockRejectedValueOnce(lost).mockResolvedValueOnce(null);
+    await playWithRetry('web', 'u');
+    expect(transfer).toHaveBeenCalledWith('web');
+    expect(reconnect).not.toHaveBeenCalled();
+    expect(playOnDevice).toHaveBeenCalledTimes(2);
+  });
+
+  it('reconnecte le lecteur web si l’appareil reste introuvable', async () => {
+    playOnDevice.mockRejectedValueOnce(lost).mockRejectedValueOnce(lost).mockResolvedValueOnce(null);
+    reconnect.mockResolvedValue('web2');
+    await playWithRetry('web', 'u');
+    expect(playOnDevice).toHaveBeenLastCalledWith('web2', 'u');
+  });
+
+  it('ne réessaie pas pour une autre erreur', async () => {
+    playOnDevice.mockRejectedValueOnce(Object.assign(new Error('Premium required'), { status: 403 }));
+    await expect(playWithRetry('web', 'u')).rejects.toThrow('Premium');
+    expect(transfer).not.toHaveBeenCalled();
   });
 });

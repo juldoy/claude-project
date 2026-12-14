@@ -9,6 +9,7 @@ type SdkPlayer = {
   seek: (ms: number) => Promise<void>;
   getCurrentState?: () => Promise<{ paused: boolean; position: number; duration: number; track_window?: { current_track?: { uri: string } } } | null>;
   activateElement?: () => Promise<void>;
+  disconnect?: () => void;
 };
 export type PlayerState = { paused: boolean; position: number; duration: number; uri?: string };
 
@@ -23,6 +24,7 @@ let player: SdkPlayer | null = null;
 let deviceId: string | null = null;
 let initPromise: Promise<string | null> | null = null;
 const listeners = new Set<(s: PlayerState) => void>();
+const readyWaiters = new Set<(id: string) => void>();
 
 /** Fin de morceau détectée par le SDK : il repasse en pause à la position 0 juste après avoir joué. */
 export const isTrackEnd = (prev: PlayerState | null, st: PlayerState) =>
@@ -45,10 +47,16 @@ export function initPlayer(): Promise<string | null> {
         volume: 0.8,
         getOAuthToken: async (cb: (t: string) => void) => cb((await getAccessToken()) ?? ''),
       });
+      // « ready » revient après chaque reconnexion, parfois avec un nouvel id d'appareil.
       player.addListener('ready', ({ device_id }: { device_id: string }) => {
         deviceId = device_id;
         clearTimeout(timeout);
         resolve(device_id);
+        readyWaiters.forEach((w) => w(device_id));
+        readyWaiters.clear();
+      });
+      player.addListener('not_ready', () => {
+        deviceId = null;
       });
       const fail = () => {
         clearTimeout(timeout);
@@ -73,6 +81,25 @@ export function initPlayer(): Promise<string | null> {
 }
 
 export const getDeviceId = () => deviceId;
+
+/**
+ * Reconnecte le lecteur web quand Spotify ne trouve plus l'appareil
+ * (onglet resté longtemps en arrière-plan, connexion perdue…). Retourne le nouvel id.
+ */
+export async function reconnectPlayer(): Promise<string | null> {
+  if (!player) return initPlayer();
+  const next = new Promise<string | null>((resolve) => {
+    const t = setTimeout(() => resolve(null), 10_000);
+    readyWaiters.add((id) => {
+      clearTimeout(t);
+      resolve(id);
+    });
+  });
+  deviceId = null;
+  player.disconnect?.();
+  await player.connect();
+  return next;
+}
 export const togglePlay = () => player?.togglePlay();
 export const pause = () => player?.pause();
 /** Avance à `ms`, puis rafraîchit tout de suite l'affichage avec l'état réel du lecteur. */

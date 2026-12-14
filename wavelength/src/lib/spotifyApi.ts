@@ -133,3 +133,6 @@ export const getDevices = async (): Promise<Device[]> =>
   ((await api('/me/player/devices')) as { devices?: Device[] } | null)?.devices ?? [];
 export const playUrisOnDevice = (deviceId: string, uris: string[]) =>
   api(`/me/player/play?device_id=${deviceId}`, { method: 'PUT', body: JSON.stringify({ uris }) });
+
+/** Rend l'appareil actif sur le compte (sans lancer la lecture). */
+export const transferPlayback = (deviceId: string) => api('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [deviceId], play: false }) });

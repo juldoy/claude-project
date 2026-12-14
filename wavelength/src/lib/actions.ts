@@ -1,8 +1,8 @@
 import { useStore, type Suggestion } from '../store/useStore';
 import { ensureTrack, nextSuggestion } from './discovery';
-import { getDeviceId, initPlayer } from './player';
+import { getDeviceId, initPlayer, reconnectPlayer } from './player';
 import type { Mode } from './suggest';
-import { addToPlaylist, createPlaylist, getDevices, playOnDevice, playUrisOnDevice, saveTrack, unsaveTrack, type Device } from './spotifyApi';
+import { addToPlaylist, createPlaylist, getDevices, playOnDevice, playUrisOnDevice, saveTrack, transferPlayback, unsaveTrack, type Device } from './spotifyApi';
 
 const notify = (m: string) => useStore.getState().notify(m);
 
@@ -58,9 +58,42 @@ export async function playSuggestion(s: Suggestion) {
   const device = await initPlayer();
   if (!device) return; // le mini-lecteur bascule sur le lecteur intégré Spotify
   try {
-    await playOnDevice(device, uri);
+    await playWithRetry(device, uri);
   } catch (e) {
     notify(`Lecture impossible : ${(e as Error).message}`);
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const isDeviceLost = (e: unknown) => (e as { status?: number }).status === 404 || /device not found/i.test((e as Error).message);
+
+/**
+ * « Device not found » : l'appareil navigateur n'est pas encore (ou plus) connu de Spotify.
+ * 1) on l'active puis on réessaie ; 2) on reconnecte le lecteur web et on réessaie.
+ */
+export async function playWithRetry(device: string, uri: string) {
+  try {
+    return await playOnDevice(device, uri);
+  } catch (e) {
+    if (!isDeviceLost(e)) throw e;
+  }
+  try {
+    await transferPlayback(device);
+    await sleep(700);
+    return await playOnDevice(device, uri);
+  } catch (e) {
+    if (!isDeviceLost(e)) throw e;
+  }
+  const fresh = await reconnectPlayer();
+  if (!fresh) throw new Error('le lecteur web ne répond plus, recharge la page');
+  await sleep(700);
+  try {
+    return await playOnDevice(fresh, uri);
+  } catch (e) {
+    if (!isDeviceLost(e)) throw e;
+    await transferPlayback(fresh);
+    await sleep(1000);
+    return playOnDevice(fresh, uri);
   }
 }
 
