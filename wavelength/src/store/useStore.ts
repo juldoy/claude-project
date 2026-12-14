@@ -42,6 +42,8 @@ type State = {
   lyrics: Suggestion | null;
   /** iPhone : l'app Spotify est en veille, la chanson attend qu'on la réveille. */
   wake: Suggestion | null;
+  /** Chanson que l'app Spotify vient d'enchaîner depuis notre file (l'écran Découverte la suit). */
+  synced: Suggestion | null;
   showLyrics: (s: Suggestion | null) => void;
   skip: () => void;
 
@@ -79,6 +81,7 @@ export const useStore = create<State>()(
       autoplay: false,
       lyrics: null,
       wake: null,
+      synced: null,
       showLyrics: (lyrics) => set({ lyrics }),
       skip: () => set((st) => ({ skipTick: st.skipTick + 1 })),
 

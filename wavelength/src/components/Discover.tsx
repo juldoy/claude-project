@@ -1,10 +1,11 @@
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
-import { ArrowLeft, ExternalLink, ListPlus, Loader2, Mic2, Radio, RotateCcw, Shuffle } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ListPlus, Loader2, Mic2, RotateCcw, Shuffle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RADIO_SIZE, addToWavelengthPlaylist, playSuggestion, spotifyLink, startRadio, toggleLike } from '../lib/actions';
+import { addToWavelengthPlaylist, playSuggestion, spotifyLink, toggleLike } from '../lib/actions';
 import { extractColors, hashColors } from '../lib/color';
 import { ensureTrack, nextSuggestion } from '../lib/discovery';
-import { togglePlay } from '../lib/player';
+import { fillBuffer, nextQueued } from '../lib/autoQueue';
+import { isMobile, isRemote, togglePlay } from '../lib/player';
 import { modeLabel } from '../lib/suggest';
 import { useStore, type Suggestion } from '../store/useStore';
 import { Cover } from './Cover';
@@ -89,6 +90,13 @@ export function Discover() {
     setLoading(true);
     setError(null);
     try {
+      // Musique dans l'app Spotify : la suivante est déjà dans sa file.
+      const queued = isRemote() ? nextQueued() : null;
+      if (queued) {
+        setExhausted(false);
+        setCurrent(queued);
+        return;
+      }
       const s = (queue.current ? await queue.current : null) ?? (await nextSuggestion(mode));
       queue.current = null;
       if (!s) {
@@ -153,6 +161,23 @@ export function Discover() {
       alive = false;
     };
   }, [me, current, prefetch]);
+
+  // iPhone : on prépare dès maintenant les suggestions qui suivront dans l'app Spotify.
+  useEffect(() => {
+    if (me && isMobile()) void fillBuffer();
+  }, [me]);
+
+  // L'app Spotify a enchaîné sur la suivante de notre file : la carte suit.
+  useEffect(
+    () =>
+      useStore.subscribe((st, before) => {
+        if (st.synced && st.synced !== before.synced) {
+          setExitDir('left');
+          setCurrent(st.synced);
+        }
+      }),
+    [],
+  );
 
   // Paroles ouvertes : elles suivent la chanson suivante.
   useEffect(() => {
@@ -278,7 +303,6 @@ export function Discover() {
                   <button onClick={() => useStore.getState().showLyrics(current)} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
                     <Mic2 className="h-4 w-4" /> Paroles
                   </button>
-                  {me && <RadioButton current={current} />}
                   {!me && (
                     <a href={spotifyLink(current)} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-[#1DB954] px-4 py-2 text-sm font-bold text-black transition hover:scale-105">
                       <ExternalLink className="h-4 w-4" /> Ouvrir dans Spotify
@@ -292,34 +316,5 @@ export function Discover() {
         </div>
       </div>
     </div>
-  );
-}
-
-/** Envoie une file de suggestions à l'app Spotify : la musique continue même Wavelength fermée. */
-function RadioButton({ current }: { current: Suggestion }) {
-  const mode = useStore((st) => st.mode);
-  const [progress, setProgress] = useState<number | null>(null);
-  const run = async () => {
-    setProgress(0);
-    await startRadio(mode, current, setProgress);
-    setProgress(null);
-  };
-  return (
-    <button
-      onClick={run}
-      disabled={progress !== null}
-      title="Envoie 25 suggestions à l’app Spotify : elles continuent de jouer même si tu fermes Wavelength"
-      className="flex items-center gap-2 rounded-full bg-[#1DB954] px-4 py-2 text-sm font-bold text-black transition hover:scale-105 disabled:opacity-70"
-    >
-      {progress !== null ? (
-        <>
-          <Loader2 className="h-4 w-4 animate-spin" /> Préparation {progress}/{RADIO_SIZE}…
-        </>
-      ) : (
-        <>
-          <Radio className="h-4 w-4" /> Radio : 25 chansons dans Spotify
-        </>
-      )}
-    </button>
   );
 }

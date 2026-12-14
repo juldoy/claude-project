@@ -17,6 +17,9 @@ let deviceId: string | null = null;
 /** Dernière chanson lancée par Wavelength sur l'app Spotify. */
 let startedUri: string | null = null;
 export const getStartedUri = () => startedUri;
+export const setStartedUri = (uri: string) => {
+  startedUri = uri;
+};
 let last: PlayerState | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -64,8 +67,10 @@ const control = {
   },
 };
 
-/** Lance `uri` sur l'app Spotify. Retourne false si aucun appareil n'est disponible. */
-export async function connectPlay(uri: string, ownId: string | null, mobile: boolean): Promise<boolean> {
+/** Lance `uris` (la 1re joue tout de suite, les autres suivent) sur l'app Spotify. False si aucun appareil. */
+export async function connectPlay(uris: string | string[], ownId: string | null, mobile: boolean): Promise<boolean> {
+  const list = Array.isArray(uris) ? uris : [uris];
+  const uri = list[0];
   let devices: Device[];
   try {
     devices = await getDevices();
@@ -75,7 +80,7 @@ export async function connectPlay(uri: string, ownId: string | null, mobile: boo
   const d = pickConnectDevice(devices, ownId, mobile);
   if (!d) return false;
   try {
-    await playUrisOnDevice(d.id, [uri]);
+    await playUrisOnDevice(d.id, list);
   } catch {
     return false;
   }
@@ -107,3 +112,9 @@ export async function currentRemotePlayback(ownId: string | null) {
     return null;
   }
 }
+
+/** Chanson suivante dans la file de l'app Spotify. */
+export const connectNext = () => (deviceId ? api(`/me/player/next?device_id=${deviceId}`, { method: 'POST' }).catch(() => {}) : Promise.resolve());
+/** Ajoute une chanson à la file de l'app Spotify. */
+export const connectQueue = (uri: string) =>
+  deviceId ? api(`/me/player/queue?uri=${encodeURIComponent(uri)}&device_id=${deviceId}`, { method: 'POST' }) : Promise.resolve();

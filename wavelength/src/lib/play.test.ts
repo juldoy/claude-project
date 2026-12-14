@@ -13,7 +13,14 @@ vi.mock('./player', () => ({
   reconnectPlayer: () => reconnect(),
   isMobile: () => mobile,
 }));
-vi.mock('./connect', () => ({ connectPlay: (...a: unknown[]) => connectPlay(...a), stopConnect: () => {} }));
+vi.mock('./connect', () => ({
+  connectPlay: (...a: unknown[]) => connectPlay(...a),
+  stopConnect: () => {},
+  connectNext: async () => {},
+  connectQueue: async () => {},
+  getStartedUri: () => null,
+  setStartedUri: () => {},
+}));
 
 type St = Record<string, unknown> & { me: unknown; trackCache: Record<string, unknown>; current: unknown; nowPlaying: unknown };
 const state: St = { me: { id: 'u' }, trackCache: {}, current: null, nowPlaying: null };
@@ -109,7 +116,7 @@ describe('iPhone (sans lecteur web)', () => {
     connectPlay.mockResolvedValue(true);
     const s = { ...(sugg() as object), track: track('X', 'Y') } as never;
     await playSuggestion(s);
-    expect(connectPlay).toHaveBeenCalledWith('spotify:track:X', null, true);
+    expect(connectPlay).toHaveBeenCalledWith(['spotify:track:X'], null, true);
     expect(state.nowPlaying).toBe(s);
     expect(state.notify).not.toHaveBeenCalled();
     mobile = false;

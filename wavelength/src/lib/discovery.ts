@@ -93,9 +93,12 @@ async function fromGenre(genreId: string, seen: Set<string>, label: string): Pro
  * `extraSeen` : clés déjà en file d'attente (pour ne pas suggérer deux fois la même).
  * Retourne null si toutes les chansons du mode ont déjà été vues.
  */
+/** Suggestions déjà réservées pour la file envoyée à Spotify : on ne les propose pas deux fois. */
+export const reserved = new Set<string>();
+
 export async function nextSuggestion(mode: Mode, extraSeen: string[] = []): Promise<Suggestion | null> {
   const { seen: seenArr, me } = useStore.getState();
-  const seen = new Set([...seenArr, ...extraSeen]);
+  const seen = new Set([...seenArr, ...extraSeen, ...reserved]);
   const loggedIn = Boolean(me);
 
   for (let attempt = 0; attempt < (mode.kind === 'surprise' ? 6 : 1); attempt++) {
