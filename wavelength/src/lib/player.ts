@@ -39,6 +39,8 @@ export const onPlayerState = (cb: (s: PlayerState) => void) => {
 
 /** Retourne l'id de l'appareil navigateur, ou null si indisponible (pas Premium, etc.). */
 export function initPlayer(): Promise<string | null> {
+  // Le Web Playback SDK ne fonctionne pas sur les navigateurs mobiles : inutile d'attendre 12 s.
+  if (isMobile()) return Promise.resolve(null);
   initPromise ??= new Promise((resolve) => {
     const timeout = setTimeout(() => resolve(null), 12_000);
     window.onSpotifyWebPlaybackSDKReady = () => {
@@ -80,7 +82,17 @@ export function initPlayer(): Promise<string | null> {
   return initPromise;
 }
 
+export const isMobile = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 export const getDeviceId = () => deviceId;
+
+/** Lecture à distance (Spotify Connect, ex. l'app Spotify du téléphone) : commandes déléguées. */
+type RemoteControl = { toggle: () => Promise<void>; pause: () => Promise<void>; seek: (ms: number) => Promise<void> };
+let remote: RemoteControl | null = null;
+export const setRemoteControl = (r: RemoteControl | null) => {
+  remote = r;
+};
+export const isRemote = () => remote !== null;
+export const emitState = (st: PlayerState) => listeners.forEach((l) => l(st));
 
 /**
  * Reconnecte le lecteur web quand Spotify ne trouve plus l'appareil
@@ -100,10 +112,11 @@ export async function reconnectPlayer(): Promise<string | null> {
   await player.connect();
   return next;
 }
-export const togglePlay = () => player?.togglePlay();
-export const pause = () => player?.pause();
+export const togglePlay = () => (remote ? remote.toggle() : player?.togglePlay());
+export const pause = () => (remote ? remote.pause() : player?.pause());
 /** Avance à `ms`, puis rafraîchit tout de suite l'affichage avec l'état réel du lecteur. */
 export async function seek(ms: number) {
+  if (remote) return remote.seek(Math.max(0, Math.round(ms)));
   if (!player) return;
   await player.seek(Math.max(0, Math.round(ms)));
   const s = await player.getCurrentState?.();

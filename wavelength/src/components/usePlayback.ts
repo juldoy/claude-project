@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { onEmbedState } from '../lib/embedPlayer';
-import { getDeviceId, onPlayerState, type PlayerState } from '../lib/player';
+import { getDeviceId, isRemote, onPlayerState, type PlayerState } from '../lib/player';
 
 type Subscribe = (cb: (s: PlayerState) => void) => () => void;
 
 /** État du lecteur Web Playback, avec position interpolée pour une barre fluide. */
 export function usePlayback() {
-  return { ...usePlaybackFrom(onPlayerState), sdk: Boolean(getDeviceId()) };
+  return { ...usePlaybackFrom(onPlayerState), sdk: Boolean(getDeviceId()) || isRemote() };
 }
 
 /** Même chose pour le lecteur intégré (API iFrame). */

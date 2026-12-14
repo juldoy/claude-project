@@ -5,7 +5,10 @@ const playOnDevice = vi.fn();
 const transfer = vi.fn();
 const reconnect = vi.fn();
 vi.mock('./spotifyApi', () => ({ searchTracks: (...a: unknown[]) => search(...a), playOnDevice: (...a: unknown[]) => playOnDevice(...a), transferPlayback: (...a: unknown[]) => transfer(...a) }));
-vi.mock('./player', () => ({ initPlayer: async () => 'web', getDeviceId: () => 'web', reconnectPlayer: () => reconnect() }));
+let mobile = false;
+const connectPlay = vi.fn();
+vi.mock('./player', () => ({ initPlayer: async () => 'web', getDeviceId: () => 'web', reconnectPlayer: () => reconnect(), isMobile: () => mobile }));
+vi.mock('./connect', () => ({ connectPlay: (...a: unknown[]) => connectPlay(...a), stopConnect: () => {} }));
 
 type St = Record<string, unknown> & { me: unknown; trackCache: Record<string, unknown>; current: unknown; nowPlaying: unknown };
 const state: St = { me: { id: 'u' }, trackCache: {}, current: null, nowPlaying: null };
@@ -85,5 +88,32 @@ describe('« Device not found »', () => {
     playOnDevice.mockRejectedValueOnce(Object.assign(new Error('Premium required'), { status: 403 }));
     await expect(playWithRetry('web', 'u')).rejects.toThrow('Premium');
     expect(transfer).not.toHaveBeenCalled();
+  });
+});
+
+describe('iPhone (sans lecteur web)', () => {
+  beforeEach(() => {
+    mobile = true;
+    playOnDevice.mockReset();
+    connectPlay.mockReset();
+    (state.notify as ReturnType<typeof vi.fn>).mockReset();
+    state.me = { id: 'u' };
+  });
+
+  it('fait jouer l’app Spotify via Spotify Connect', async () => {
+    connectPlay.mockResolvedValue(true);
+    const s = { ...(sugg() as object), track: track('X', 'Y') } as never;
+    await playSuggestion(s);
+    expect(connectPlay).toHaveBeenCalledWith('spotify:track:X', null, true);
+    expect(state.nowPlaying).toBe(s);
+    expect(state.notify).not.toHaveBeenCalled();
+    mobile = false;
+  });
+
+  it('sans app Spotify : lecteur intégré + indication', async () => {
+    connectPlay.mockResolvedValue(false);
+    await playSuggestion({ ...(sugg() as object), track: track('X', 'Y') } as never);
+    expect(state.notify).toHaveBeenCalledWith(expect.stringMatching(/Touche ▶/));
+    mobile = false;
   });
 });

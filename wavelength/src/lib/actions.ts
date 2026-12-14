@@ -1,6 +1,7 @@
 import { useStore, type Suggestion } from '../store/useStore';
 import { ensureTrack, nextSuggestion } from './discovery';
-import { getDeviceId, initPlayer, reconnectPlayer } from './player';
+import { connectPlay, stopConnect } from './connect';
+import { getDeviceId, initPlayer, isMobile, reconnectPlayer } from './player';
 import type { Mode } from './suggest';
 import { addToPlaylist, createPlaylist, getDevices, playOnDevice, playUrisOnDevice, saveTrack, transferPlayback, unsaveTrack, type Device } from './spotifyApi';
 
@@ -53,10 +54,19 @@ export async function playSuggestion(s: Suggestion) {
     useStore.setState((st) => ({ current: st.current?.key === s.key ? full : st.current }));
     s = full;
   }
-  play(s);
   const uri = s.track!.uri;
+  if (isMobile()) {
+    // Pas de lecteur web sur téléphone : on fait jouer l'app Spotify et on la pilote d'ici.
+    const ok = await connectPlay(uri, null, true);
+    if (!ok) stopConnect();
+    play(s); // sans app Spotify disponible, le mini-lecteur affiche le lecteur intégré
+    if (!ok) notify('Touche ▶ dans le lecteur Spotify — ou ouvre l’app Spotify pour une lecture directe.');
+    return;
+  }
+  play(s);
   const device = await initPlayer();
   if (!device) return; // le mini-lecteur bascule sur le lecteur intégré Spotify
+  stopConnect();
   try {
     await playWithRetry(device, uri);
   } catch (e) {
