@@ -45,7 +45,10 @@ export async function addToWavelengthPlaylist(s: Suggestion) {
   }
 }
 
+let lastStart = 0;
+
 export async function playSuggestion(s: Suggestion) {
+  lastStart = Date.now();
   const { me, play } = useStore.getState();
   if (!me) return notify('Connecte Spotify (en haut à droite) pour écouter ici.');
   if (!s.track) {
@@ -194,11 +197,17 @@ export async function playNext() {
 
 /** Enchaînement automatique, actif sur tous les écrans. */
 export function startAutoAdvance() {
-  let prev: PlayerState | null = null;
+  let prev: (PlayerState & { at: number }) | null = null;
   return onPlayerState((st) => {
-    const ended = useStore.getState().nowPlaying && isEnded(prev, st, isRemote(), getStartedUri());
-    prev = st;
-    if (ended) void playNext();
+    const now = Date.now();
+    // Juste après un lancement, les états reçus peuvent encore décrire l'ancienne chanson.
+    const settling = now - lastStart < 5000;
+    const ended = !settling && useStore.getState().nowPlaying && isEnded(prev, st, now, isRemote(), getStartedUri());
+    prev = { ...st, at: now };
+    if (ended) {
+      lastStart = now; // une seule fois par fin de chanson
+      void playNext();
+    }
   });
 }
 

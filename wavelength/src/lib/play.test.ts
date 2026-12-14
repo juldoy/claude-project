@@ -130,13 +130,18 @@ describe('iPhone (sans lecteur web)', () => {
 import { isEnded } from './trackEnd';
 describe('fin de chanson', () => {
   const st = (uri: string, paused = false, position = 1000) => ({ uri, paused, position, duration: 200_000 });
-  it('lecteur web : retour à 0 en pause', () => {
-    expect(isEnded(st('a', false, 199_000), st('a', true, 0), false, null)).toBe(true);
-    expect(isEnded(st('a', false, 50_000), st('a', true, 50_000), false, null)).toBe(false);
+  const at = (x: ReturnType<typeof st>, t = 0) => ({ ...x, at: t });
+  it('lecteur web : retour à 0 en pause, seulement en fin de chanson', () => {
+    expect(isEnded(at(st('a', false, 195_000)), st('a', true, 0), 2000, false, null)).toBe(true);
+    // état reçu au début puis interpolé jusqu'à la fin
+    expect(isEnded(at(st('a', false, 10_000)), st('a', true, 0), 190_000, false, null)).toBe(true);
+    // pause / changement en plein milieu : pas une fin
+    expect(isEnded(at(st('a', false, 50_000)), st('a', true, 0), 1000, false, null)).toBe(false);
   });
-  it('app Spotify : elle passe à une autre chanson (sa lecture auto)', () => {
-    expect(isEnded(st('a'), st('zz'), true, 'a')).toBe(true);
-    // Wavelength vient de lancer « b » : ce n'est pas une fin
-    expect(isEnded(st('a'), st('b'), true, 'b')).toBe(false);
+  it('app Spotify : elle passe à une autre chanson après la fin', () => {
+    expect(isEnded(at(st('a', false, 199_000)), st('zz'), 1000, true, 'a')).toBe(true);
+    // état en retard / changement demandé en plein milieu : pas une fin (cause des sauts en série)
+    expect(isEnded(at(st('a', false, 3000)), st('zz'), 1000, true, 'a')).toBe(false);
+    expect(isEnded(at(st('a')), st('b'), 1000, true, 'b')).toBe(false);
   });
 });
