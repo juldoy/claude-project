@@ -1,7 +1,7 @@
 import { GENRES, type Genre } from '../data/genres';
 import { useStore, type Suggestion } from '../store/useStore';
 import { searchTracks, type TrackLite } from './spotifyApi';
-import { chartPool, entryKey, modeLabel, pickFromPool, songKey, surpriseMode, type ChartEntry, type Mode } from './suggest';
+import { chartPool, entryKey, mixYears, modeLabel, pickFromPool, songKey, surpriseMode, type ChartEntry, type Mode } from './suggest';
 
 const clean = (s: string) => s.replace(/\(.*?\)|\[.*?\]/g, '').replace(/["']/g, '').trim();
 const mainArtist = (a: string) => a.split(/,| & | featuring | feat\.? | with | x | and /i)[0].trim();
@@ -54,13 +54,15 @@ export async function pickGenreTrack(
   seen: Set<string>,
   search: (q: string, limit: number, offset: number) => Promise<TrackLite[]> = searchTracks,
   rng = Math.random,
+  years?: [number, number],
 ): Promise<{ track: TrackLite; artist: string } | null> {
+  const yq = years ? ` year:${years[0]}-${years[1]}` : '';
   const pool = [...genre.artists];
   for (let attempt = 0; attempt < 6 && pool.length; attempt++) {
     const artist = pool.splice(Math.floor(rng() * pool.length), 1)[0];
     // Les titres les plus populaires de l'artiste d'abord ; la page suivante seulement s'ils ont déjà été vus.
     for (const offset of [0, 10]) {
-      const tracks = await search(`artist:"${artist}"`, 10, offset);
+      const tracks = await search(`artist:"${artist}"${yq}`, 10, offset);
       const fresh = tracks
         .filter((t) => byArtist(t, artist) && !EXCLUDED.test(t.name) && !seen.has(songKey(t.name, t.artists)))
         .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
@@ -112,6 +114,14 @@ export async function nextSuggestion(mode: Mode, extraSeen: string[] = []): Prom
       continue;
     }
     const e = pickFromPool(chartPool(concrete)!, seen);
+    // Mix avec styles : quand Billboard est épuisé, on continue avec les titres Spotify des artistes du style.
+    if (!e && concrete.kind === 'mix' && concrete.genres?.length && !concrete.chart && loggedIn) {
+      const artists = [...new Set(concrete.genres.flatMap((id) => GENRES.find((g) => g.id === id)?.artists ?? []))];
+      const res = await pickGenreTrack({ ...GENRES[0], artists }, seen, searchTracks, Math.random, mixYears(concrete));
+      if (!res) continue;
+      const t = res.track;
+      return { key: songKey(t.name, t.artists), title: t.name, artist: t.artists, year: t.year, source: 'genre', modeLabel: label, track: t, shownAt: Date.now() };
+    }
     if (!e) continue;
     return {
       key: entryKey(e),

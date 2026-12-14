@@ -6,6 +6,7 @@ import { ALL, LAST_YEAR, YEARS, yearsLabel, type Mode } from '../lib/suggest';
 import { useStore } from '../store/useStore';
 import { Cover } from './Cover';
 import { Equalizer } from './MiniPlayer';
+import { MixCard } from './MixBuilder';
 import { usePlayback } from './usePlayback';
 
 const fadeUp = {
@@ -227,6 +228,9 @@ export function Home() {
           <YearButtons start={start} from={range ? from : year} to={range ? to : undefined} />
         </div>
       </section>
+
+      {/* MIX SUR MESURE */}
+      <MixCard />
 
       {/* STYLES */}
       <section>

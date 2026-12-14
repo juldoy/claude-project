@@ -10,7 +10,11 @@ export type Mode =
   | { kind: 'genre'; genreId: string }
   | { kind: 'top10'; year?: number; to?: number }
   | { kind: 'top100'; year?: number; to?: number }
-  | { kind: 'number1'; decade?: number; year?: number; to?: number };
+  | { kind: 'number1'; decade?: number; year?: number; to?: number }
+  | MixMode;
+
+/** Mix sur mesure : combine époque, niveau de classement et styles. */
+export type MixMode = { kind: 'mix'; from?: number; to?: number; decades?: number[]; chart?: 'top10' | 'number1'; genres?: string[] };
 
 const raw = charts as unknown as Record<string, [string, string, number, number, number, string, number, string][]>;
 
@@ -42,6 +46,34 @@ export const inYears = (e: ChartEntry, from?: number, to?: number) => from === u
 /** « 1998 – 2003 » ou « 2003 ». */
 export const yearsLabel = (from: number, to?: number) => (to !== undefined && to !== from ? `${from} – ${to}` : String(from));
 
+// Noms d'artistes normalisés (sans accents ni ponctuation).
+export const normArtist = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+const genreArtists = new Map(GENRES.map((g) => [g.id, new Set(g.artists.map(normArtist))]));
+
+/** L'artiste Billboard (ex. « Beyoncé Featuring Sean Paul ») fait partie d'un des styles. */
+export function inGenres(artist: string, genres: string[]) {
+  const names = [artist, ...artist.split(/,| & | featuring | feat\.? | with | x | and /i)].map(normArtist).filter(Boolean);
+  return genres.some((id) => {
+    const set = genreArtists.get(id);
+    return set ? names.some((n) => set.has(n)) : false;
+  });
+}
+
+/** Années couvertes par un mix (pour la recherche Spotify), ou undefined si toutes. */
+export function mixYears(m: MixMode, rng = Math.random): [number, number] | undefined {
+  if (m.from !== undefined) return [m.from, m.to ?? m.from];
+  if (m.decades?.length) {
+    const d = m.decades[Math.floor(rng() * m.decades.length)];
+    return [d, d + 9];
+  }
+  return undefined;
+}
+
+const inMix = (e: ChartEntry, m: MixMode) =>
+  (m.from !== undefined ? inYears(e, m.from, m.to) : !m.decades?.length || m.decades.some((d) => e.year >= d && e.year < d + 10)) &&
+  (m.chart === 'number1' ? e.peak === 1 : m.chart === 'top10' ? e.peak <= 10 : true) &&
+  (!m.genres?.length || inGenres(e.artist, m.genres));
+
 /** Pool Billboard d'un mode ; null si le mode ne vient pas des classements (genre). */
 export function chartPool(mode: Mode): ChartEntry[] | null {
   switch (mode.kind) {
@@ -56,6 +88,8 @@ export function chartPool(mode: Mode): ChartEntry[] | null {
       return ALL.filter(
         (e) => e.peak === 1 && (mode.decade === undefined || (e.year >= mode.decade && e.year < mode.decade + 10)) && inYears(e, mode.year, mode.to),
       );
+    case 'mix':
+      return ALL.filter((e) => inMix(e, mode));
     case 'surprise':
       return ALL;
     case 'genre':
@@ -104,5 +138,21 @@ export function modeLabel(mode: Mode): string {
     case 'number1':
       if (mode.year) return `N°1 · ${yearsLabel(mode.year, mode.to)}`;
       return mode.decade ? `N°1 des ${String(mode.decade).slice(2)}s` : 'Les N°1 Billboard';
+    case 'mix':
+      return mixLabel(mode);
   }
+}
+
+/** « Mix · Rock + R&B · 90s + 2000s · Top 10 » */
+export function mixLabel(m: MixMode): string {
+  const parts = ['Mix'];
+  const g = (m.genres ?? []).map((id) => GENRES.find((x) => x.id === id)?.label ?? id);
+  if (g.length) parts.push(g.length > 2 ? `${g[0]} + ${g.length - 1} styles` : g.join(' + '));
+  if (m.from !== undefined) parts.push(yearsLabel(m.from, m.to));
+  else if (m.decades?.length) {
+    const d = [...m.decades].sort((a, b) => a - b).map((x) => (x >= 2000 ? `${x}s` : `${String(x).slice(2)}s`));
+    parts.push(d.length > 3 ? `${d[0]} → ${d[d.length - 1]}` : d.join(' + '));
+  }
+  if (m.chart) parts.push(m.chart === 'number1' ? 'N°1' : 'Top 10');
+  return parts.length > 1 ? parts.join(' · ') : 'Mix · Tout le Hot 100';
 }
