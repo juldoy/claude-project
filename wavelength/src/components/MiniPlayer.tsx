@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Heart, Mic2, Pause, Play, SkipForward, X } from 'lucide-react';
-import { playSuggestion, spotifyLink, toggleLike } from '../lib/actions';
+import { Heart, Mic2, Pause, Play, SkipForward, X } from 'lucide-react';
+import { playSuggestion, toggleLike } from '../lib/actions';
 import { embedSeek, embedTogglePlay, loadEmbedUri, mountEmbed, unmountEmbed } from '../lib/embedPlayer';
 import { pause, seek, togglePlay } from '../lib/player';
 import type { TrackLite } from '../lib/spotifyApi';
@@ -44,6 +44,9 @@ export function MiniPlayer() {
   const embedLive = Boolean(embed && ep.duration > 0 && ep.uri === s.track?.uri);
   const playing = (sdkActive && isPlaying) || (embedLive && ep.isPlaying);
   const isLiked = liked.includes(s.key);
+
+  // Hors de l'écran Découverte : on y retourne et on enchaîne sur une nouvelle suggestion du même mode.
+  const onNext = () => (onDiscover ? skip() : useStore.setState({ view: 'discover', current: null }));
 
   const onPlay = () => {
     if (embedLive) embedTogglePlay();
@@ -109,15 +112,9 @@ export function MiniPlayer() {
               </button>
             )}
 
-            {onDiscover ? (
-              <button onClick={skip} className={`${side} bg-white/10`} aria-label="Chanson suivante" title="Chanson suivante (→)">
-                <SkipForward className="h-6 w-6 fill-white" />
-              </button>
-            ) : (
-              <a href={spotifyLink(s)} target="_blank" rel="noreferrer" className={`${side} bg-[#1DB954] text-black`} aria-label="Ouvrir dans Spotify">
-                <ExternalLink className="h-6 w-6" />
-              </a>
-            )}
+            <button onClick={onNext} className={`${side} bg-white/10`} aria-label="Chanson suivante" title="Chanson suivante (→)">
+              <SkipForward className="h-6 w-6 fill-white" />
+            </button>
           </div>
         </div>
       </motion.div>
