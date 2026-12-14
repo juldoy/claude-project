@@ -14,6 +14,9 @@ export function pickConnectDevice(devices: Device[], ownId: string | null, mobil
 }
 
 let deviceId: string | null = null;
+/** Dernière chanson lancée par Wavelength sur l'app Spotify. */
+let startedUri: string | null = null;
+export const getStartedUri = () => startedUri;
 let last: PlayerState | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -77,6 +80,7 @@ export async function connectPlay(uri: string, ownId: string | null, mobile: boo
     return false;
   }
   deviceId = d.id;
+  startedUri = uri;
   setRemoteControl(control);
   emitState((last = { paused: false, position: 0, duration: last?.uri === uri ? last.duration : 0, uri }));
   startPolling();
@@ -86,8 +90,9 @@ export async function connectPlay(uri: string, ownId: string | null, mobile: boo
 export const connectDeviceName = () => deviceId;
 
 /** Reprend le contrôle d'une lecture déjà en cours sur un appareil Spotify (ex. après un rafraîchissement). */
-export function attachConnect(id: string) {
+export function attachConnect(id: string, uri?: string) {
   deviceId = id;
+  startedUri = uri ?? null;
   setRemoteControl(control);
   startPolling();
 }

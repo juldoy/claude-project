@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { RADIO_SIZE, addToWavelengthPlaylist, playSuggestion, spotifyLink, startRadio, toggleLike } from '../lib/actions';
 import { extractColors, hashColors } from '../lib/color';
 import { ensureTrack, nextSuggestion } from '../lib/discovery';
-import { isTrackEnd, onPlayerState, togglePlay, type PlayerState } from '../lib/player';
+import { togglePlay } from '../lib/player';
 import { modeLabel } from '../lib/suggest';
 import { useStore, type Suggestion } from '../store/useStore';
 import { Cover } from './Cover';
@@ -121,14 +121,6 @@ export function Discover() {
     void Promise.resolve().then(advance);
   }, [advance, prefetch]);
 
-  // Sur ordi (lecteur web), on enchaîne automatiquement à la fin d'une chanson.
-  useEffect(() => {
-    let prev: PlayerState | null = null;
-    return onPlayerState((st) => {
-      if (isTrackEnd(prev, st)) useStore.getState().skip();
-      prev = st;
-    });
-  }, []);
 
   // Bouton « suivante » du mini-lecteur.
   const lastSkip = useRef(skipTick);

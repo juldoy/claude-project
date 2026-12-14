@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { Heart, Mic2, Pause, Play, SkipForward, X } from 'lucide-react';
-import { playSuggestion, toggleLike } from '../lib/actions';
+import { playNext, playSuggestion, toggleLike } from '../lib/actions';
 import { embedSeek, embedTogglePlay, loadEmbedUri, mountEmbed, unmountEmbed } from '../lib/embedPlayer';
 import { pause, seek, togglePlay } from '../lib/player';
 import type { TrackLite } from '../lib/spotifyApi';
@@ -30,7 +30,7 @@ const side = 'grid h-14 w-14 shrink-0 place-items-center rounded-full transition
 
 /** Lecteur unique, collé en bas : toutes les commandes de lecture sont ici. */
 export function MiniPlayer() {
-  const { nowPlaying, current, play, me, view, skip, liked, showLyrics } = useStore();
+  const { nowPlaying, current, play, me, view, liked, showLyrics } = useStore();
   const { isPlaying, position, duration, sdk, uri } = usePlayback();
   const ep = useEmbedPlayback();
   const onDiscover = view === 'discover';
@@ -45,8 +45,6 @@ export function MiniPlayer() {
   const playing = (sdkActive && isPlaying) || (embedLive && ep.isPlaying);
   const isLiked = liked.includes(s.key);
 
-  // Hors de l'écran Découverte : on y retourne et on enchaîne sur une nouvelle suggestion du même mode.
-  const onNext = () => (onDiscover ? skip() : useStore.setState({ view: 'discover', current: null }));
 
   const onPlay = () => {
     if (embedLive) embedTogglePlay();
@@ -112,7 +110,7 @@ export function MiniPlayer() {
               </button>
             )}
 
-            <button onClick={onNext} className={`${side} bg-white/10`} aria-label="Chanson suivante" title="Chanson suivante (→)">
+            <button onClick={() => void playNext()} className={`${side} bg-white/10`} aria-label="Chanson suivante" title="Chanson suivante (→)">
               <SkipForward className="h-6 w-6 fill-white" />
             </button>
           </div>

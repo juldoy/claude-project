@@ -7,7 +7,12 @@ const reconnect = vi.fn();
 vi.mock('./spotifyApi', () => ({ searchTracks: (...a: unknown[]) => search(...a), playOnDevice: (...a: unknown[]) => playOnDevice(...a), transferPlayback: (...a: unknown[]) => transfer(...a) }));
 let mobile = false;
 const connectPlay = vi.fn();
-vi.mock('./player', () => ({ initPlayer: async () => 'web', getDeviceId: () => 'web', reconnectPlayer: () => reconnect(), isMobile: () => mobile }));
+vi.mock('./player', () => ({
+  initPlayer: async () => 'web',
+  getDeviceId: () => 'web',
+  reconnectPlayer: () => reconnect(),
+  isMobile: () => mobile,
+}));
 vi.mock('./connect', () => ({ connectPlay: (...a: unknown[]) => connectPlay(...a), stopConnect: () => {} }));
 
 type St = Record<string, unknown> & { me: unknown; trackCache: Record<string, unknown>; current: unknown; nowPlaying: unknown };
@@ -115,5 +120,19 @@ describe('iPhone (sans lecteur web)', () => {
     await playSuggestion({ ...(sugg() as object), track: track('X', 'Y') } as never);
     expect(state.notify).toHaveBeenCalledWith(expect.stringMatching(/Touche ▶/));
     mobile = false;
+  });
+});
+
+import { isEnded } from './trackEnd';
+describe('fin de chanson', () => {
+  const st = (uri: string, paused = false, position = 1000) => ({ uri, paused, position, duration: 200_000 });
+  it('lecteur web : retour à 0 en pause', () => {
+    expect(isEnded(st('a', false, 199_000), st('a', true, 0), false, null)).toBe(true);
+    expect(isEnded(st('a', false, 50_000), st('a', true, 50_000), false, null)).toBe(false);
+  });
+  it('app Spotify : elle passe à une autre chanson (sa lecture auto)', () => {
+    expect(isEnded(st('a'), st('zz'), true, 'a')).toBe(true);
+    // Wavelength vient de lancer « b » : ce n'est pas une fin
+    expect(isEnded(st('a'), st('b'), true, 'b')).toBe(false);
   });
 });

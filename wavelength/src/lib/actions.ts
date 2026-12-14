@@ -1,7 +1,8 @@
 import { useStore, type Suggestion } from '../store/useStore';
 import { ensureTrack, nextSuggestion } from './discovery';
-import { connectPlay, stopConnect } from './connect';
-import { getDeviceId, initPlayer, isMobile, reconnectPlayer } from './player';
+import { connectPlay, getStartedUri, stopConnect } from './connect';
+import { getDeviceId, initPlayer, isMobile, isRemote, onPlayerState, reconnectPlayer, type PlayerState } from './player';
+import { isEnded } from './trackEnd';
 import type { Mode } from './suggest';
 import { addToPlaylist, createPlaylist, getDevices, playOnDevice, playUrisOnDevice, saveTrack, transferPlayback, unsaveTrack, type Device } from './spotifyApi';
 
@@ -164,4 +165,38 @@ export async function startRadio(mode: Mode, first?: Suggestion | null, onProgre
     notify(/premium/i.test(msg) ? 'La radio demande Spotify Premium.' : `Radio impossible : ${msg}`);
     return false;
   }
+}
+
+let advancing = false;
+
+/**
+ * Chanson suivante, de n'importe quel écran. Sur l'écran Découverte, c'est lui qui s'en charge
+ * (animation de la carte) ; ailleurs, on tire une suggestion du même mode et on la joue.
+ */
+export async function playNext() {
+  const st = useStore.getState();
+  if (st.view === 'discover') return st.skip();
+  if (advancing) return;
+  advancing = true;
+  try {
+    const s = await nextSuggestion(st.mode, [st.current?.key, st.nowPlaying?.key].filter((k): k is string => Boolean(k)));
+    if (!s) return notify('Plus de suggestions dans ce mode — choisis-en un autre.');
+    st.markSeen(s);
+    useStore.setState({ current: s });
+    await playSuggestion(s);
+  } catch (e) {
+    notify((e as Error).message);
+  } finally {
+    advancing = false;
+  }
+}
+
+/** Enchaînement automatique, actif sur tous les écrans. */
+export function startAutoAdvance() {
+  let prev: PlayerState | null = null;
+  return onPlayerState((st) => {
+    const ended = useStore.getState().nowPlaying && isEnded(prev, st, isRemote(), getStartedUri());
+    prev = st;
+    if (ended) void playNext();
+  });
 }
