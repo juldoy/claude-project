@@ -34,6 +34,10 @@ describe('moteur de suggestions', () => {
     expect(modeLabel({ kind: 'year', year: 1998, to: 2003 })).toBe('1998 – 2003');
     expect(modeLabel({ kind: 'year', year: 2003 })).toBe('Année 2003');
     expect(modeLabel({ kind: 'top10', year: 1998, to: 2003 })).toBe('Top 10 · 1998 – 2003');
+    const n1 = chartPool({ kind: 'number1', year: 2003 })!;
+    expect(n1.length).toBeGreaterThan(0);
+    expect(n1.every((e) => e.peak === 1 && e.year === 2003)).toBe(true);
+    expect(modeLabel({ kind: 'number1', year: 2003 })).toBe('N°1 · 2003');
   });
 
   it('retourne null quand le pool est épuisé', () => {

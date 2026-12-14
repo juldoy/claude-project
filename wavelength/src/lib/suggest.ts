@@ -10,7 +10,7 @@ export type Mode =
   | { kind: 'genre'; genreId: string }
   | { kind: 'top10'; year?: number; to?: number }
   | { kind: 'top100'; year?: number; to?: number }
-  | { kind: 'number1'; decade?: number };
+  | { kind: 'number1'; decade?: number; year?: number; to?: number };
 
 const raw = charts as unknown as Record<string, [string, string, number, number, number, string, number, string][]>;
 
@@ -54,7 +54,7 @@ export function chartPool(mode: Mode): ChartEntry[] | null {
       return ALL.filter((e) => e.peak <= 10 && inYears(e, mode.year, mode.to));
     case 'number1':
       return ALL.filter(
-        (e) => e.peak === 1 && (mode.decade === undefined || (e.year >= mode.decade && e.year < mode.decade + 10)),
+        (e) => e.peak === 1 && (mode.decade === undefined || (e.year >= mode.decade && e.year < mode.decade + 10)) && inYears(e, mode.year, mode.to),
       );
     case 'surprise':
       return ALL;
@@ -102,6 +102,7 @@ export function modeLabel(mode: Mode): string {
     case 'top100':
       return mode.year ? `Top 100 · ${yearsLabel(mode.year, mode.to)}` : 'Top 100 Billboard';
     case 'number1':
+      if (mode.year) return `N°1 · ${yearsLabel(mode.year, mode.to)}`;
       return mode.decade ? `N°1 des ${String(mode.decade).slice(2)}s` : 'Les N°1 Billboard';
   }
 }

@@ -299,14 +299,14 @@ function YearButtons({ start, from, to }: { start: (m: Mode) => void; from: numb
   const span = to !== undefined && to !== from ? { year: from, to } : { year: from };
   return (
     <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-      <button onClick={() => start({ kind: 'year', ...span })} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black transition hover:scale-105">
-        Découvrir {label}
+      <button onClick={() => start({ kind: 'top100', ...span })} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black transition hover:scale-105">
+        Top 100 · {label}
       </button>
       <button onClick={() => start({ kind: 'top10', ...span })} className="glass rounded-full px-5 py-2.5 text-sm font-semibold transition hover:scale-105">
         Top 10 · {label}
       </button>
-      <button onClick={() => start({ kind: 'top100', ...span })} className="glass rounded-full px-5 py-2.5 text-sm font-semibold transition hover:scale-105">
-        Top 100 · {label}
+      <button onClick={() => start({ kind: 'number1', ...span })} className="glass rounded-full px-5 py-2.5 text-sm font-semibold transition hover:scale-105">
+        N°1 · {label}
       </button>
     </div>
   );
