@@ -109,6 +109,9 @@ export const useStore = create<State>()(
     {
       name: 'wl.store',
       partialize: (s) => ({
+        // Mode et chanson courante : après un rafraîchissement, « Reprendre » ramène à la même chanson.
+        mode: s.mode,
+        current: s.current,
         seen: s.seen,
         history: s.history,
         liked: s.liked,

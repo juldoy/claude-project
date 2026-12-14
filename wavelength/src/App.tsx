@@ -8,6 +8,8 @@ import { Home } from './components/Home';
 import { LyricsPanel } from './components/Lyrics';
 import { MiniPlayer } from './components/MiniPlayer';
 import { Toast } from './components/Toast';
+import { attachConnect, currentRemotePlayback } from './lib/connect';
+import { getDeviceId } from './lib/player';
 import { getMe } from './lib/spotifyApi';
 import { handleCallback, hasSession } from './lib/spotifyAuth';
 import { useStore } from './store/useStore';
@@ -24,6 +26,7 @@ export default function App() {
           const me = await getMe();
           setMe(me);
           notify(`Connecté en tant que ${me.display_name} 🎧`);
+          await reattachPlayback();
         } catch {
           setMe(null);
         }
@@ -52,4 +55,18 @@ export default function App() {
       <Toast />
     </>
   );
+}
+
+/**
+ * Après un rafraîchissement, la musique continue dans l'app Spotify : si c'est une chanson
+ * suggérée par Wavelength, on remet le lecteur du bas et ses commandes.
+ */
+async function reattachPlayback() {
+  const p = await currentRemotePlayback(getDeviceId());
+  if (!p) return;
+  const st = useStore.getState();
+  const s = [st.current, st.nowPlaying, ...st.history].find((x) => x?.track?.uri === p.uri);
+  if (!s) return;
+  attachConnect(p.deviceId);
+  st.play(s);
 }

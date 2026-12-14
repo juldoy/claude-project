@@ -84,3 +84,21 @@ export async function connectPlay(uri: string, ownId: string | null, mobile: boo
 }
 
 export const connectDeviceName = () => deviceId;
+
+/** Reprend le contrôle d'une lecture déjà en cours sur un appareil Spotify (ex. après un rafraîchissement). */
+export function attachConnect(id: string) {
+  deviceId = id;
+  setRemoteControl(control);
+  startPolling();
+}
+
+/** Lecture en cours sur le compte, si elle vient d'un autre appareil que le lecteur web. */
+export async function currentRemotePlayback(ownId: string | null) {
+  try {
+    const p = await api<Playback | undefined>('/me/player');
+    if (!p?.item || !p.device || p.device.id === ownId) return null;
+    return { deviceId: p.device.id, uri: p.item.uri, playing: p.is_playing };
+  } catch {
+    return null;
+  }
+}
