@@ -437,6 +437,8 @@
         if (R.ch && el) R.ch.mark(v, false);
         if (R.ch && q.inputMode === 'choice') R.ch.reveal(q.ans);
         sh.showFeed((timeout ? '⏱ Temps écoulé ! ' : '') + '✔ ' + U.esc(M.solution(q)), false);
+        const said = v == null || v === '' ? '' : typeof v === 'object' ? v.q + (v.r !== undefined && v.r !== '' ? ' reste ' + v.r : '') : String(v);
+        (R.miss = R.miss || []).push(M.solution(q) + (timeout ? ' (temps écoulé)' : said ? ` (réponse : ${said})` : ''));
         MODE.bad(R, sh, p);
         setTimeout(next, R.mode === 'sprint' ? 1100 : 1700);
       }

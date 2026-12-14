@@ -144,6 +144,7 @@
   }
   function bad(R, sh, w, i, typed) {
     R.total++; R.combo = 0; FR.mark(R.m, w, false); sh.setCombo(0); F.bad(); F.shake(sh.qcard);
+    (R.miss = R.miss || []).push(w + (typed ? ` (écrit : ${typed})` : ''));
     setProg(sh, i, false); sh.qcard.classList.add('ko');
     sh.showFeed(`Bonne orthographe : <b class="sol">${U.esc(w)}</b>${typed ? `<div class="diff">${FR.diff(typed, w)}</div>` : ''}`, false);
   }
@@ -396,7 +397,7 @@
         const o = falling[k]; o.y += sp * dt; o.el.style.transform = `translateY(${o.y}px)`;
         if (o.y > H - 30) {
           falling.splice(k, 1); o.el.classList.add('burn'); setTimeout(() => o.el.remove(), 400);
-          R.total++; R.combo = 0; R.lives--; FR.mark(R.m, o.w, false); sh.setLives(R.lives, 3); sh.setCombo(0); F.fall(); F.vibrate(100);
+          R.total++; R.combo = 0; R.lives--; FR.mark(R.m, o.w, false); (R.miss = R.miss || []).push(o.w); sh.setLives(R.lives, 3); sh.setCombo(0); F.fall(); F.vibrate(100);
           if (R.lives <= 0) { over = true; break; }
         }
       }

@@ -108,7 +108,7 @@
   S.saveSettings = s => write('main', 'settings', s, true);
   S.doc = (kind, pid) => cache.main[kind + '-' + pid];
   S.saveDoc = (kind, pid, data, now) => write('main', kind + '-' + pid, data, now);
-  S.deleteProfile = pid => ['profile', 'island', 'stats', 'mastery'].forEach(k => write('main', k + '-' + pid, undefined, true));
+  S.deleteProfile = pid => ['profile', 'island', 'stats', 'mastery', 'log'].forEach(k => write('main', k + '-' + pid, undefined, true));
 
   // ---- listes de mots
   S.allLists = () => Object.values(cache.lists).filter(l => l && l.id).sort((a, b) => (b.created || 0) - (a.created || 0));

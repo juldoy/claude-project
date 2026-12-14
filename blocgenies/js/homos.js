@@ -141,7 +141,7 @@
       if (el) F.shatter(el, c, 8);
       if (R.combo === 5 || R.combo === 10) { F.float(sh.qcard, 'COMBO x' + R.combo + ' !', '#ffd21f'); F.levelUp(); }
       sh.qcard.classList.add('ok');
-    } else { R.combo = 0; sh.setCombo(0); F.bad(); F.shake(sh.qcard); sh.qcard.classList.add('ko'); }
+    } else { R.combo = 0; sh.setCombo(0); F.bad(); F.shake(sh.qcard); sh.qcard.classList.add('ko'); (R.miss = R.miss || []).push(it.t ? it.t.replace('___', pretty(it.a)) : pretty(it.a)); }
   }
   function finish(R, sh, p, extra) {
     if (!sh.alive || R.finished) return; R.finished = true;

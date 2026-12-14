@@ -472,8 +472,59 @@ Réponds seulement en JSON : {"valide": true, "formes": {"forme": {"truc": "…"
   };
 
   // ---------- statistiques
+  // ---------- historique des parties
+  let histDays = 7; const histMore = {};
+  const KIND = { math: '🧮 Maths', mots: '📝 Mots', verb: '🔤 Verbes', homo: '🎯 Homophones' };
+  const pct = (ok, q) => q ? Math.round(ok / q * 100) : 0;
+  const pcls = v => v >= 85 ? 'hi' : v >= 60 ? 'mid' : 'lo';
+  function history(k) {
+    const all = ((S.doc('log', k.id) || {}).e || []).slice().sort((a, b) => b.t - a.t);
+    const since = histDays ? Date.now() - histDays * 864e5 : 0;
+    const es = all.filter(e => e.t >= since);
+    const seg = `<div class="seg hseg" data-kid="${k.id}">${[[1, 'Aujourd’hui'], [7, '7 jours'], [30, '30 jours'], [0, 'Tout']].map(([v, n]) => `<button type="button" class="${histDays === v ? 'on' : ''}" data-days="${v}">${n}</button>`).join('')}</div>`;
+    if (!all.length) return `<h3>Historique des parties</h3><p class="muted">Aucune partie enregistrée pour l’instant. Chaque partie terminée apparaîtra ici (jeu, questions, réussites, erreurs, durée).</p>`;
+    const sum = es.reduce((a, e) => (a.q += e.q, a.ok += e.ok, a.ms += e.ms, a), { q: 0, ok: 0, ms: 0 });
+    const days = new Set(es.map(e => new Date(e.t).toDateString())).size;
+    // par jeu
+    const by = {};
+    es.forEach(e => { const g = by[e.m] || (by[e.m] = { n: e.n, k: e.k, c: 0, q: 0, ok: 0, ms: 0, last: 0 }); g.c++; g.q += e.q; g.ok += e.ok; g.ms += e.ms; g.last = Math.max(g.last, e.t); });
+    const games = Object.values(by).sort((a, b) => b.c - a.c || b.last - a.last);
+    // erreurs fréquentes
+    const mc = {}; es.forEach(e => (e.x || []).forEach(x => { const key = x.replace(/ \((réponse|écrit|temps)[^)]*\)$/, ''); mc[key] = (mc[key] || 0) + 1; }));
+    const freq = Object.entries(mc).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    // séances par jour
+    const lim = histMore[k.id] || 25; const shown = es.slice(0, lim);
+    const byDay = []; shown.forEach(e => { const d = new Date(e.t).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' }); let g = byDay[byDay.length - 1]; if (!g || g.d !== d) byDay.push(g = { d, e: [] }); g.e.push(e); });
+    const hm = t => new Date(t).toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
+    const dur = ms => ms < 60000 ? Math.max(1, Math.round(ms / 1000)) + ' s' : U.fmtTime(ms);
+    return `<h3>Historique des parties</h3>${seg}
+      ${es.length ? `<div class="kpis">
+        <div><b>${es.length}</b><small>partie${es.length > 1 ? 's' : ''}${histDays !== 1 ? ` · ${days} jour${days > 1 ? 's' : ''} actif${days > 1 ? 's' : ''}` : ''}</small></div>
+        <div><b>${sum.q}</b><small>questions / mots</small></div>
+        <div><b class="pc ${pcls(pct(sum.ok, sum.q))}">${pct(sum.ok, sum.q)} %</b><small>réussite (${sum.ok} sur ${sum.q})</small></div>
+        <div><b>${U.fmtTime(sum.ms)}</b><small>temps de jeu</small></div>
+      </div>
+      <div class="htable scroll"><table><thead><tr><th>Jeu</th><th>Parties</th><th>Questions</th><th>Réussite</th><th>Temps</th></tr></thead><tbody>
+        ${games.map(g => `<tr><td><small>${KIND[g.k] || ''}</small><br>${U.esc(g.n)}</td><td>${g.c}</td><td>${g.q}</td><td><span class="pc ${pcls(pct(g.ok, g.q))}">${pct(g.ok, g.q)} %</span></td><td>${dur(g.ms)}</td></tr>`).join('')}
+      </tbody></table></div>
+      ${freq.length ? `<p class="muted" style="margin-bottom:0">Erreurs qui reviennent souvent :</p><div class="wchips">${freq.map(([x, n]) => `<span class="rev">${U.esc(x)} <b>×${n}</b></span>`).join('')}</div>` : ''}
+      <h4>Détail des parties</h4>
+      <div class="hlog">${byDay.map(g => `<div class="hday"><div class="hdate">${U.esc(g.d)}</div>${g.e.map(e => { const v = pct(e.ok, e.q); return `<div class="hrow">
+          <span class="ht">${hm(e.t)}</span>
+          <span class="hn"><b>${U.esc(e.n)}</b><small>${KIND[e.k] || ''}${e.d ? ' · ' + U.esc(e.d) : ''}</small></span>
+          <span class="hs"><b>${e.ok}/${e.q}</b> <span class="pc ${pcls(v)}">${v} %</span>${e.w && (e.m === 'boss' || e.m === 'obby') ? ' 🏆' : ''}</span>
+          <span class="hd">${dur(e.ms)}</span>
+          ${e.x && e.x.length ? `<details class="hx"><summary>${e.xn || e.x.length} erreur${(e.xn || e.x.length) > 1 ? 's' : ''}</summary><div class="wchips">${e.x.map(x => `<span class="rev">${U.esc(x)}</span>`).join('')}${e.xn > e.x.length ? `<span>+${e.xn - e.x.length}</span>` : ''}</div></details>` : e.q ? '<span class="hok">✔ aucune erreur</span>' : ''}
+        </div>`; }).join('')}</div>`).join('')}</div>
+      ${es.length > lim ? `<button class="btn sm ghost hmore" data-kid="${k.id}">Voir plus (${es.length - lim})</button>` : ''}` : `<p class="muted">Aucune partie pendant cette période.</p>`}`;
+  }
+
   function stats(body, kids) {
     if (!kids.length) { body.innerHTML = '<div class="panel"><p class="muted">Aucun enfant.</p></div>'; return; }
+    body.onclick = e => {
+      const d = e.target.closest('[data-days]'); if (d) { histDays = +d.dataset.days; F.click(); stats(body, kids); return; }
+      const mo = e.target.closest('.hmore'); if (mo) { histMore[mo.dataset.kid] = (histMore[mo.dataset.kid] || 25) + 50; stats(body, kids); }
+    };
     body.innerHTML = kids.map(k => {
       const st = S.doc('stats', k.id) || { facts: {} };
       const ms = S.doc('mastery', k.id) || { w: {} };
@@ -495,6 +546,7 @@ Réponds seulement en JSON : {"valide": true, "formes": {"forme": {"truc": "…"
           <div><b>${acc} %</b><small>réussite en maths (${k.totals.q} questions)</small></div>
           <div><b>${wacc} %</b><small>réussite en français (${k.totals.words} mots)</small></div>
         </div>
+        ${history(k)}
         <h3>Carte des tables</h3>
         ${BG.app.masteryGrid(st, 12)}
         <h3>Faits les plus difficiles</h3>

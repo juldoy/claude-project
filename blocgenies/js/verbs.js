@@ -42,7 +42,7 @@
       R.correct++; R.combo++; R.maxCombo = Math.max(R.maxCombo, R.combo); sh.setScore(R.correct); sh.setCombo(R.combo); F.good(R.combo);
       if (R.combo % 3 === 0) { const c = P.loot(.4 + R.combo / 8, p.tool); R.loot[c] = (R.loot[c] || 0) + 1; }
       if (R.combo === 6 || R.combo === 12 || R.combo === 18) { F.float(sh.qcard, 'COMBO x' + R.combo + ' !', '#ffd21f'); F.levelUp(); }
-    } else { R.combo = 0; sh.setCombo(0); F.bad(); F.shake(sh.qcard); }
+    } else { R.combo = 0; sh.setCombo(0); F.bad(); F.shake(sh.qcard); (R.miss = R.miss || []).push(`${it.v} · ${(C.tenses[it.t] || it.t).toLowerCase()}`); }
   }
   function finish(R, sh, p, extra) {
     if (!sh.alive || R.finished) return; R.finished = true;

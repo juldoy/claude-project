@@ -511,9 +511,30 @@
   }
 
   // ---------- résultats
+  // journal des parties, pour les statistiques de la zone parent
+  A.gameName = mode => {
+    const id = String(mode || '');
+    const g = id.startsWith('v-') ? (BG.verbs.games || {})[id.slice(2)] : id.startsWith('h-') ? (BG.homos.games || {})[id.slice(2)] : (G.mathModes[id] || FR.games[id]);
+    return g ? g.n : id;
+  };
+  function logRun(R, p) {
+    try {
+      const doc = U.clone(S.doc('log', p.id) || { e: [] }); doc.e = doc.e || [];
+      const kind = R.subject === 'math' ? 'math' : String(R.mode).startsWith('v-') ? 'verb' : String(R.mode).startsWith('h-') ? 'homo' : 'mots';
+      const miss = [...new Set(R.miss || [])];
+      doc.e.push({
+        t: Date.now(), m: R.mode, k: kind, n: A.gameName(R.mode),
+        d: R.subject === 'math' && R.settings ? settingsSummary(R.settings).split(' · ').filter(x => !/questions$|^\d+ s$|choix/.test(x)).join(' · ') : R.list && R.list.title ? R.list.title : '',
+        q: R.total || 0, ok: R.correct || 0, ms: R.ms || 0, w: R.win ? 1 : 0, x: miss.slice(0, 12), xn: miss.length
+      });
+      if (doc.e.length > 400) doc.e = doc.e.slice(-400);
+      S.saveDoc('log', p.id, doc);
+    } catch (e) { console.warn('log', e); }
+  }
   A.results = (R, p) => {
     const sum = P.finish(p, R);
     S.saveProfile(p, true);
+    logRun(R, p);
     const stars = sum.acc >= .95 ? 3 : sum.acc >= .75 ? 2 : sum.acc > 0 ? 1 : 0;
     const lootList = Object.entries(R.loot).sort((a, b) => B.list[b[0]].r - B.list[a[0]].r);
     const li = P.levelInfo(p.xp);
