@@ -52,7 +52,7 @@ function Panel({ s, onClose }: { s: Suggestion; onClose: () => void }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex touch-pan-y flex-col overflow-hidden bg-[#07060d]"
+      className="fixed inset-0 z-50 flex h-[100dvh] touch-pan-y flex-col overflow-clip bg-[#07060d]"
       role="dialog"
       aria-label="Paroles"
     >
@@ -77,7 +77,7 @@ function Panel({ s, onClose }: { s: Suggestion; onClose: () => void }) {
         </button>
       </motion.div>
 
-      <div className="relative z-10 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 sm:px-10 [mask-image:linear-gradient(transparent,black_8%,black_88%,transparent)]">
+      <div data-lyrics-scroll className="relative z-10 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 sm:px-10 [mask-image:linear-gradient(transparent,black_8%,black_88%,transparent)]">
         <div className="mx-auto max-w-2xl py-[30vh]">
           {load.status === 'loading' && (
             <p className="flex items-center justify-center gap-3 text-white/70">
@@ -120,7 +120,12 @@ function Synced({ lines, position }: { lines: { t: number; line: string }[]; pos
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
-    refs.current[Math.max(0, idx)]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // On ne fait défiler QUE la zone des paroles : scrollIntoView ferait aussi glisser tout le panneau (en-tête coupé sur iPhone).
+    const el = refs.current[Math.max(0, idx)];
+    const box = el?.closest<HTMLElement>('[data-lyrics-scroll]');
+    if (!el || !box) return;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - (box.clientHeight - el.offsetHeight) / 2;
+    box.scrollTo({ top, behavior: 'smooth' });
   }, [idx]);
 
   return (
