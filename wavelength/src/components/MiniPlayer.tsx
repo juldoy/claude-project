@@ -14,7 +14,7 @@ import { useEmbedPlayback, usePlayback } from './usePlayback';
 export function Equalizer({ active }: { active: boolean }) {
   // Animation CSS (scaleY) : aucun calcul JavaScript ni de mise en page à chaque image.
   return (
-    <div className="flex h-4 shrink-0 items-end gap-[3px]">
+    <span className="flex h-4 shrink-0 items-end gap-[3px]">
       {[0, 1, 2, 3].map((i) => (
         <span
           key={i}
@@ -22,7 +22,7 @@ export function Equalizer({ active }: { active: boolean }) {
           style={{ animationDuration: `${0.9 + i * 0.17}s`, animationDelay: `${-i * 0.3}s` }}
         />
       ))}
-    </div>
+    </span>
   );
 }
 
@@ -30,7 +30,7 @@ const side = 'grid h-14 w-14 shrink-0 place-items-center rounded-full transition
 
 /** Lecteur unique, collé en bas : toutes les commandes de lecture sont ici. */
 export function MiniPlayer() {
-  const { nowPlaying, current, play, me, view, liked, showLyrics, wake } = useStore();
+  const { nowPlaying, current, play, me, view, liked, showLyrics, wake, openSong } = useStore();
   const { isPlaying, duration, sdk, uri } = usePlayback();
   const ep = useEmbedPlayback();
   const onDiscover = view === 'discover';
@@ -70,14 +70,21 @@ export function MiniPlayer() {
             <EmbedPlayer track={s.track!} />
           ) : (
             <div className="flex items-center gap-3 px-4 pt-3.5">
-              <Cover s={s} className="h-12 w-12 shrink-0 rounded-xl" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <Equalizer active={playing} />
-                  <p className="truncate font-semibold">{s.track?.name ?? s.title}</p>
-                </div>
-                <p className="truncate text-sm text-white/60">{s.track?.artists ?? s.artist}</p>
-              </div>
+              <button
+                onClick={() => !(onDiscover && current?.key === s.key) && openSong(s)}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left transition hover:opacity-80 active:scale-[0.98]"
+                aria-label="Voir la chanson"
+                title="Voir la chanson"
+              >
+                <Cover s={s} className="h-12 w-12 shrink-0 rounded-xl" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <Equalizer active={playing} />
+                    <span className="truncate font-semibold">{s.track?.name ?? s.title}</span>
+                  </span>
+                  <span className="block truncate text-sm text-white/60">{s.track?.artists ?? s.artist}</span>
+                </span>
+              </button>
               {!onDiscover && (
                 <button onClick={() => (pause(), play(null))} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white" aria-label="Fermer">
                   <X className="h-5 w-5" />

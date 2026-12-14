@@ -52,6 +52,7 @@ type State = {
   start: (mode: Mode) => void;
   /** Retour à l'écran de la chanson en cours, sans en tirer une nouvelle. */
   resume: () => void;
+  openSong: (s: Suggestion) => void;
   markSeen: (s: Suggestion) => void;
   toggleLike: (key: string) => void;
   cacheTrack: (key: string, t: TrackLite | null) => void;
@@ -97,6 +98,10 @@ export const useStore = create<State>()(
       },
       resume: () => {
         set({ view: 'discover' });
+      },
+      openSong: (s) => {
+        set({ current: s, view: 'discover' });
+        window.scrollTo({ top: 0 });
       },
       markSeen: (s) =>
         set((st) => ({
