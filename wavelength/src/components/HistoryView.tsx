@@ -1,18 +1,28 @@
 import { motion } from 'framer-motion';
-import { ExternalLink, Heart, Play, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Heart, Music2, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { playSuggestion, spotifyLink, toggleLike } from '../lib/actions';
 import { useStore } from '../store/useStore';
 import { Cover } from './Cover';
 
 export function HistoryView() {
-  const { history, liked, seen, resetSeen, notify } = useStore();
+  const { history, liked, seen, resetSeen, notify, go, current, resume } = useStore();
   const [tab, setTab] = useState<'all' | 'liked'>('all');
   const list = tab === 'all' ? history : history.filter((s) => liked.includes(s.key));
   const unique = list.filter((s, i) => list.findIndex((x) => x.key === s.key) === i);
 
   return (
     <div className="mx-auto max-w-3xl px-5 pt-8 pb-40 sm:px-8">
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <button onClick={() => go('home')} className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
+          <ArrowLeft className="h-4 w-4" /> Accueil
+        </button>
+        {current && (
+          <button onClick={resume} className="glass flex min-w-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-white/15">
+            <Music2 className="h-4 w-4 shrink-0" /> <span className="truncate">Retour à la chanson</span>
+          </button>
+        )}
+      </div>
       <h1 className="font-display text-4xl font-extrabold">Ton voyage musical</h1>
       <p className="mt-2 text-white/60">{seen.length} chansons découvertes · {liked.length} coups de cœur</p>
       <div className="mt-6 flex flex-wrap items-center gap-2">
