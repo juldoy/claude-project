@@ -163,6 +163,11 @@ export function Discover({ go }: { go: (tab: string) => void }) {
         <div className="list">{list.slice(0, shown).map(x => <SongCard key={x.id} song={x} onOpen={() => open(x.id)} />)}</div>
         {shown < list.length && <div ref={sentinel} className="sentinel"><button className="btn ghost sm" onClick={() => setShown(n => n + PAGE)}>Voir plus ({(list.length - shown).toLocaleString('fr-CA')} restantes)</button></div>}
         {!list.length && <p className="empty">Aucune chanson ne correspond. Enlève un filtre{sp.isConnected() ? ' ou essaie la source Spotify.' : '.'}</p>}
+        {!f.q.trim() && (f.lang === 'fr' || f.genres.some(g => g === 'Québec' || g === 'Chanson française')) && (
+          sp.isConnected()
+            ? <button className="btn cyan sm" onClick={() => setF({ source: 'spotify', lang: '', genres: [f.genres.find(g => g === 'Québec' || g === 'Chanson française') || 'Québec'] })}><Icon n="spotify" size={16} /> Encore plus de chansons {f.genres.includes('Chanson française') && !f.genres.includes('Québec') ? 'françaises' : 'québécoises'} sur Spotify</button>
+            : <p className="small center">Connecte Spotify pour explorer des milliers d'autres chansons francophones.</p>
+        )}
         {f.q.trim() && sp.isConnected() && <button className="btn cyan sm" onClick={() => setF({ source: 'spotify' })}><Icon n="spotify" size={16} /> Chercher « {f.q} » sur Spotify</button>}
       </>}
     </div>

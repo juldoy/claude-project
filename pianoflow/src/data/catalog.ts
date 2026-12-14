@@ -1,3 +1,4 @@
+import { FRANCO } from './francophone';
 // Built-in catalog of piano-friendly songs. Metadata only: no lyrics or chords.
 // top100 = the song reached the Billboard Hot 100.
 export type Genre = 'Pop' | 'Rock' | 'Ballade' | 'Soul / R&B' | 'Jazz' | 'Folk' | 'Country' | 'Film & musicals' | 'Classique' | 'Chanson française' | 'Québec';
@@ -220,9 +221,14 @@ const R: Row[] = [
 
 export const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-export const CATALOG: Song[] = R.map(([title, artist, year, genre, level, top, lang]) => ({
-  id: slug(artist + ' ' + title), title, artist, year, genre, level: level as Song['level'], top100: !!top, lang: lang || 'en', curated: true
-}));
+export const CATALOG: Song[] = [
+  ...R.map(([title, artist, year, genre, level, top, lang]) => ({
+    id: slug(artist + ' ' + title), title, artist, year, genre, level: level as Song['level'], top100: !!top, lang: lang || 'en', curated: true
+  })),
+  ...FRANCO.map(([title, artist, year, g, inst]): Song => ({
+    id: slug(artist + ' ' + title), title, artist, year, genre: g === 'Q' ? 'Québec' : 'Chanson française', top100: false, lang: inst ? 'inst' : 'fr', curated: true
+  }))
+];
 
 export const GENRES: Genre[] = ['Pop', 'Rock', 'Ballade', 'Soul / R&B', 'Jazz', 'Folk', 'Country', 'Film & musicals', 'Classique', 'Chanson française', 'Québec'];
 export const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
