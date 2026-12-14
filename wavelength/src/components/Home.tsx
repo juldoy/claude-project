@@ -69,11 +69,9 @@ export function Home() {
           {ALL.length.toLocaleString('fr-CA')} hits Billboard · {YEARS.length} ans · {GENRES.length} styles
         </motion.p>
         <motion.h1 variants={fadeUp} initial="hidden" animate="show" custom={1} className="font-display text-[clamp(2.3rem,7vw,5.5rem)] leading-[0.95] font-extrabold tracking-tight">
-          <span className="text-gradient">Ta prochaine</span>
+          Remonte
           <br />
-          chanson préférée
-          <br />
-          <span className="text-gradient">t’attend.</span>
+          <span className="text-gradient">le temps.</span>
         </motion.h1>
         <motion.p variants={fadeUp} initial="hidden" animate="show" custom={2} className="mt-6 max-w-xl text-base text-white/65 sm:text-lg">
           Des décennies de tubes, les classements Billboard et tous les styles. Jamais deux fois la même suggestion.
