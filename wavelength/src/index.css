@@ -33,6 +33,12 @@ body {
   -webkit-backdrop-filter: blur(14px) saturate(150%);
 }
 
+.glass-solid {
+  background: linear-gradient(135deg, rgb(30 18 48 / 0.86), rgb(12 8 22 / 0.9));
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
 .grain {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
   opacity: 0.05;

@@ -63,7 +63,7 @@ export function MiniPlayer() {
         transition={{ type: 'spring', stiffness: 220, damping: 26 }}
         className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-xl pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="glass overflow-hidden rounded-[1.75rem] bg-black/55 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.9)]">
+        <div className="glass glass-solid overflow-hidden rounded-[1.75rem] shadow-[0_20px_60px_-10px_rgba(0,0,0,0.9)]">
           {sleeping ? (
             <WakeSpotify s={s} />
           ) : embed ? (
