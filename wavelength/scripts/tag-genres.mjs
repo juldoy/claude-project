@@ -136,6 +136,7 @@ const MANUAL = {
   'Olivia Dean': 'soul pop rnb', 'Tame Impala': 'indie alternative electro', 'Dominic Fike': 'alternative indie pop',
   'Malcolm Todd': 'indie rnb', 'Dexter And The Moonrocks': 'country rock', 'Yung Miami': 'rap', 'Sam Fender': 'rock indie',
   'BossMan Dlow': 'rap', 'Ashe': 'pop indie',
+  'Stella Lefty': 'country pop', 'ADELA': 'pop', 'Bella Kay': 'pop', 'Temper City': 'alternative', 'BabyChiefDoit': 'hip-hop rap',
 };
 const manual = Object.entries(MANUAL).map(([a, styles]) => {
   const ids = styles.split(' ').map((id) => IDS.indexOf(id));
