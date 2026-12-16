@@ -11,7 +11,8 @@ type SdkPlayer = {
   activateElement?: () => Promise<void>;
   disconnect?: () => void;
 };
-export type PlayerState = { paused: boolean; position: number; duration: number; uri?: string };
+/** `at` : moment (Date.now) où `position` était exacte. */
+export type PlayerState = { paused: boolean; position: number; duration: number; uri?: string; at?: number };
 
 declare global {
   interface Window {
@@ -31,6 +32,13 @@ let lastState: PlayerState | null = null;
 const remember = (st: PlayerState) => {
   lastState = st;
 };
+
+/** Relit la position exacte du lecteur web (le SDK n'émet un état qu'aux changements : lecture, pause, saut…). */
+export async function refreshState() {
+  if (remote || !player) return;
+  const s = await player.getCurrentState?.();
+  if (s) emitState({ paused: s.paused, position: s.position, duration: s.duration, uri: s.track_window?.current_track?.uri });
+}
 export const onPlayerState = (cb: (s: PlayerState) => void) => {
   listeners.add(cb);
   // Un composant qui apparaît en cours de lecture reçoit tout de suite le dernier état connu.
@@ -95,7 +103,8 @@ export const setRemoteControl = (r: RemoteControl | null) => {
   remote = r;
 };
 export const isRemote = () => remote !== null;
-export const emitState = (st: PlayerState) => {
+export const emitState = (state: PlayerState) => {
+  const st = { ...state, at: state.at ?? Date.now() };
   remember(st);
   listeners.forEach((l) => l(st));
 };

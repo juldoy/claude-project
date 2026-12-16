@@ -137,6 +137,7 @@ const MANUAL = {
   'Malcolm Todd': 'indie rnb', 'Dexter And The Moonrocks': 'country rock', 'Yung Miami': 'rap', 'Sam Fender': 'rock indie',
   'BossMan Dlow': 'rap', 'Ashe': 'pop indie',
   'Stella Lefty': 'country pop', 'ADELA': 'pop', 'Bella Kay': 'pop', 'Temper City': 'alternative', 'BabyChiefDoit': 'hip-hop rap',
+  'Sienna Spiro': 'soul pop', 'Alyssa Grace': 'folk pop',
 };
 const manual = Object.entries(MANUAL).map(([a, styles]) => {
   const ids = styles.split(' ').map((id) => IDS.indexOf(id));

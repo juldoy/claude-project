@@ -3,7 +3,7 @@ import { Loader2, Mic2, Pause, Play, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { activeLine, fetchLyrics, type Lyrics as LyricsData } from '../lib/lyrics';
-import { seek, togglePlay } from '../lib/player';
+import { refreshState, seek, togglePlay } from '../lib/player';
 import { useStore, type Suggestion } from '../store/useStore';
 import { usePlayback } from './usePlayback';
 
@@ -43,6 +43,11 @@ function Panel({ s, onClose }: { s: Suggestion; onClose: () => void }) {
       alive = false;
     };
   }, [s]);
+
+  // À l'ouverture, on relit la position exacte du lecteur web pour démarrer sur la bonne ligne.
+  useEffect(() => {
+    if (sdkActive) void refreshState();
+  }, [sdkActive]);
 
   const data = load.status === 'done' ? load.data : null;
   const synced = sdkActive ? data?.synced : undefined;

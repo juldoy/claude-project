@@ -23,7 +23,8 @@ function usePlaybackFrom(subscribe: Subscribe, tickMs: number) {
     const off = subscribe((s) =>
       setState((prev) =>
         // Sans minuterie, on ignore les états qui ne changent que la position (évite des rendus inutiles).
-        !tickMs && prev.paused === s.paused && prev.uri === s.uri && prev.duration === s.duration ? prev : { ...s, at: Date.now() },
+        // `at` vient de l'état : un état rejoué à l'abonnement garde l'heure où sa position était exacte.
+        !tickMs && prev.paused === s.paused && prev.uri === s.uri && prev.duration === s.duration ? prev : { ...s, at: s.at ?? Date.now() },
       ),
     );
     return () => {

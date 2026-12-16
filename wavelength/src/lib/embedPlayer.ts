@@ -64,7 +64,7 @@ export async function mountEmbed(host: HTMLElement, uri: string): Promise<boolea
     api.createController(el, { uri, width: '100%', height: 80 }, (c) => {
       controller = c;
       c.addListener('playback_update', (e) => {
-        const st = { paused: e.data.isPaused, position: e.data.position, duration: e.data.duration, uri: currentUri };
+        const st = { paused: e.data.isPaused, position: e.data.position, duration: e.data.duration, uri: currentUri, at: Date.now() };
         remember(st);
         listeners.forEach((l) => l(st));
       });
