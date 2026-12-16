@@ -102,7 +102,49 @@ for (const r of rows) {
   }
 }
 
-let total = 0, viaSong = 0, viaArtist = 0;
+
+// Artistes récents (2019 →) absents du jeu de données TidyTuesday : styles attribués à la main.
+// Clé = début du nom d'artiste Billboard.
+const MANUAL = {
+  'Pinkfong': 'pop', 'Jawsh 685': 'pop', 'Powfu': 'lofi hip-hop', 'Blake Shelton': 'country', 'JP Saxe': 'pop',
+  'Black Eyed Peas': 'pop latin', 'Surf Mesa': 'edm house', 'BENEE': 'indie pop', 'THE SCOTTS': 'hip-hop rap',
+  'HARDY': 'country', 'JACKBOYS': 'hip-hop rap', 'Silk Sonic': 'rnb soul funk', 'Wizkid': 'pop rnb', 'Maneskin': 'rock',
+  'Pooh Shiesty': 'hip-hop rap', 'SpotemGottem': 'rap', 'Yung Bleu': 'rnb rap', 'Ryan Hurd': 'country', 'Chris Young': 'country',
+  'Mooski': 'rnb rap', 'Coi Leray': 'hip-hop rap', 'Tai Verdes': 'pop', 'Rauw Alejandro': 'reggaeton latin',
+  'THE ANXIETY': 'alternative indie', 'BIA': 'rap', 'Latto': 'hip-hop rap', 'Steve Lacy': 'rnb indie funk', 'Nicky Youre': 'pop',
+  'Em Beihold': 'pop', 'GAYLE': 'pop', 'Carolina Gaitan': 'latin pop', 'Bailey Zimmerman': 'country', 'Muni Long': 'rnb',
+  'Jessica Darrow': 'pop', 'Tyler Hubbard': 'country', 'Jelly Roll': 'country rock', 'Lauren Spencer-Smith': 'pop', 'CKay': 'pop rnb',
+  'Jax': 'pop', 'Cole Swindell': 'country', 'SleazyWorld Go': 'rap', 'GloRilla': 'hip-hop rap', 'Yung Gravy': 'hip-hop rap',
+  'Stephanie Beatriz': 'latin pop', 'Nate Smith': 'country', 'JNR CHOI': 'hip-hop rap', 'Tems': 'rnb', 'Bobby Helms': 'country rock',
+  'NEIKED': 'pop edm', 'Rema': 'pop rnb', 'Zach Bryan': 'country folk', 'Toosii': 'rap rnb', 'Eslabon Armado': 'latin',
+  'PinkPantheress': 'pop electro house', 'Yng Lvcas': 'latin reggaeton', 'Fifty Fifty': 'kpop pop', 'David Kushner': 'pop folk',
+  'Grupo Frontera': 'latin', 'RAYE': 'pop rnb', 'Doechii': 'hip-hop rap', 'Noah Kahan': 'folk indie', 'Megan Moroney': 'country',
+  'JVKE': 'pop', 'Stephen Sanchez': 'pop indie', 'Ice Spice': 'hip-hop rap', 'Fuerza Regida': 'latin', 'Peso Pluma': 'latin',
+  'Oliver Anthony': 'country folk', 'Jung Kook': 'kpop pop', 'Young Nudy': 'rap', 'Corey Kent': 'country', 'Bizarrap': 'latin reggaeton',
+  'Myke Towers': 'reggaeton latin', 'Paul Russell': 'pop funk', 'Gabito Ballesteros': 'latin', 'Mitski': 'indie alternative',
+  'Teddy Swims': 'soul pop rnb', 'Benson Boone': 'pop', 'Chappell Roan': 'pop indie', 'Tommy Richman': 'rnb funk', 'Dasha': 'country',
+  'Myles Smith': 'pop folk', 'Koe Wetzel': 'country rock', 'Jimin': 'kpop', 'Tyla': 'pop rnb', 'Djo': 'indie alternative',
+  'Jessie Murph': 'pop country', 'Ella Langley': 'country', 'Flo Milli': 'rap', 'FloyyMenor': 'reggaeton latin', 'Sexyy Red': 'rap',
+  'Jordan Adetunji': 'rnb pop', 'Tucker Wetmore': 'country', 'Artemas': 'pop electro', 'Xavi': 'latin', 'Gracie Abrams': 'pop indie',
+  'Warren Zeiders': 'country rock', '¥$: Ye & Ty Dolla': 'hip-hop rap', 'Central Cee': 'hip-hop rap', 'Real Boston Richey': 'rap',
+  'Hanumankind': 'hip-hop rap', 'JID': 'hip-hop rap', '4Batz': 'rnb', 'Michael Marcagi': 'folk', 'Chayce Beckham': 'country',
+  'Alex Warren': 'pop folk', 'Shaboozey': 'country hip-hop', 'Leon Thomas': 'rnb soul', 'Ravyn Lenae': 'rnb',
+  'sombr': 'indie alternative pop', 'HUNTR/X': 'kpop pop', 'Lola Young': 'pop indie', 'BigXthaPlug': 'rap', 'Saja Boys': 'kpop',
+  'The Marias': 'indie alternative', 'Rumi': 'kpop', 'Sam Barber': 'country folk', 'Gigi Perez': 'indie folk', 'Zach Top': 'country',
+  'Hudson Westbrook': 'country', 'KATSEYE': 'pop kpop', 'Disco Lines': 'house edm', 'Mariah the Scientist': 'rnb',
+  'Max McNown': 'country folk', 'Neton Vega': 'latin', 'Forrest Frank': 'gospel pop', 'MOLIY': 'reggae pop',
+  'Olivia Dean': 'soul pop rnb', 'Tame Impala': 'indie alternative electro', 'Dominic Fike': 'alternative indie pop',
+  'Malcolm Todd': 'indie rnb', 'Dexter And The Moonrocks': 'country rock', 'Yung Miami': 'rap', 'Sam Fender': 'rock indie',
+  'BossMan Dlow': 'rap', 'Ashe': 'pop indie',
+};
+const manual = Object.entries(MANUAL).map(([a, styles]) => {
+  const ids = styles.split(' ').map((id) => IDS.indexOf(id));
+  if (ids.includes(-1) || norm(a).length < 3) throw new Error(`entrée invalide : ${a}`);
+  return [norm(a), ids.sort((x, y) => x - y)];
+});
+const manualFor = (artist) => manual.find(([a]) => norm(artist).startsWith(a))?.[1];
+
+let total = 0, viaSong = 0, viaArtist = 0, viaManual = 0;
 const counts = Object.fromEntries(IDS.map((id) => [id, 0]));
 const out = {};
 for (const [year, list] of Object.entries(charts)) {
@@ -117,11 +159,18 @@ for (const [year, list] of Object.entries(charts)) {
         viaArtist++;
       }
     }
-    const styles = g ? toStyles(g) : [];
+    let styles = g ? toStyles(g) : [];
+    if (!styles.length) {
+      const m = manualFor(artist);
+      if (m) {
+        styles = m;
+        viaManual++;
+      }
+    }
     styles.forEach((i) => counts[IDS[i]]++);
     return styles;
   });
 }
 writeFileSync(new URL('../src/data/songGenres.json', import.meta.url), JSON.stringify(out));
-console.log({ total, viaSong, viaArtist, untagged: total - viaSong - viaArtist });
+console.log({ total, viaSong, viaArtist, viaManual, untagged: out && Object.values(out).flat().filter((x) => !x.length).length });
 console.log(counts);
