@@ -27,7 +27,6 @@ function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
 
 export function Home() {
   const start = useStore((s) => s.start);
-  const me = useStore((s) => s.me);
   const [year, setYear] = useState(2003);
   // Intervalle d'années (mode « Intervalle »)
   const [range, setRange] = useState(false);
@@ -232,7 +231,7 @@ export function Home() {
 
       {/* STYLES */}
       <section>
-        <SectionTitle kicker={me ? 'Explore tous les genres' : 'Connecte Spotify pour débloquer'} title="Par style" />
+        <SectionTitle kicker="Explore tous les genres" title="Par style" />
         <div className="flex flex-wrap gap-2.5 sm:gap-3">
           {GENRES.map((g, i) => (
             <motion.button
@@ -245,7 +244,7 @@ export function Home() {
               whileHover={{ scale: 1.08, y: -3 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => start({ kind: 'genre', genreId: g.id })}
-              className={`relative overflow-hidden rounded-full px-5 py-3 text-sm font-semibold shadow-lg ${me ? '' : 'opacity-60'}`}
+              className="relative overflow-hidden rounded-full px-5 py-3 text-sm font-semibold shadow-lg"
               style={{ background: `linear-gradient(120deg, ${g.colors[0]}, ${g.colors[1]})`, boxShadow: `0 10px 30px -12px ${g.colors[0]}` }}
             >
               <span className="mr-1.5">{g.emoji}</span>

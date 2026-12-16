@@ -51,7 +51,7 @@ function MixSheet({ onClose }: { onClose: () => void }) {
   const range = mix.from !== undefined;
   const set = (p: Partial<MixMode>) => setMix((m) => ({ ...m, ...p }));
   const toggle = <T,>(list: T[] | undefined, v: T) => (list?.includes(v) ? list.filter((x) => x !== v) : [...(list ?? []), v]);
-  const count = useMemo(() => chartPool(mix)!.length, [mix]);
+  const count = useMemo(() => chartPool(mix).length, [mix]);
   const spotifyOk = Boolean(me && mix.genres?.length && !mix.chart);
 
   const launch = () => {

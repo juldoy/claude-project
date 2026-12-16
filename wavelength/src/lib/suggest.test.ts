@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, chartPool, entryKey, inGenres, mixYears, modeLabel, pickFromPool, songKey, surpriseMode } from './suggest';
+import { ALL, chartPool, entryKey, hasStyle, inGenres, mixYears, modeLabel, pickFromPool, songKey, surpriseMode } from './suggest';
 
 describe('moteur de suggestions', () => {
   it('contient des données Billboard de 1958 à aujourd’hui', () => {
@@ -60,7 +60,7 @@ describe('moteur de suggestions', () => {
     expect(pool.every((e) => e.peak <= 10 && e.year >= 1990 && e.year < 2010)).toBe(true);
     const rnb = chartPool({ kind: 'mix', from: 1998, to: 2005, genres: ['rnb'] })!;
     expect(rnb.length).toBeGreaterThan(10);
-    expect(rnb.every((e) => e.year >= 1998 && e.year <= 2005 && inGenres(e.artist, ['rnb']))).toBe(true);
+    expect(rnb.every((e) => e.year >= 1998 && e.year <= 2005 && hasStyle(e, ['rnb']))).toBe(true);
     expect(chartPool({ kind: 'mix' })!.length).toBe(ALL.length);
   });
 
@@ -77,5 +77,14 @@ describe('moteur de suggestions', () => {
     expect(mixYears({ kind: 'mix', from: 1998, to: 2003 })).toEqual([1998, 2003]);
     expect(mixYears({ kind: 'mix', decades: [1980] })).toEqual([1980, 1989]);
     expect(mixYears({ kind: 'mix' })).toBeUndefined();
+  });
+
+  it('style : tout le palmarès du style, artistes d’un seul hit compris', () => {
+    const rock = chartPool({ kind: 'genre', genreId: 'rock' });
+    expect(rock.length).toBeGreaterThan(1000);
+    expect(new Set(rock.map((e) => e.artist)).size).toBeGreaterThan(300);
+    expect(rock.some((e) => e.title === 'Come On Eileen')).toBe(true);
+    expect(chartPool({ kind: 'genre', genreId: 'edm' }).some((e) => e.artist === 'Eiffel 65')).toBe(true);
+    expect(ALL.filter((e) => e.styles?.length).length / ALL.length).toBeGreaterThan(0.85);
   });
 });

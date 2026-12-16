@@ -107,13 +107,14 @@ export async function nextSuggestion(mode: Mode, extraSeen: string[] = []): Prom
     const concrete = mode.kind === 'surprise' ? surpriseMode(loggedIn) : mode;
     const label = mode.kind === 'surprise' ? `Surprise · ${modeLabel(concrete)}` : modeLabel(concrete);
 
-    if (concrete.kind === 'genre') {
-      if (!loggedIn) throw new Error('Connecte Spotify pour explorer par style.');
+    const e = pickFromPool(chartPool(concrete), seen);
+    // Style : tout le palmarès Billboard du style d'abord, puis les titres Spotify des artistes de référence.
+    if (!e && concrete.kind === 'genre') {
+      if (!loggedIn) throw new Error('Connecte Spotify pour découvrir plus de chansons de ce style.');
       const s = await fromGenre(concrete.genreId, seen, label);
       if (s) return s;
       continue;
     }
-    const e = pickFromPool(chartPool(concrete)!, seen);
     // Mix avec styles : quand Billboard est épuisé, on continue avec les titres Spotify des artistes du style.
     if (!e && concrete.kind === 'mix' && concrete.genres?.length && !concrete.chart && loggedIn) {
       const artists = [...new Set(concrete.genres.flatMap((id) => GENRES.find((g) => g.id === id)?.artists ?? []))];

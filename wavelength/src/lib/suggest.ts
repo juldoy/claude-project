@@ -1,7 +1,8 @@
 import charts from '../data/charts.json';
+import songGenres from '../data/songGenres.json';
 import { GENRES } from '../data/genres';
 
-export type ChartEntry = { title: string; artist: string; year: number; rank: number; peak: number; weeks: number; peakDate: string; peakWeeks: number; debut: string };
+export type ChartEntry = { title: string; artist: string; year: number; rank: number; peak: number; weeks: number; peakDate: string; peakWeeks: number; debut: string; styles?: number[] };
 
 export type Mode =
   | { kind: 'surprise' }
@@ -18,8 +19,22 @@ export type MixMode = { kind: 'mix'; from?: number; to?: number; decades?: numbe
 
 const raw = charts as unknown as Record<string, [string, string, number, number, number, string, number, string][]>;
 
+// Styles de chaque chanson (indices dans GENRES), alignés sur charts.json — générés par scripts/tag-genres.mjs.
+const tags = songGenres as unknown as Record<string, number[][]>;
+
 export const ALL: ChartEntry[] = Object.entries(raw).flatMap(([y, list]) =>
-  list.map(([title, artist, rank, peak, weeks, peakDate, peakWeeks, debut]) => ({ title, artist, year: Number(y), rank, peak, weeks, peakDate, peakWeeks, debut })),
+  list.map(([title, artist, rank, peak, weeks, peakDate, peakWeeks, debut], i) => ({
+    title,
+    artist,
+    year: Number(y),
+    rank,
+    peak,
+    weeks,
+    peakDate,
+    peakWeeks,
+    debut,
+    styles: tags[y]?.[i],
+  })),
 );
 export const YEARS = Object.keys(raw).map(Number).sort((a, b) => a - b);
 export const FIRST_YEAR = YEARS[0];
@@ -59,6 +74,13 @@ export function inGenres(artist: string, genres: string[]) {
   });
 }
 
+const GENRE_INDEX = new Map(GENRES.map((g, i) => [g.id, i]));
+
+/** La chanson appartient à un des styles : étiquette Spotify de la chanson, ou artiste de référence du style. */
+export function hasStyle(e: ChartEntry, genres: string[]) {
+  return genres.some((id) => e.styles?.includes(GENRE_INDEX.get(id)!)) || inGenres(e.artist, genres);
+}
+
 /** Années couvertes par un mix (pour la recherche Spotify), ou undefined si toutes. */
 export function mixYears(m: MixMode, rng = Math.random): [number, number] | undefined {
   if (m.from !== undefined) return [m.from, m.to ?? m.from];
@@ -72,10 +94,10 @@ export function mixYears(m: MixMode, rng = Math.random): [number, number] | unde
 const inMix = (e: ChartEntry, m: MixMode) =>
   (m.from !== undefined ? inYears(e, m.from, m.to) : !m.decades?.length || m.decades.some((d) => e.year >= d && e.year < d + 10)) &&
   (m.chart === 'number1' ? e.peak === 1 : m.chart === 'top10' ? e.peak <= 10 : true) &&
-  (!m.genres?.length || inGenres(e.artist, m.genres));
+  (!m.genres?.length || hasStyle(e, m.genres));
 
-/** Pool Billboard d'un mode ; null si le mode ne vient pas des classements (genre). */
-export function chartPool(mode: Mode): ChartEntry[] | null {
+/** Pool Billboard d'un mode. */
+export function chartPool(mode: Mode): ChartEntry[] {
   switch (mode.kind) {
     case 'decade':
       return ALL.filter((e) => e.year >= mode.decade && e.year < mode.decade + 10);
@@ -93,7 +115,7 @@ export function chartPool(mode: Mode): ChartEntry[] | null {
     case 'surprise':
       return ALL;
     case 'genre':
-      return null;
+      return ALL.filter((e) => hasStyle(e, [mode.genreId]));
   }
 }
 
