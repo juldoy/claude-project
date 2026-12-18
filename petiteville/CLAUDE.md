@@ -6,7 +6,9 @@ Tout le jeu tient dans **un seul fichier** : `index.html` (~4 300 lignes, ~630 K
 Publié par GitHub Pages : `https://juldoy.github.io/claude-project/petiteville/` (voir `.github/workflows/pages.yml`).
 
 Historique : construit dans une longue conversation Claude (claude.ai, déc. 2026), puis transféré ici.
-Il existe aussi une ancienne copie publiée en artifact Claude (« Petiteville ») ; **la source de vérité est maintenant ce dépôt**.
+Conversation d'origine : https://claude.ai/chat/52467110-e2ae-3a15-a8fa-db4448afb858
+Ancienne copie publiée en artifact (public) : https://claude.ai/artifact/Wdzp183VAH5D9RGkuGeJK6 —
+**la source de vérité est maintenant ce dépôt** (ne plus modifier l'artifact).
 
 ## Comment travailler avec l'utilisateur
 
@@ -48,12 +50,27 @@ Il existe aussi une ancienne copie publiée en artifact Claude (« Petiteville �
   Bateaux : `boating`, `board`/`leaveBoat`, `waterState`, îles `ISLES=[ISL, APH, PRT]`, `baseY()` tient compte des îles.
 - **Manèges** : `RIDE {kind,seat,yawFn,cam,camFn,shoot}`, `rideBoard`/`rideEnd`/`updateRide`. Caméra spéciale :
   `CAMFN` (ou `RIDE.camFn`) retourne `{p,l}`. Joystick global `JOYX/JOYY`. Files d'attente : `queueLine()`.
-- **Lieux principaux** : centre-ville, école + cour (enfants), parc, zoo (`buildZoo`), chocolaterie (`buildChoco`),
-  centre commercial « Galeries de la Plage » (`buildMall`), hôtel 3 étages + suites (`buildHotelFloors`, `buildSuites`),
-  parc d'attractions Fantasia (`buildFantasia`, `buildFantasia2` : montagnes russes avec loop, grande roue, carrousel,
-  tours, simulateur 4D, bateau pirate, tasses, autos tamponneuses, Mission Galactique), parade de mascottes
-  (collision `mascBump`, vrai câlin `mascHug`), casino, golf, Party Island (DJ `djConsole`, beer pong `bpThrow`,
-  feux d'artifice `islandFireworks` seulement via le bouton « Feux d'artifice »), poste de police.
+- **Lieux** (tous visitables) :
+  - Centre-ville : maisons (Ta maison, Maison bleue, Maison rouge), dépanneur, pizzeria, café, banque (dépôt, intérêts,
+    loto), garage + atelier de modifs d'autos (`wkPanel`, `carMods`), salon Coupe Chic, boutique Style Beauce,
+    bibliothèque, gym Force, bar Le Tonneau, discothèque Le Néon, église et école Saint-Joseph, caserne de pompiers,
+    poste de police (cellules), bijouterie, hôtel Petiteville (3 étages + 2 suites avec spa, `hotelLift`).
+  - Cour d'école : ballon poire, marelle, balançoires, glissade, but de soccer, 16 enfants animés.
+  - Ferme : grange, maison de la ferme, silo, animaux, labyrinthe de maïs (`buildCorn`).
+  - Zone industrielle : Boulangerie St-Méthode (usine de pain, chaîne de production), Chocolaterie Fantastique.
+  - Zoo de Petiteville (savane, lions, tigres, ours, pandas, singes, pingouins, spectacle marin, aquarium, vivarium,
+    restos Safari Grill et Resto de la Jungle).
+  - Centre commercial « Galeries de la Plage » (`buildMall`) : 5 boutiques profondes, aire de restauration,
+    arcade, cinéma. Plage avec volley, casino Royal (machines à sous, roulette, blackjack), mini-golf.
+  - Parc d'attractions Fantasia (en face de l'école ; `buildFantasia`, `buildFantasia2`) : montagne russe avec loop,
+    grande roue, carrousel, tours de chute, chaises volantes, simulateur 4D, bateau pirate, tasses tournantes,
+    autos tamponneuses, Mission Galactique (manège intérieur où on tire sur des cibles), jeux de toutous,
+    parade de mascottes (collision `mascBump`, vrai câlin `mascHug`), files d'attente réalistes.
+  - Îles : île du phare (`ISL`), île d'Aphrodite (`APH`), Party Island (`PRT`, la plus éloignée : DJ `djConsole`,
+    beer pong `bpThrow`, piste de danse, bars, feux d'artifice `islandFireworks` seulement via leur bouton).
+    Taxi-bateau depuis le quai. Château d'eau destructible (`buildWaterTower`), bornes-fontaines (`updateHydrants`).
+  - Dans les maisons : télé avec chaînes (`tvMenu` ; toute télé du jeu doit avoir les mêmes chaînes), frigo et four
+    (cuisiner), piano/orgue (`playSong`), changement de tenue (`lookPanel`, `outfit`), danses (`danceMenu`).
 - **Audio** : `ac()` crée l'AudioContext → `MASTER` → compresseur. `tone(f,d,when,type,v)`, `noise(d,freq,v,when)`
   (plafond de voix). Déverrouillage iOS : `unlockAudio` (buffer silencieux + `navigator.audioSession.type='playback'`).
 - **Boucle** : `loop()` → `update(dt)` → nombreuses fonctions `updateXxx(dt)` ; caméra calculée à la fin
