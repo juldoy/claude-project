@@ -16,6 +16,7 @@ import { BB, bb, bbHoop, bbShoot, updateBB } from './places/basketball.js';
 import { APH, LH, ROOF, ball, beam, updateVolley, vHitT, vb } from './places/beach.js';
 import { plook } from './places/buildings.js';
 import { updateCasino } from './places/casino.js';
+import { seatMenu, updateStadium } from './places/stadium.js';
 import { updateChocoOut } from './places/chocolaterie.js';
 import { B, buildCity, cars, coins, npcs, spots } from './places/city.js';
 import { enter, exitTo, setIndoor } from './places/doors.js';
@@ -294,6 +295,7 @@ export function update(dt) {
   }
   updateFireworks(dt);
   updateCasino(dt);
+  updateStadium(dt);
   updatePlaces(dt);
   updateGolf(dt);
   updateMg(dt);
@@ -813,9 +815,21 @@ export function update(dt) {
   else if (PV.pose)
     PV.cur = {
       label:
-        PV.pose.extra === 'piano' ? 'Choisir une chanson' : PV.pose.extra === 'tv' ? 'Changer de poste' : 'Se lever',
+        PV.pose.extra === 'piano'
+          ? 'Choisir une chanson'
+          : PV.pose.extra === 'tv'
+            ? 'Changer de poste'
+            : PV.pose.extra === 'stade'
+              ? 'Menu des estrades'
+              : 'Se lever',
       act:
-        PV.pose.extra === 'piano' ? () => songMenu(PV.pose.inst || 'piano') : PV.pose.extra === 'tv' ? tvMenu : standUp,
+        PV.pose.extra === 'piano'
+          ? () => songMenu(PV.pose.inst || 'piano')
+          : PV.pose.extra === 'tv'
+            ? tvMenu
+            : PV.pose.extra === 'stade'
+              ? seatMenu
+              : standUp,
     };
   else {
     if (PV.inside < 0) {

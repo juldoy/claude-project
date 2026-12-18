@@ -99,6 +99,10 @@ export function standUp() {
   if (P.scr) P.scr.emissive.set(0);
   if (P.extra === 'gymbench' && gymFx.bar) gymFx.bar.position.set(P.back[0], 1.4, P.back[1] - 2.4);
   if (P.extra === 'swing') PV.player.rotation.x = 0;
+  if (P.extra === 'stade') {
+    PV.CAMFN = null;
+    PV.camYaw = PV.face;
+  }
 }
 export function updatePose(dt) {
   PV.pose.t += dt;
