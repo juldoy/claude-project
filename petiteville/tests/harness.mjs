@@ -166,7 +166,11 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
   await key('KeyD', false);
   await frames(10);
   log.push(await snap('tourne'));
-  if (shot) await page.screenshot({ path: shot });
+  // capture best-effort : sur certains runners sans GPU, le compositeur ne rend jamais d'image (ce n'est pas une erreur du jeu)
+  if (shot)
+    await page
+      .screenshot({ path: shot, timeout: 60000 })
+      .catch(e => console.warn('Capture impossible :', e.message.split('\n')[0]));
   await page.click('#emap');
   await frames(2);
   log.push(await snap('carte'));
