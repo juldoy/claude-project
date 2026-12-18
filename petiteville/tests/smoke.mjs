@@ -12,19 +12,19 @@ const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.arg
 let url = arg('--url'), srv = null;
 if (!url) {
   execSync('npx vite build', { stdio: 'inherit' });
-  srv = spawn('npx', ['vite', 'preview', '--port', '4317', '--strictPort'], { stdio: 'ignore', detached: true });
+  srv = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', '4317', '--strictPort'], { stdio: 'ignore', detached: true });
   url = 'http://127.0.0.1:4317/claude-project/petiteville/';
-  for (let i = 0; i < 50; i++) { try { await fetch(url); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
+  for (let i = 0; i < 150; i++) { try { if ((await fetch(url)).ok) break; } catch {} await new Promise(r => setTimeout(r, 200)); }
 }
 const b = await launch();
 try {
   const r = await run(b, url, { shot: '/tmp/pv_smoke.png' });
   if (arg('--json')) fs.writeFileSync(arg('--json'), JSON.stringify({ log: r.log, errors: r.errors }, null, 1));
-  console.log(`Actions testées : ${r.log.length - 4}`);
+  console.log(`Étapes testées : ${r.log.length} (démarrage, marche, carte, chaque action du jeu)`);
   console.log('Capture : /tmp/pv_smoke.png');
   console.log('Erreurs JS :', r.errors.length ? '\n' + r.errors.join('\n---\n') : 'aucune');
   process.exitCode = r.errors.length || !r.log.length ? 1 : 0;
 } finally {
   await b.close();
-  if (srv) process.kill(-srv.pid);
+  if (srv) try { process.kill(-srv.pid); } catch {}
 }

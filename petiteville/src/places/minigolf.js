@@ -1,0 +1,104 @@
+import * as THREE from 'three';
+import { PV } from '../core/state.js';
+import { kaching, noise, tone } from '../audio.js';
+import { SKINS, gc, person, walkAnim } from '../characters.js';
+import { jx, keys } from '../controls.js';
+import { $, PI, scene } from '../core/engine.js';
+import { M, T, TM, box, label, speck, tex } from '../core/textures.js';
+import { panel } from './casino.js';
+import { spots } from './city.js';
+import { endEmote } from '../player/emotes.js';
+import { angDiff } from '../player/player.js';
+import { hud, toast } from '../ui/hud.js';
+
+export let HOLES, golf;
+
+/* ---------- casino ---------- */
+export const CAS={x0:26,x1:42,z0:22,z1:34,door:34};
+/* ---------- mini-putt 9 trous ---------- */
+export const rectP=(x0,z0,x1,z1)=>[[x0,z1],[x1,z1],[x1,z0],[x0,z0]];
+export function buildMiniPutt(still){
+  const turf=TM(tex((g,S)=>{g.fillStyle='#2e9d48';g.fillRect(0,0,S,S);speck(g,S,6000,0.12);speck(g,S,2500,0.08,true)}),'turf',{roughness:0.95});
+  const area=new THREE.Mesh(new THREE.PlaneGeometry(34,38),M(0x8bc34a,1));area.rotation.x=-PI/2;area.position.set(-46,0.011,-46);area.receiveShadow=true;scene.add(area);
+  for(const [w,d,x,z] of [[34,1.6,-46,-40],[34,1.6,-46,-52],[2,38,-41,-46],[2,38,-51,-46]])box(w,0.03,d,0,x,0,z,{mat:TM(T.concrete(),'cc'),ts:3,shadow:false});
+  box(23,0.05,2.4,0,-18.5,0,-43.5,{mat:TM(T.concrete(),'cc'),ts:3,shadow:false});
+  HOLES.forEach((H,k)=>{
+    const [cx,cz]=H.c;H.segs2=[];
+    const sh=new THREE.Shape();H.poly.forEach(([x,z],i)=>i?sh.lineTo(x,-z):sh.moveTo(x,-z));sh.closePath();
+    const gm=new THREE.Mesh(new THREE.ShapeGeometry(sh),turf);gm.rotation.x=-PI/2;gm.position.set(cx,0.03,cz);gm.receiveShadow=true;scene.add(gm);
+    const wallM=M([0xd32f2f,0x1565c0,0xf9a825][k%3],0.5);
+    const addSeg=(x0,z0,x1,z1,th=0.08,vis=true)=>{H.segs2.push([x0,z0,x1,z1,th]);if(!vis)return;const L=Math.hypot(x1-x0,z1-z0),w=box(L+th*2,0.2,th*2,0,cx+(x0+x1)/2,0.03,cz+(z0+z1)/2,{mat:wallM});w.rotation.y=-Math.atan2(z1-z0,x1-x0)};
+    for(let i=0;i<H.poly.length;i++){const a=H.poly[i],b=H.poly[(i+1)%H.poly.length];addSeg(a[0],a[1],b[0],b[1])}
+    (H.segs||[]).forEach(s=>addSeg(...s));
+    (H.bump||[]).forEach(([x,z,r])=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.25,20),M(0xffffff,0.3));m.position.set(cx+x,0.15,cz+z);m.castShadow=true;scene.add(m);const rg=new THREE.Mesh(new THREE.TorusGeometry(r,0.04,6,20),M(0xe53935,0.4));rg.rotation.x=PI/2;rg.position.set(cx+x,0.2,cz+z);scene.add(rg)});
+    const cup=new THREE.Mesh(new THREE.CircleGeometry(0.17,20),M(0x0b0b0b,0.9));cup.rotation.x=-PI/2;cup.position.set(cx+H.cup[0],0.035,cz+H.cup[1]);scene.add(cup);
+    const pole=new THREE.Mesh(gc('fpole',()=>new THREE.CylinderGeometry(0.015,0.015,1.2,6)),M(0xeeeeee,0.4));pole.position.set(cx+H.cup[0],0.63,cz+H.cup[1]);scene.add(pole);
+    const fl=label(String(k+1),'#e53935','#fff',0.4,0.28);fl.position.set(cx+H.cup[0]+0.21,1.06,cz+H.cup[1]);
+    box(0.6,0.01,0.5,0xa5d6a7,cx+H.tee[0],0.03,cz+H.tee[1],{shadow:false});
+    const ex=Math.max(...H.poly.map(p=>p[0]))+0.9;const sg=label('TROU '+(k+1)+' · PAR '+H.par,'#1b5e20','#fff',1.6,0.35);sg.position.set(cx+ex,0.75,cz+H.tee[1]);sg.rotation.y=-0.6;box(0.06,0.6,0.06,0x5d4037,cx+ex,0,cz+H.tee[1]-0.05);
+    if(H.mill){const g=new THREE.Group();g.position.set(cx,0,cz-0.25);scene.add(g);box(2.6,1.6,0.5,0xfff8e1,0,0.03,0,{parent:g});box(0.7,0.5,0.52,0x111111,0,0.03,0,{parent:g});
+      const rf=new THREE.Mesh(new THREE.ConeGeometry(1.4,1,4),M(0x8d3b2b,0.7));rf.rotation.y=PI/4;rf.position.y=2.1;g.add(rf);
+      const bl=new THREE.Group();bl.position.set(0,1.1,0.32);for(let i=0;i<4;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(0.18,1.05,0.04),M(0x6d4c41,0.6));b.position.y=0.55;const p=new THREE.Group();p.rotation.z=i*PI/2;p.add(b);bl.add(p)}g.add(bl);golf.mill=bl;H.gate=[-0.35,0.35,0.35,0.35,0.08]}
+    if(H.mover){golf.moverM=box(0.9,0.25,0.3,0xff7043,cx,0.03,cz)}
+  });
+  {const kx=-31.5,kz=-41.2;box(3,2.4,2,0xfff3e0,kx,0,kz,{col:true});const rf=box(3.6,0.15,2.6,0x2e7d32,kx,2.4,kz);rf.rotation.z=0.08;
+   const l=label('MINI-PUTT 9 TROUS','#2e7d32','#fff',3.2,0.6);l.position.set(kx+1.52,1.9,kz);l.rotation.y=PI/2;
+   still(person(0x2e7d32,0x263238,SKINS[2],0x5a3a1a,true,{top:'t'}),'idle',kx+1.6,kz-0.3,PI/2);
+   spots.push({x:kx+2.4,z:kz,r:1.4,where:-1,label:'Jouer au mini-putt (5 $)',act:startGolf})}
+}
+export function startGolf(){if(PV.money<5)return toast('Il te faut 5 $.');PV.money-=5;hud();endEmote();golf.on=true;golf.h=0;golf.sc=[];
+  if(!golf.bm){golf.bm=new THREE.Mesh(new THREE.SphereGeometry(0.09,16,12),M(0xffffff,0.3));golf.bm.castShadow=true;scene.add(golf.bm);
+    golf.arrow=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.01,1).translate(0,0,0.5),new THREE.MeshBasicMaterial({color:0xffeb3b,transparent:true,opacity:0.8}));scene.add(golf.arrow);
+    golf.putter=new THREE.Group();const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.85,6),M(0x9e9e9e,0.3,0.9));sh.position.y=-0.42;golf.putter.add(sh);const hd=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.05,0.16),M(0x333333,0.3,0.8));hd.position.set(0,-0.86,0.04);golf.putter.add(hd)}
+  golf.bm.visible=golf.arrow.visible=true;PV.player.userData.arms[1].add(golf.putter);golf.putter.position.set(0,-0.6,0.05);golf.putter.rotation.x=0.5;
+  golfHole(0);$('gbar').hidden=false;toast('Vise avec le joystick, frappe avec le bouton orange!')}
+export function golfHole(h){const H=HOLES[h];golf.h=h;golf.st=0;golf.sunk=0;golf.mov=false;golf.ball={x:H.tee[0],z:H.tee[1],vx:0,vz:0};golf.aim=Math.atan2(H.cup[0]-H.tee[0],H.cup[1]-H.tee[1]);PV.camYaw=golf.aim;hud()}
+export function endGolf(final){golf.on=false;$('gbar').hidden=true;golf.bm.visible=golf.arrow.visible=false;if(golf.putter.parent)golf.putter.parent.remove(golf.putter);
+  const {arms}=PV.player.userData;arms[0].rotation.set(0,0,-0.08);arms[1].rotation.set(0,0,0.08);PV.player.position.set(-28.6,0,-41.2);PV.player.position.y=0;PV.face=-PI/2;hud();
+  if(final){const tot=golf.sc.reduce((a,b)=>a+b,0),par=HOLES.reduce((a,b)=>a+b.par,0),d=tot-par,rew=d<0?25:d===0?12:d<=3?5:0;PV.money+=rew;hud();if(rew)kaching();
+    panel('Carte de pointage','<div class="bj" style="background:#1b5e20">'+HOLES.map((H,k)=>`<div><small>Trou ${k+1} · par ${H.par}</small><b>${golf.sc[k]} coup${golf.sc[k]>1?'s':''}</b></div>`).join('')+'</div><p class="gres">Total : '+tot+' (par '+par+') · '+(d<0?d+' sous la normale!':d===0?'à la normale':'+'+d)+(rew?' · prix '+rew+' $':'')+'</p>',()=>{});PV.menuPos=[PV.player.position.x,PV.player.position.z]}}
+export function golfShoot(){if(!golf.on||golf.mov||golf.sunk)return;const pw=0.5-0.5*Math.cos(PV.t*2.6);golf.ball.vx=Math.sin(golf.aim)*pw*7.5;golf.ball.vz=Math.cos(golf.aim)*pw*7.5;golf.mov=true;golf.st++;golf.swing=PV.t;noise(0.05,1800,0.4);hud()}
+export function golfCol(b,s,r,e){const ex=s[2]-s[0],ez=s[3]-s[1],l2=ex*ex+ez*ez||1e-6;let u=((b.x-s[0])*ex+(b.z-s[1])*ez)/l2;u=Math.max(0,Math.min(1,u));const px=s[0]+ex*u,pz=s[1]+ez*u;let dx=b.x-px,dz=b.z-pz;const d=Math.hypot(dx,dz),rr=r+s[4];
+  if(d<rr){if(d<1e-6){dx=-b.vx;dz=-b.vz;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l}else{dx/=d;dz/=d}b.x=px+dx*rr;b.z=pz+dz*rr;const vn=b.vx*dx+b.vz*dz;if(vn<0){b.vx-=e*vn*dx;b.vz-=e*vn*dz;if(-vn>0.6)tone(900+Math.random()*300,0.05,0,'square',0.03)}}}
+export function updateGolf(dt){
+  if(golf.mill)golf.mill.rotation.z+=dt*1.3;
+  const mx=Math.sin(PV.t*1.6)*0.8;if(golf.moverM)golf.moverM.position.x=HOLES[5].c[0]+mx;
+  if(!golf.on)return;
+  const H=HOLES[golf.h],[cx,cz]=H.c,b=golf.ball,{arms}=PV.player.userData;
+  if(golf.mov){
+    const n=5;for(let i=0;i<n;i++){const h=dt/n;b.x+=b.vx*h;b.z+=b.vz*h;
+      const segs=H.segs2.slice();if(H.gate){const a=((golf.mill.rotation.z%(PI/2))+PI/2)%(PI/2);if(a<0.35||a>PI/2-0.35)segs.push(H.gate)}
+      if(H.mover)segs.push([mx-0.45,0,mx+0.45,0,0.15]);
+      for(const s of segs)golfCol(b,s,0.09,1.75);
+      for(const [x,z,r] of H.bump||[])golfCol(b,[x,z,x,z,r],0.09,1.95);
+      const dc=Math.hypot(b.x-H.cup[0],b.z-H.cup[1]),sp=Math.hypot(b.vx,b.vz);
+      if(dc<0.16&&sp<4.2){golf.mov=false;golf.sunk=PV.t;b.x=H.cup[0];b.z=H.cup[1];b.vx=b.vz=0;tone(660,0.15,0,'triangle',0.08);tone(990,0.25,0.12,'triangle',0.08);break}
+      else if(dc<0.4&&sp<2.5){b.vx+=(H.cup[0]-b.x)*h*4;b.vz+=(H.cup[1]-b.z)*h*4}}
+    const sp=Math.hypot(b.vx,b.vz);if(golf.mov){const k=Math.max(0,sp-dt*0.55)*Math.exp(-dt*1.1);if(sp>0){b.vx*=k/sp;b.vz*=k/sp}if(k<0.05){golf.mov=false;b.vx=b.vz=0;if(golf.st>=7){golf.sc[golf.h]=7;toast('Maximum de 7 coups atteint');nextHole()}}}
+  }
+  if(golf.sunk){golf.bm.position.set(cx+b.x,0.12-Math.min(0.2,(PV.t-golf.sunk)*0.6),cz+b.z);if(PV.t-golf.sunk>1.6&&golf.sc[golf.h]==null){golf.sc[golf.h]=golf.st;const d=golf.st-H.par;toast(golf.st===1?'TROU D\'UN COUP!':d<0?'Birdie! '+golf.st+' coups':d===0?'Par! '+golf.st+' coups':golf.st+' coups (+'+d+')');setTimeout(nextHole,1200)}}
+  else golf.bm.position.set(cx+b.x,0.12,cz+b.z);
+  if(!golf.mov&&!golf.sunk){golf.aim-=(jx+((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)))*dt*1.6}
+  const pw=0.5-0.5*Math.cos(PV.t*2.6);$('gfill').style.width=(pw*100).toFixed(0)+'%';
+  golf.arrow.visible=!golf.mov&&!golf.sunk;golf.arrow.position.set(cx+b.x,0.06,cz+b.z);golf.arrow.rotation.y=golf.aim;golf.arrow.scale.z=0.4+pw*1.6;golf.arrow.material.color.setHSL(0.33-pw*0.33,1,0.5);
+  if(!golf.mov){const g=golf.aim-PI/2;PV.player.position.set(cx+b.x-Math.sin(g)*0.55,0.03,cz+b.z-Math.cos(g)*0.55);PV.face=g}
+  PV.player.rotation.y=PV.face;walkAnim(PV.player,0,0);
+  const sw=PV.t-golf.swing,s=sw<0.45?Math.sin(sw/0.45*PI*2)*(sw<0.225?1:-0.6):0;arms[1].rotation.set(-0.45+s*0.6,0,0.08);arms[0].rotation.set(-0.45+s*0.6,0,-0.08);
+  PV.camYaw+=angDiff(PV.camYaw,golf.aim)*Math.min(1,dt*5);
+}
+export function nextHole(){if(!golf.on)return;if(golf.h<8)golfHole(golf.h+1);else endGolf(true)}
+
+export function init() {
+HOLES=[
+  {c:[-36,-34],par:2,poly:rectP(-1.2,-4,1.2,4),tee:[0,3.2],cup:[0,-3.1]},
+  {c:[-46,-34],par:2,poly:rectP(-1.3,-4,1.3,4),tee:[0,3.2],cup:[0,-3.2],bump:[[-0.6,0.6,0.25],[0.6,0.6,0.25],[0,-1.2,0.25]]},
+  {c:[-56,-34],par:3,poly:[[-3,4],[-0.6,4],[-0.6,-1.6],[3,-1.6],[3,-4],[-3,-4]],tee:[-1.8,3.2],cup:[2.2,-2.8]},
+  {c:[-56,-46],par:3,poly:rectP(-1.3,-4.5,1.3,4.5),tee:[0,3.7],cup:[0,-3.6],segs:[[-1.3,0,-0.35,0,0.3],[0.35,0,1.3,0,0.3]],mill:true},
+  {c:[-46,-46],par:3,poly:rectP(-1.5,-5,1.5,5),tee:[-0.8,4.2],cup:[0.8,-4.2],segs:[[-1.5,1.5,0.5,1.5,0.08],[1.5,-1.5,-0.5,-1.5,0.08]]},
+  {c:[-36,-46],par:2,poly:rectP(-1.3,-4.5,1.3,4.5),tee:[0,3.7],cup:[0,-3.7],mover:true},
+  {c:[-36,-58],par:2,poly:[[-1.2,4.5],[1.2,4.5],[2.6,0.5],[0.6,-4.5],[-0.6,-4.5],[-2.6,0.5]],tee:[0,3.8],cup:[0,-3.9],bump:[[0,0.3,0.35]]},
+  {c:[-46,-58],par:3,poly:rectP(-2,-4.5,2,4.5),tee:[0,3.8],cup:[0.6,-3.6],bump:[[-1,2,0.22],[1,2,0.22],[0,1,0.22],[-1,0,0.22],[1,0,0.22],[0,-1,0.22],[-0.9,-2.3,0.22],[1.3,-2.2,0.22]]},
+  {c:[-56,-58],par:3,poly:[[-3,4.5],[-0.8,4.5],[-0.8,-2],[0.8,-2],[0.8,4.5],[3,4.5],[3,-4.5],[-3,-4.5]],tee:[-1.9,3.8],cup:[1.9,3.8]},
+];
+golf={on:false,h:0,sc:[],st:0,ball:null,bm:null,arrow:null,putter:null,aim:PI,mov:false,sunk:0,swing:-9,mill:null,moverM:null};
+}

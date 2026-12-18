@@ -64,6 +64,8 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
   await key('KeyW', true); await frames(60); await key('KeyW', false); await frames(10); log.push(await snap('marche'));
   await key('KeyD', true); await frames(30); await key('KeyD', false); await frames(10); log.push(await snap('tourne'));
   if (shot) await page.screenshot({ path: shot });
+  await page.click('#emap'); await frames(2); log.push(await snap('carte'));
+  await page.click('#mcl'); await frames(2);
   if (spots) {
     // pas de rendu pendant la tournée des actions (WebGL logiciel trop lent) : seule la logique compte ici
     await page.evaluate(() => { const r = window.__g.renderer; r.__render = r.render; r.render = () => {}; });

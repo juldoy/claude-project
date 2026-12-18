@@ -1,8 +1,8 @@
 # Petiteville — contexte du projet
 
 Jeu de ville 3D en monde ouvert, entre GTA (PS5) et Brookhaven (Roblox), jouable sur iPhone dans le navigateur.
-Tout le jeu tient dans **un seul fichier** : `index.html` (~4 300 lignes, ~630 Ko), Three.js r149 chargé par CDN
-(`https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js`, UMD). Aucune étape de build.
+Projet **Vite + modules ES** (`src/`, ~55 modules), Three.js r149 en dépendance npm (`three@0.149.0`).
+`npm run dev` pour jouer en local, `npm run build` produit `dist/`.
 Publié par GitHub Pages : `https://juldoy.github.io/claude-project/petiteville/` (voir `.github/workflows/pages.yml`).
 
 Historique : construit dans une longue conversation Claude (claude.ai, déc. 2026), puis transféré ici.
@@ -30,7 +30,22 @@ Ancienne copie publiée en artifact (public) : https://claude.ai/artifact/Wdzp18
 5. Pas de sons de fontaines/bornes-fontaines ni de volley-ball (retirés à sa demande). Pas de « toc toc » de bateau.
 6. Tous les poteaux/lampadaires doivent pouvoir revoler quand on les frappe en auto (`propPole`/`addProp`).
 
-## Architecture (repères dans `index.html`)
+## Architecture
+
+Le code vient d'un seul gros script, découpé automatiquement en modules (déc. 2026) sans changer la logique :
+
+- `src/main.js` : appelle les `init()` des modules **dans l'ordre d'origine**, puis démarre (`boot` → `start()` de `loop.js`).
+  Chaque module ne fait que déclarer au chargement ; tout ce qui s'exécute (création de matériaux, écouteurs…)
+  est dans son `export function init()`. Garder cette règle (un module ne doit rien exécuter au niveau supérieur).
+- `src/core/state.js` : objet **`PV`** = variables réassignées par plusieurs modules (`PV.inside`, `PV.money`, `PV.t`,
+  `PV.player`, `PV.car`, `PV.driving`, `PV.face`, `PV.camYaw`, `PV.CAMFN`, `PV.eat`, `PV.pose`…). Un import ES ne peut
+  pas être réassigné : une nouvelle variable modifiée depuis un autre module va dans `PV`, sinon `export let` dans son module.
+- `core/engine.js` (renderer, scène, caméra, `$`, `PI`), `core/textures.js` (`tex`, `M`, `box`, `label`, `colliders`),
+  `characters.js`, `audio.js`, `music.js`, `tv.js`, `balls.js`, `combat.js`, `police.js`, `physics.js`, `controls.js`,
+  `loop.js` (`update`, `loop`, `start`), `ui/` (hud, menus, carte), `player/` (joueur, manger, gestes, saut, baignade, tenue),
+  `vehicles/` (auto, motos, bateaux, garage, radio), `npcs/` (enfants, gens à l'intérieur), `world/` (poteaux, bornes, château d'eau),
+  `places/` (un module par lieu : `city`, `buildings`, `zoo`, `mall`, `hotel`, `fantasia`, `casino`, `islands`, `farm`…).
+- Trouver une fonction : `grep -rn "function nom" src/`.
 
 - **Personnages** : `person(shirt,pants,skin,hair,fem,opts)` s'ajoute à la scène. `userData.arms[0|1]` (épaule),
   chaque bras a `userData.fore` (avant-bras, coude à y=-0.3). `walkAnim(g,phase,amp)`. `opts.h` = taille (enfants ≈0.56–0.64).
@@ -78,7 +93,8 @@ Ancienne copie publiée en artifact (public) : https://claude.ai/artifact/Wdzp18
 
 ## Pièges déjà rencontrés (ne pas répéter)
 
-- Collision de noms de fonctions (ex. deux `buildPark`) : la deuxième écrase la première → vérifier avec `grep`.
+- Collision de noms de fonctions (ex. deux `buildPark`) : vérifier avec `grep -rn` dans `src/` avant d'en créer une.
+- Réassigner une variable importée d'un autre module plante (`TypeError`) : passer par `PV` (voir Architecture).
 - Objets animés créés à l'origine (0,0,0) tant qu'ils ne sont pas mis à jour : les positionner dès la construction
   (ex. `updateKids(0,true)`, `insideAnims` exécutés une fois au build).
 - Ne jamais accumuler une position dans la variable de base (bug des enfants au soccer qui dérivaient dans la rue).
@@ -91,15 +107,17 @@ Ancienne copie publiée en artifact (public) : https://claude.ai/artifact/Wdzp18
 
 ## Vérifier ses changements
 
-1. Syntaxe : `python3 tests/check_syntax.py` (extrait le `<script>` et lance `node --check`).
-2. Test sans écran : `python3 tests/smoke.py` (Playwright + Chrome, WebGL logiciel). Il crée une copie de test
-   avec Three.js local et un crochet `window.__g`, démarre le jeu, et rapporte les erreurs JS.
-   Voir l'en-tête du script pour l'installation (playwright, three@0.149.0 local).
-   - Le temps de jeu en headless tourne beaucoup plus lentement que le temps réel (≈0,2–0,3×).
+1. `npm run build` (erreurs de syntaxe/imports).
+2. `npm run smoke` : build + `vite preview` + Playwright (Chromium, WebGL logiciel). Le harnais (`tests/harness.mjs`)
+   fixe l'horloge et `Math.random`, démarre le jeu, marche, ouvre la carte, puis exécute **chacune des ~485 actions**
+   (`spots[]`) et liste les erreurs JS. Capture : `/tmp/pv_smoke.png`.
+   - `--json fichier.json` sauve le journal (argent, lieu, position, nb d'objets… après chaque action) : deux versions
+     du code doivent donner le même journal (comparer avec `cmp`). `--url` pour viser un serveur déjà lancé (ex. `npm run dev`).
+   - Crochet de test : `window.__g` (scène, joueur, spots…) n'existe que si `window.__PV_TEST` est défini.
    - Pour placer la caméra dans une capture : `window.__cc=c=>{c.position.set(...);c.lookAt(...)}`.
 3. Regarder les captures (`/tmp/*.png`) avant d'annoncer qu'un visuel est réglé.
 
 ## Déploiement
 
-Pousser sur `main` déclenche `.github/workflows/pages.yml`, qui copie `petiteville/` dans le site GitHub Pages.
-Ne pas copier `tests/` ni `CLAUDE.md` dans le site (le workflow ne copie que `index.html`).
+Pousser sur `main` déclenche `.github/workflows/pages.yml` : `npm ci && npm run build` dans `petiteville/`,
+puis copie de `petiteville/dist` dans le site GitHub Pages (`base` = `/claude-project/petiteville/` dans `vite.config.js`).
