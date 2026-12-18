@@ -25,10 +25,8 @@ Il existe aussi une ancienne copie publiée en artifact Claude (« Petiteville �
 3. **Pas de récompense en argent** dans les jeux de la cour d'école.
 4. **Enfants : jamais frappables.** Ils ne sont pas dans `npcs[]` (pas de punch, tacle, voiture, ballon).
    Ils bloquent le joueur comme un obstacle et s'écartent des voitures (`KIDS[]`, `updateKids`).
-5. Pas de personnages sous droits d'auteur (Disney, Pixar, etc.) : le manège style Buzz l'Éclair est original
-   (« Mission Galactique », Capitaine Nébulor) ; les mascottes sont originales.
-6. Pas de sons de fontaines/bornes-fontaines ni de volley-ball (retirés à sa demande). Pas de « toc toc » de bateau.
-7. Tous les poteaux/lampadaires doivent pouvoir revoler quand on les frappe en auto (`propPole`/`addProp`).
+5. Pas de sons de fontaines/bornes-fontaines ni de volley-ball (retirés à sa demande). Pas de « toc toc » de bateau.
+6. Tous les poteaux/lampadaires doivent pouvoir revoler quand on les frappe en auto (`propPole`/`addProp`).
 
 ## Architecture (repères dans `index.html`)
 
