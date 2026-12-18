@@ -8,13 +8,25 @@ import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import { launch, run } from './harness.mjs';
 
-const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
-let url = arg('--url'), srv = null;
+const arg = k => {
+  const i = process.argv.indexOf(k);
+  return i > 0 ? process.argv[i + 1] : null;
+};
+let url = arg('--url'),
+  srv = null;
 if (!url) {
   execSync('npx vite build', { stdio: 'inherit' });
-  srv = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', '4317', '--strictPort'], { stdio: 'ignore', detached: true });
+  srv = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', '4317', '--strictPort'], {
+    stdio: 'ignore',
+    detached: true,
+  });
   url = 'http://127.0.0.1:4317/claude-project/petiteville/';
-  for (let i = 0; i < 150; i++) { try { if ((await fetch(url)).ok) break; } catch {} await new Promise(r => setTimeout(r, 200)); }
+  for (let i = 0; i < 150; i++) {
+    try {
+      if ((await fetch(url)).ok) break;
+    } catch {}
+    await new Promise(r => setTimeout(r, 200));
+  }
 }
 const b = await launch();
 try {
@@ -26,5 +38,8 @@ try {
   process.exitCode = r.errors.length || !r.log.length ? 1 : 0;
 } finally {
   await b.close();
-  if (srv) try { process.kill(-srv.pid); } catch {}
+  if (srv)
+    try {
+      process.kill(-srv.pid);
+    } catch {}
 }

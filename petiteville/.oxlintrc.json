@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["import", "oxc"],
+  "env": {
+    "browser": true,
+    "es2022": true
+  },
+  "rules": {
+    "no-undef": "error",
+    "no-unused-vars": [
+      "warn",
+      {
+        "caughtErrors": "none",
+        "args": "none"
+      }
+    ],
+    "no-redeclare": "error",
+    "no-shadow-restricted-names": "error",
+    "no-const-assign": "error",
+    "no-dupe-keys": "error",
+    "import/no-cycle": "off",
+    "import/named": "error",
+    "eqeqeq": "off"
+  },
+  "ignorePatterns": ["dist", "node_modules"],
+  "overrides": [
+    {
+      "files": ["tests/**", "vite.config.js", "scripts/**"],
+      "env": {
+        "node": true,
+        "browser": true
+      }
+    }
+  ]
+}

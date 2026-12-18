@@ -1,29 +1,73 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Petiteville</title>
-<meta name="claude:search" content="Petit jeu 3D en monde ouvert dans une ville colorée en blocs. On marche avec un joystick, on entre dans les maisons et commerces (dépanneur, pizzeria, café, banque, garage), on ramasse des pièces et on conduit une auto. Style bac à sable à la Brookhaven ou GTA, version jouet low-poly.">
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-</head>
-<body>
-<p id="load">Chargement de la ville…</p>
-<canvas id="c"></canvas>
-<div id="hud"><div class="pill" id="money">0 $</div><div class="pill sm" id="bank">Banque : 0 $</div><div class="pill sm" id="fx" hidden></div></div><div id="freeze"></div>
-<div id="place" class="pill">Petiteville</div><div id="emo"><button id="ewave">Saluer</button><button id="edance">Danser</button><button id="emap">🗺️ Carte</button></div>
-<div id="toast"></div><button id="rideExit">✖ Quitter le manège</button><div id="reticle"></div><div id="djbar"></div><div id="bpm"><div id="bpmz"></div><div id="bpmk"></div></div><div id="mapv"><div id="mapbar"><span>Carte de Petiteville</span><button id="mzo">−</button><button id="mzi">+</button><button id="mme">📍</button><button id="mcl">Fermer</button></div><div id="mapw"><canvas id="mapcv"></canvas></div></div>
-<div id="zoneL"></div><div id="zoneR"></div>
-<div id="joy"><div id="knob"></div></div>
-<button id="act">Entrer</button><button id="punch">Frapper</button><button id="run">Courir</button><button id="jump">Sauter</button><button id="radio">📻 Radio</button><button id="siren">🚨 Sirène</button><div id="gbar" hidden><div id="gfill"></div></div>
-<div id="fade"></div><div id="menu" hidden><div class="mcard"><h2 id="mtitle"></h2><div id="mlist"></div><button id="mclose">Fermer</button></div></div>
-<div id="intro"><div class="card">
-<h1>Petiteville</h1>
-<p>Glisse le pouce à gauche pour marcher, à droite pour tourner la caméra. Marche dans une porte pour entrer, franchis le seuil pour sortir. Le bouton orange sert à conduire et acheter, le rouge à frapper. Ramasse les pièces!</p>
-<button id="go">Jouer</button>
-<small>Clavier : WASD ou flèches, E pour agir, souris pour la caméra</small>
-</div></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <title>Petiteville</title>
+    <meta
+      name="claude:search"
+      content="Petit jeu 3D en monde ouvert dans une ville colorée en blocs. On marche avec un joystick, on entre dans les maisons et commerces (dépanneur, pizzeria, café, banque, garage), on ramasse des pièces et on conduit une auto. Style bac à sable à la Brookhaven ou GTA, version jouet low-poly."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <p id="load">Chargement de la ville…</p>
+    <canvas id="c"></canvas>
+    <div id="hud">
+      <div class="pill" id="money">0 $</div>
+      <div class="pill sm" id="bank">Banque : 0 $</div>
+      <div class="pill sm" id="fx" hidden></div>
+    </div>
+    <div id="freeze"></div>
+    <div id="place" class="pill">Petiteville</div>
+    <div id="emo">
+      <button id="ewave">Saluer</button><button id="edance">Danser</button><button id="emap">🗺️ Carte</button>
+    </div>
+    <div id="toast"></div>
+    <button id="rideExit">✖ Quitter le manège</button>
+    <div id="reticle"></div>
+    <div id="djbar"></div>
+    <div id="bpm">
+      <div id="bpmz"></div>
+      <div id="bpmk"></div>
+    </div>
+    <div id="mapv">
+      <div id="mapbar">
+        <span>Carte de Petiteville</span><button id="mzo">−</button><button id="mzi">+</button
+        ><button id="mme">📍</button><button id="mcl">Fermer</button>
+      </div>
+      <div id="mapw"><canvas id="mapcv"></canvas></div>
+    </div>
+    <div id="zoneL"></div>
+    <div id="zoneR"></div>
+    <div id="joy"><div id="knob"></div></div>
+    <button id="act">Entrer</button><button id="punch">Frapper</button><button id="run">Courir</button
+    ><button id="jump">Sauter</button><button id="radio">📻 Radio</button><button id="siren">🚨 Sirène</button>
+    <div id="gbar" hidden><div id="gfill"></div></div>
+    <div id="fade"></div>
+    <div id="menu" hidden>
+      <div class="mcard">
+        <h2 id="mtitle"></h2>
+        <div id="mlist"></div>
+        <button id="mclose">Fermer</button>
+      </div>
+    </div>
+    <div id="intro">
+      <div class="card">
+        <h1>Petiteville</h1>
+        <p>
+          Glisse le pouce à gauche pour marcher, à droite pour tourner la caméra. Marche dans une porte pour entrer,
+          franchis le seuil pour sortir. Le bouton orange sert à conduire et acheter, le rouge à frapper. Ramasse les
+          pièces!
+        </p>
+        <button id="go">Jouer</button>
+        <small>Clavier : WASD ou flèches, E pour agir, souris pour la caméra</small>
+      </div>
+    </div>
 
-<script type="module" src="/src/main.js"></script>
-</body>
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>

@@ -27,7 +27,10 @@ import { init as controls_1 } from './controls.js';
 import { init as loop_1 } from './loop.js';
 import { init as ui_map_1 } from './ui/map.js';
 
-const boot=()=>{const h=window.claude?.hot;h?.ready?h.ready(start):start(h?.data??{})};
+const boot = () => {
+  const h = window.claude?.hot;
+  h?.ready ? h.ready(start) : start(h?.data ?? {});
+};
 core_engine_1();
 core_textures_1();
 characters_1();
@@ -54,4 +57,6 @@ player_emotes_1();
 controls_1();
 loop_1();
 ui_map_1();
-Promise.race([document.fonts.load('76px "Lilita One"'),new Promise(r=>setTimeout(r,1500))]).catch(()=>{}).then(boot);
+Promise.race([document.fonts.load('76px "Lilita One"'), new Promise(r => setTimeout(r, 1500))])
+  .catch(() => {})
+  .then(boot);

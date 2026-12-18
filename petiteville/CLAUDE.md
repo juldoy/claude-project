@@ -91,6 +91,36 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
 - **Boucle** : `loop()` → `update(dt)` → nombreuses fonctions `updateXxx(dt)` ; caméra calculée à la fin
   (hauteur suit le sol via `CYS` dehors).
 
+## Standards de code (à respecter)
+
+Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la CI des PR (`petiteville-ci.yml`, + smoke) :
+
+- **Formatage** : Prettier (`.prettierrc.json`, 120 colonnes, apostrophes simples). Lancer `npm run format` avant de committer.
+- **Lint** : oxlint (`.oxlintrc.json`). 0 erreur ; les avertissements existants sont plafonnés (`--max-warnings` dans
+  `package.json`) : **ne pas en ajouter**. Quand on en corrige, baisser le plafond. Attention : une variable « inutilisée »
+  peut avoir un effet de bord (ex. `const m = box(...)` ajoute un objet à la scène) → retirer seulement le `const m =`.
+- **Règles des modules** (`npm run check:modules`) :
+  - rien ne s'exécute au chargement d'un module : seulement imports, fonctions et constantes littérales ; le reste dans `init()`
+    (appelé par `main.js`) ou dans une fonction `buildXxx()` ;
+  - tout `PV.xxx` doit être déclaré dans `core/state.js` (avec un commentaire s'il est nouveau) ;
+  - un nom de premier niveau n'existe que dans un seul module.
+- **État** : une variable modifiée seulement dans son module → `export let`. Modifiée par d'autres modules → `PV`.
+  Pas de nouvelle variable globale sur `window` (sauf crochets de test).
+- **Nommage** : `buildXxx()` construit (appelé au démarrage), `updateXxx(dt)` anime (appelé par `update` de `loop.js`),
+  `openXxx()`/`xxxMenu()` ouvre un panneau. Noms de code en anglais court comme l'existant ; commentaires et textes en français.
+- **Taille** : un module qui dépasse ~1 500 lignes se découpe (ex. `places/fantasia.js` → un fichier par manège).
+- **Tests** : `npm run smoke` doit passer (0 erreur JS) avant chaque push. Pour un refactoring sans changement voulu,
+  comparer le journal avant/après (`--json`) : il doit être identique.
+- **Commits/PR** : messages en français, préfixés « Petiteville : », une fonctionnalité ou un correctif par PR.
+
+### Ajouter un lieu (recette)
+
+1. Créer `src/places/monlieu.js` avec `export function buildMonLieu()` (et `updateMonLieu(dt)` s'il y a de l'animation).
+2. L'appeler depuis `buildPlaces()` (`places/buildings.js`) et, au besoin, `updateMonLieu(dt)` dans `update()` (`loop.js`).
+3. Bâtiment : `placeBld(...)` + `shell(...)` → **intérieur visitable** (règle n° 1), collisions dans `colliders`,
+   actions avec `spots.push(...)`/`spot(...)`, nom sur la carte avec `mapLabels.push(...)`.
+4. `npm run check` puis `npm run smoke` (le nombre d'actions testées augmente : normal) et regarder `/tmp/pv_smoke.png`.
+
 ## Pièges déjà rencontrés (ne pas répéter)
 
 - Collision de noms de fonctions (ex. deux `buildPark`) : vérifier avec `grep -rn` dans `src/` avant d'en créer une.
@@ -107,7 +137,7 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
 
 ## Vérifier ses changements
 
-1. `npm run build` (erreurs de syntaxe/imports).
+1. `npm run check` (formatage, lint, règles des modules, build).
 2. `npm run smoke` : build + `vite preview` + Playwright (Chromium, WebGL logiciel). Le harnais (`tests/harness.mjs`)
    fixe l'horloge et `Math.random`, démarre le jeu, marche, ouvre la carte, puis exécute **chacune des ~485 actions**
    (`spots[]`) et liste les erreurs JS. Capture : `/tmp/pv_smoke.png`.
