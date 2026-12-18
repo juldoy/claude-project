@@ -908,7 +908,13 @@ export function updatePartyIsland(dt) {
       PIS.conf.splice(k, 1);
     }
   }
-  if (PV.CAMFN && !PV.HUG && !(BP && BP.on) && !(PV.emote && PV.emote.pisdj)) {
+  if (
+    PV.CAMFN &&
+    !PV.HUG &&
+    !(BP && BP.on) &&
+    !(PV.emote && PV.emote.pisdj) &&
+    !(PV.pose && PV.pose.extra === 'stade')
+  ) {
     PV.CAMFN = null;
     PV.camYaw = PV.face;
   }

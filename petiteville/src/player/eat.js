@@ -68,6 +68,23 @@ export function makeItem(k) {
   } else if (k === 'chips') {
     add(new THREE.BoxGeometry(0.17, 0.22, 0.05), M(0xf2c22e, 0.4), 0, 0.11, 0);
     add(new THREE.BoxGeometry(0.172, 0.06, 0.052), 0xc81e1e, 0, 0.12, 0);
+  } else if (k === 'popcorn') {
+    for (let i = 0; i < 8; i++)
+      add(
+        new THREE.BoxGeometry(0.06, 0.22, 0.012),
+        i % 2 ? 0xffffff : 0xd32f2f,
+        Math.sin((i / 8) * PI * 2) * 0.07,
+        0.11,
+        Math.cos((i / 8) * PI * 2) * 0.07,
+      ).rotation.y = (i / 8) * PI * 2;
+    for (let i = 0; i < 12; i++)
+      add(
+        new THREE.SphereGeometry(0.028, 6, 4),
+        0xfff3b0,
+        (Math.random() - 0.5) * 0.1,
+        0.22 + Math.random() * 0.05,
+        (Math.random() - 0.5) * 0.1,
+      );
   } else if (k === 'energy') {
     add(new THREE.CylinderGeometry(0.036, 0.036, 0.14, 16), M(0x1db954, 0.25, 0.7), 0, 0.07, 0);
     add(new THREE.CylinderGeometry(0.037, 0.037, 0.04, 16), M(0x111111, 0.3, 0.6), 0, 0.07, 0);
@@ -235,6 +252,7 @@ export const CRUMB = {
   apple: 0xf3e3b0,
   crepes: 0xd9a35a,
   chips: 0xf2c22e,
+  popcorn: 0xfff3b0,
   energy: 0x9be7b4,
   soda: 0xd7261e,
   poutine: 0xf2c14e,
@@ -616,6 +634,7 @@ export const FOODN = {
   hotdog: 'Hot-dogs',
   water: 'Eau froide',
   soda: 'Liqueur',
+  popcorn: 'Pop-corn',
   lemonade: 'Limonade',
   beer: 'Bière',
   apple: 'Pomme',
@@ -749,6 +768,9 @@ export function finishEat() {
   } else if (k === 'apple') {
     setFx(1.2, 15, 'Vitamines');
     toast('Croquant et santé!');
+  } else if (k === 'popcorn') {
+    setFx(1.15, 12, 'Salé');
+    toast('Du bon pop-corn au beurre!');
   } else if (k === 'chips') {
     setFx(1.15, 10, 'Salé');
     toast('Croustillant!');
