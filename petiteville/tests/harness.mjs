@@ -1,0 +1,96 @@
+// Harnais de test sans écran pour Petiteville (Playwright + Chromium, WebGL logiciel).
+// Horloge virtuelle (performance.now, Date.now, setTimeout, requestAnimationFrame) et Math.random déterministe :
+// deux exécutions du même code donnent exactement le même journal, ce qui permet de comparer deux versions du jeu.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+export const INIT = () => {
+  window.__PV_TEST = 1;
+  let seed = 12345;
+  Math.random = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let now = 0, id = 0; const timers = new Map(); let rafCb = null;
+  const D0 = 1765000000000;
+  performance.now = () => now; Date.now = () => D0 + now;
+  window.setTimeout = (f, ms = 0, ...a) => { timers.set(++id, { at: now + Math.max(0, +ms || 0), f, a }); return id; };
+  window.setInterval = (f, ms = 0, ...a) => { const k = ++id; timers.set(k, { at: now + Math.max(1, +ms || 0), f, a, every: Math.max(1, +ms || 0) }); return k; };
+  window.clearTimeout = window.clearInterval = k => timers.delete(k);
+  window.requestAnimationFrame = cb => { rafCb = cb; return 1; };
+  window.cancelAnimationFrame = () => { rafCb = null; };
+  const runTimers = () => {
+    for (;;) {
+      let best = null;
+      for (const [k, t] of timers) if (t.at <= now && (!best || t.at < best[1].at || (t.at === best[1].at && k < best[0]))) best = [k, t];
+      if (!best) break;
+      const [k, t] = best;
+      if (t.every) t.at += t.every; else timers.delete(k);
+      try { typeof t.f === 'function' ? t.f(...t.a) : 0; } catch (e) { (window.__errs ||= []).push(String(e && e.stack || e)); }
+    }
+  };
+  window.__adv = (ms) => { now += ms; runTimers(); };
+  window.__frame = () => { now += 1000 / 60; runTimers(); const cb = rafCb; rafCb = null; if (cb) { try { cb(now); } catch (e) { (window.__errs ||= []).push(String(e && e.stack || e)); } } };
+  window.addEventListener('error', e => (window.__errs ||= []).push(String(e.error && e.error.stack || e.message)));
+};
+
+export async function launch() {
+  return chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+}
+
+// Démarre le jeu à `url` et exécute le scénario ; retourne { log, errors, page }.
+export async function run(browser, url, { spots = true, shot = null } = {}) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 420 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e.stack || e)));
+  await page.addInitScript(INIT);
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await page.goto(url, { waitUntil: 'load' });
+  for (let i = 0; i < 400 && !(await page.evaluate(() => !!window.__g)); i++) await page.evaluate(() => window.__adv(50));
+  if (!(await page.evaluate(() => !!window.__g))) { errors.push('le jeu n\'a pas démarré (window.__g absent)'); return { log: [], errors, page }; }
+  await page.click('#go').catch(() => {});
+  const frames = n => page.evaluate(n => { for (let i = 0; i < n; i++) window.__frame(); }, n);
+  const snap = tag => page.evaluate(tag => {
+    const g = window.__g, P = g.player.position, r = x => Math.round(x * 1000) / 1000;
+    let n = 0, m = 0, v = 0, s = 0; const p = g.camera.position.clone();
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse(o => { n++; if (o.isMesh) { m++; v += o.geometry?.attributes?.position?.count || 0; } if (o.visible) { o.getWorldPosition(p); s += p.x * 1.3 + p.y * 0.7 + p.z * 0.31; } });
+    const txt = id => (document.getElementById(id)?.textContent || '').slice(0, 60);
+    return { tag, money: g.money, inside: g.inside, driving: g.driving, ride: g.RIDE ? g.RIDE.kind : null, p: [r(P.x), r(P.y), r(P.z)], cam: [r(g.camera.position.x), r(g.camera.position.z)],
+      objs: n, meshes: m, verts: v, wsum: r(s), spots: g.spots.length, npcs: g.npcs.length, coll: g.colliders.length,
+      place: txt('place'), toast: txt('toast'), menu: document.getElementById('menu').hidden ? '' : txt('mtitle') };
+  }, tag);
+  const log = [];
+  await frames(60); log.push(await snap('départ'));
+  const key = (code, down) => page.evaluate(([c, d]) => window.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true })), [code, down]);
+  await key('KeyW', true); await frames(60); await key('KeyW', false); await frames(10); log.push(await snap('marche'));
+  await key('KeyD', true); await frames(30); await key('KeyD', false); await frames(10); log.push(await snap('tourne'));
+  if (shot) await page.screenshot({ path: shot });
+  await page.click('#emap'); await frames(2); log.push(await snap('carte'));
+  await page.click('#mcl'); await frames(2);
+  if (spots) {
+    // pas de rendu pendant la tournée des actions (WebGL logiciel trop lent) : seule la logique compte ici
+    await page.evaluate(() => { const r = window.__g.renderer; r.__render = r.render; r.render = () => {}; });
+    const N = await page.evaluate(() => window.__g.spots.length);
+    for (let i = 0; i < N; i++) {
+      const lab = await page.evaluate(i => {
+        const g = window.__g, s = g.spots[i]; if (!s) return null;
+        try { if (g.RIDE) document.getElementById('rideExit').click(); } catch (e) {}
+        try { if (g.driving) g.toggleCar(); } catch (e) { (window.__errs ||= []).push('toggleCar: ' + e); }
+        const w = s.where ?? -1;
+        try { if (w !== g.inside) { if (w >= 0) g.enter(w); else g.exitTo(g.inside); } } catch (e) { (window.__errs ||= []).push('enter/exit: ' + e); }
+        return s.label;
+      }, i);
+      if (lab == null) continue;
+      await page.evaluate(() => window.__adv(300)); await frames(2);
+      await page.evaluate(i => { const g = window.__g, s = g.spots[i]; if (!s) return; g.player.position.set(s.x, 0, s.z); }, i);
+      await frames(2);
+      await page.evaluate(i => { const g = window.__g, s = g.spots[i]; if (!s) return; try { s.act(); } catch (e) { (window.__errs ||= []).push(`act ${i} « ${s.label} » : ` + (e.stack || e)); } }, i);
+      await frames(6);
+      log.push(await snap(`spot ${i} · ${typeof lab === 'function' ? 'fn' : String(lab).slice(0, 40)}`));
+      await page.evaluate(() => { try { window.__g.closeMenu(); } catch (e) {} });
+    }
+  }
+  await page.evaluate(() => { const r = window.__g.renderer; if (r.__render) r.render = r.__render; });
+  await frames(30); log.push(await snap('fin'));
+  errors.push(...(await page.evaluate(() => window.__errs || [])));
+  return { log, errors, page };
+}
