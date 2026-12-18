@@ -100,7 +100,9 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
     errors.push("le jeu n'a pas démarré (window.__g absent)");
     return { log: [], errors, page };
   }
-  await page.click('#go').catch(() => {});
+  // clics DOM (pas page.click) : sur les runners sans GPU, le compositeur peut bloquer les vérifications d'actionnabilité
+  const click = sel => page.evaluate(sel => document.querySelector(sel).click(), sel);
+  await click('#go');
   const frames = n =>
     page.evaluate(n => {
       for (let i = 0; i < n; i++) window.__frame();
@@ -169,12 +171,12 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
   // capture best-effort : sur certains runners sans GPU, le compositeur ne rend jamais d'image (ce n'est pas une erreur du jeu)
   if (shot)
     await page
-      .screenshot({ path: shot, timeout: 60000 })
+      .screenshot({ path: shot, timeout: 20000 })
       .catch(e => console.warn('Capture impossible :', e.message.split('\n')[0]));
-  await page.click('#emap');
+  await click('#emap');
   await frames(2);
   log.push(await snap('carte'));
-  await page.click('#mcl');
+  await click('#mcl');
   await frames(2);
   if (spots) {
     // pas de rendu pendant la tournée des actions (WebGL logiciel trop lent) : seule la logique compte ici
