@@ -27,7 +27,7 @@ jobs:
         working-directory: pianoflow
       - run: npm ci && npm test && npm run build
         working-directory: wavelength
-      - run: npm ci && npm run build
+      - run: npm ci && npm run check
         working-directory: petiteville
       - name: Assemble site
         run: |

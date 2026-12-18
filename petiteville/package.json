@@ -7,12 +7,21 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "lint": "oxlint -c .oxlintrc.json --max-warnings=62 src tests vite.config.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:modules": "node tests/check-modules.mjs",
+    "check": "npm run format:check && npm run lint && npm run check:modules && npm run build",
     "smoke": "node tests/smoke.mjs"
   },
   "dependencies": {
     "three": "0.149.0"
   },
   "devDependencies": {
+    "acorn": "^8.19.2",
+    "oxlint": "^1.98.0",
+    "playwright": "^1.63.0",
+    "prettier": "^3.10.3",
     "vite": "^8.4.0"
   }
 }

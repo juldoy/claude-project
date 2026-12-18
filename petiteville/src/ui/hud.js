@@ -11,11 +11,60 @@ import { boat, boating } from '../vehicles/boats.js';
 
 export let toastT;
 
-export function hud(){$('money').textContent=PV.money+' $';$('bank').textContent='Banque : '+PV.bank+' $';$('place').textContent=bb.on?'Basket · '+bb.made+' panier'+(bb.made>1?'s':'')+' / '+bb.shots+' tirs':mg?(mg.k==='darts'?'Fléchettes · '+mg.left+' dard'+(mg.left>1?'s':'')+' · '+mg.score+' pts':'Billard · '+mg.sunk+'/10 · '+mg.shots+' coups'):PV.inside<0?(golf.on?'Mini-putt · Trou '+(golf.h+1)+'/9 · '+golf.st+' coup'+(golf.st>1?'s':''):PV.lh?'Sommet du phare':PV.roof?'Party sur le toit':boating?'En '+boat.userData.n.toLowerCase():vb.on?'Volley · Toi '+vb.sc[0]+' - '+vb.sc[1]+' Eux':PV.driving?'Petiteville, en '+PV.car.userData.n.toLowerCase():'Petiteville'):B[PV.inside].n}
-export function toast(s){const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2200)}
-export function buy(c,msg,item){if(PV.money<c)return toast('Pas assez d\'argent. Ramasse des pièces!');PV.money-=c;hud();toast(msg);kaching();if(item)hold(item)}
+export function hud() {
+  $('money').textContent = PV.money + ' $';
+  $('bank').textContent = 'Banque : ' + PV.bank + ' $';
+  $('place').textContent = bb.on
+    ? 'Basket · ' + bb.made + ' panier' + (bb.made > 1 ? 's' : '') + ' / ' + bb.shots + ' tirs'
+    : mg
+      ? mg.k === 'darts'
+        ? 'Fléchettes · ' + mg.left + ' dard' + (mg.left > 1 ? 's' : '') + ' · ' + mg.score + ' pts'
+        : 'Billard · ' + mg.sunk + '/10 · ' + mg.shots + ' coups'
+      : PV.inside < 0
+        ? golf.on
+          ? 'Mini-putt · Trou ' + (golf.h + 1) + '/9 · ' + golf.st + ' coup' + (golf.st > 1 ? 's' : '')
+          : PV.lh
+            ? 'Sommet du phare'
+            : PV.roof
+              ? 'Party sur le toit'
+              : boating
+                ? 'En ' + boat.userData.n.toLowerCase()
+                : vb.on
+                  ? 'Volley · Toi ' + vb.sc[0] + ' - ' + vb.sc[1] + ' Eux'
+                  : PV.driving
+                    ? 'Petiteville, en ' + PV.car.userData.n.toLowerCase()
+                    : 'Petiteville'
+        : B[PV.inside].n;
+}
+export function toast(s) {
+  const e = $('toast');
+  e.textContent = s;
+  e.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => e.classList.remove('on'), 2200);
+}
+export function buy(c, msg, item) {
+  if (PV.money < c) return toast("Pas assez d'argent. Ramasse des pièces!");
+  PV.money -= c;
+  hud();
+  toast(msg);
+  kaching();
+  if (item) hold(item);
+}
 
 export function init() {
-/* ---------- État du jeu ---------- */
-PV.money=0;PV.bank=0;PV.inside=-1;PV.driving=false;PV.camYaw=PI/2;PV.face=0;PV.lastDrag=-9;PV.snap=true;PV.t=0;PV.cur=null;PV.mvx=0;PV.mvz=0;PV.doorCd=0;
+  /* ---------- État du jeu ---------- */
+  PV.money = 0;
+  PV.bank = 0;
+  PV.inside = -1;
+  PV.driving = false;
+  PV.camYaw = PI / 2;
+  PV.face = 0;
+  PV.lastDrag = -9;
+  PV.snap = true;
+  PV.t = 0;
+  PV.cur = null;
+  PV.mvx = 0;
+  PV.mvz = 0;
+  PV.doorCd = 0;
 }

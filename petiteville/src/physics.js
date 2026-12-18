@@ -12,85 +12,302 @@ import { hydrantHit, updateHydrants } from './world/hydrants.js';
 import { propHit } from './world/props.js';
 import { wtCollapse } from './world/waterTower.js';
 
-export function blocked(x,z,r,skip,py){
-  for(const c of colliders){if((c.tower&&PV.roof)||(c.roofOnly&&!PV.roof))continue;if(py!==undefined&&c.h!==undefined&&py>=c.h-0.08)continue;const cx=Math.max(c.x0,Math.min(x,c.x1)),cz=Math.max(c.z0,Math.min(z,c.z1)),dx=x-cx,dz=z-cz;if(dx*dx+dz*dz<r*r)return true}
-  if(PV.inside<0)for(const k of cars){if(k===skip)continue;for(const [cx,cz] of carCircles(k))if(Math.hypot(x-cx,z-cz)<r+k.userData.rad)return true}
+export function blocked(x, z, r, skip, py) {
+  for (const c of colliders) {
+    if ((c.tower && PV.roof) || (c.roofOnly && !PV.roof)) continue;
+    if (py !== undefined && c.h !== undefined && py >= c.h - 0.08) continue;
+    const cx = Math.max(c.x0, Math.min(x, c.x1)),
+      cz = Math.max(c.z0, Math.min(z, c.z1)),
+      dx = x - cx,
+      dz = z - cz;
+    if (dx * dx + dz * dz < r * r) return true;
+  }
+  if (PV.inside < 0)
+    for (const k of cars) {
+      if (k === skip) continue;
+      for (const [cx, cz] of carCircles(k)) if (Math.hypot(x - cx, z - cz) < r + k.userData.rad) return true;
+    }
   return false;
 }
-export function curbH(x,z){const az=Math.abs(z),ax=Math.abs(x);if(az>4.05&&az<7&&ax<72)return 0.15;if(ax>4.05&&ax<7&&((z<-4&&z>-154)||(z>4&&z<30.5)))return 0.15;return 0}
-export function carCircles(k){const u=k.userData,fx=Math.sin(u.h),fz=Math.cos(u.h),o=u.len/2-u.rad;return [-o,0,o].map(q=>[k.position.x+fx*q,k.position.z+fz*q,fx*q,fz*q])}
-export function impact(sp){if(sp<3)return;PV.shake=Math.max(PV.shake,Math.min(1,sp/16));if(sp>9)toast(sp>16?'CRASH!':'Boum!')}
-export function knock(P,vx,vz){if(P.down)return;P.down=PV.t;P.c.dead=true;if(P.hyd){hydrantHit(P,vx,vz);return}const d=Math.hypot(vx,vz)||1;P.axis=new THREE.Vector3(vz/d,0,-vx/d);P.ang=0;P.va=1.5;toast('Poteau à terre!')}
-export function physics(dt,ix,iy){
-  for(const k of cars){
-    const u=k.userData,fx=Math.sin(u.h),fz=Math.cos(u.h);
-    let vf=u.vx*fx+u.vz*fz,vl=u.vx*fz-u.vz*fx;
-    if(u.sink){
-      const st=PV.t-u.sink.t0;vf*=Math.exp(-dt*1.8);vl*=Math.exp(-dt*2.2);u.w*=Math.exp(-dt*2);
-      const sinkD=Math.max(0,st-3.5)*0.45,wy=waveY(k.position.x,k.position.z);
-      k.position.y=wy-0.62-sinkD;k.rotation.x=-Math.min(0.5,Math.max(0,st-2.5)*0.12);k.rotation.z=Math.sin(PV.t*1.3)*0.05*(1-Math.min(1,sinkD));
-      if(st>0.6&&PV.t-(u.sink.bub||0)>0.25&&sinkD<3){u.sink.bub=PV.t;ripple(k.position.x+(Math.random()-0.5)*1.5,k.position.z+(Math.random()-0.5)*2,0.5);if(st>3)splash(new THREE.Vector3(k.position.x,0,k.position.z),false)}
-      if(PV.driving&&k===PV.car&&st>2.2){PV.driving=false;PV.player.visible=true;PV.player.position.set(k.position.x+Math.cos(u.h)*2,0,k.position.z-Math.sin(u.h)*2);hud();toast('Tu sors par la fenêtre! Nage!')}
-      if(st>12){const sp=u.spawn||[0,0,0];k.position.set(sp[0],0,sp[1]);u.h=sp[2];k.rotation.set(0,sp[2],0);u.vx=u.vz=u.w=0;vf=vl=0;u.sink=null;toast('Une '+u.n.toLowerCase()+' a été remorquée à son stationnement')}
-    }else if(k.position.z>60.6&&k.position.x>-400){u.sink={t0:PV.t};splash(new THREE.Vector3(k.position.x,0,k.position.z),true);if(PV.driving&&k===PV.car)toast('Ton auto prend l\'eau!');noise(0.6,500,0.7)}
-    if(PV.driving&&k===PV.car&&!u.sink){
-      const thr=-iy;
-      if(Math.abs(thr)>0.1)vf+=thr*(thr*vf<0?28:u.acc)*dt;else vf*=Math.pow(0.35,dt);
-      vf=Math.max(-7,Math.min(u.max,vf));vl*=Math.exp(-dt*6);
-      {const dz=0.2,ax=Math.abs(ix),si=ax<dz?0:Math.sign(ix)*Math.pow((ax-dz)/(1-dz),1.7)*(1-Math.min(0.45,Math.abs(vf)/u.max*0.45));PV.steer+=(si-PV.steer)*Math.min(1,dt*(si===0?10:6))}
-      u.w+=(-PV.steer*2.3*Math.max(-1,Math.min(1,vf/7))-u.w)*Math.min(1,dt*5);
-    }else{vf*=Math.exp(-dt*1.6);vl*=Math.exp(-dt*3.5);u.w*=Math.exp(-dt*2.5);if(Math.abs(vf)<0.05)vf=0}
-    u.vx=vf*fx+vl*fz;u.vz=vf*fz-vl*fx;u.vf=vf;
-    k.position.x+=u.vx*dt;k.position.z+=u.vz*dt;u.h+=u.w*dt;k.rotation.y=u.h;{const gy=u.bike?curbH(k.position.x,k.position.z):0;if(!u.sink&&k.position.y!==gy){k.position.y=gy;k.rotation.x=0;if(!u.bike)k.rotation.z=0}}
-    u.wheels.forEach(o=>o.rotation.x+=vf*dt/0.45);
+export function curbH(x, z) {
+  const az = Math.abs(z),
+    ax = Math.abs(x);
+  if (az > 4.05 && az < 7 && ax < 72) return 0.15;
+  if (ax > 4.05 && ax < 7 && ((z < -4 && z > -154) || (z > 4 && z < 30.5))) return 0.15;
+  return 0;
+}
+export function carCircles(k) {
+  const u = k.userData,
+    fx = Math.sin(u.h),
+    fz = Math.cos(u.h),
+    o = u.len / 2 - u.rad;
+  return [-o, 0, o].map(q => [k.position.x + fx * q, k.position.z + fz * q, fx * q, fz * q]);
+}
+export function impact(sp) {
+  if (sp < 3) return;
+  PV.shake = Math.max(PV.shake, Math.min(1, sp / 16));
+  if (sp > 9) toast(sp > 16 ? 'CRASH!' : 'Boum!');
+}
+export function knock(P, vx, vz) {
+  if (P.down) return;
+  P.down = PV.t;
+  P.c.dead = true;
+  if (P.hyd) {
+    hydrantHit(P, vx, vz);
+    return;
   }
-  if(PV.inside>=0&&!PV.driving)return;
-  for(const k of cars){
-    const u=k.userData;if(u.sink||Math.abs(u.vx)+Math.abs(u.vz)+Math.abs(u.w)<0.01)continue;
-    for(const [cx,cz,rx,rz] of carCircles(k)){
-      for(const c of colliders.concat(carCol)){
-        if(c.dead)continue;
-        const px=Math.max(c.x0,Math.min(cx,c.x1)),pz=Math.max(c.z0,Math.min(cz,c.z1));let dx=cx-px,dz=cz-pz;const d=Math.hypot(dx,dz);
-        if(d>=u.rad||d<1e-6)continue;
-        if(c.wt&&Math.hypot(u.vx,u.vz)>5){wtCollapse(u.vx,u.vz);u.vx*=0.55;u.vz*=0.55;continue}
-        if(c.prop){propHit(c.prop,k,dx/d,dz/d);if(!c.dead){const nx=dx/d,nz=dz/d,pen=u.rad-d;k.position.x+=nx*pen;k.position.z+=nz*pen}continue}
-        const nx=dx/d,nz=dz/d,pen=u.rad-d;k.position.x+=nx*pen;k.position.z+=nz*pen;
-        const vn=u.vx*nx+u.vz*nz;if(vn>=0)continue;
-        if(c.pole&&-vn>5){knock(c.pole,u.vx,u.vz);u.vx*=0.8;u.vz*=0.8;PV.shake=Math.max(PV.shake,0.35);continue}
-        const J=-(1+0.25)*vn,Jx=J*nx,Jz=J*nz;u.vx+=Jx;u.vz+=Jz;u.w+=(Jx*rz-Jz*rx)/(u.len*0.7);
-        if(k===PV.car&&PV.driving)impact(-vn);
+  const d = Math.hypot(vx, vz) || 1;
+  P.axis = new THREE.Vector3(vz / d, 0, -vx / d);
+  P.ang = 0;
+  P.va = 1.5;
+  toast('Poteau à terre!');
+}
+export function physics(dt, ix, iy) {
+  for (const k of cars) {
+    const u = k.userData,
+      fx = Math.sin(u.h),
+      fz = Math.cos(u.h);
+    let vf = u.vx * fx + u.vz * fz,
+      vl = u.vx * fz - u.vz * fx;
+    if (u.sink) {
+      const st = PV.t - u.sink.t0;
+      vf *= Math.exp(-dt * 1.8);
+      vl *= Math.exp(-dt * 2.2);
+      u.w *= Math.exp(-dt * 2);
+      const sinkD = Math.max(0, st - 3.5) * 0.45,
+        wy = waveY(k.position.x, k.position.z);
+      k.position.y = wy - 0.62 - sinkD;
+      k.rotation.x = -Math.min(0.5, Math.max(0, st - 2.5) * 0.12);
+      k.rotation.z = Math.sin(PV.t * 1.3) * 0.05 * (1 - Math.min(1, sinkD));
+      if (st > 0.6 && PV.t - (u.sink.bub || 0) > 0.25 && sinkD < 3) {
+        u.sink.bub = PV.t;
+        ripple(k.position.x + (Math.random() - 0.5) * 1.5, k.position.z + (Math.random() - 0.5) * 2, 0.5);
+        if (st > 3) splash(new THREE.Vector3(k.position.x, 0, k.position.z), false);
+      }
+      if (PV.driving && k === PV.car && st > 2.2) {
+        PV.driving = false;
+        PV.player.visible = true;
+        PV.player.position.set(k.position.x + Math.cos(u.h) * 2, 0, k.position.z - Math.sin(u.h) * 2);
+        hud();
+        toast('Tu sors par la fenêtre! Nage!');
+      }
+      if (st > 12) {
+        const sp = u.spawn || [0, 0, 0];
+        k.position.set(sp[0], 0, sp[1]);
+        u.h = sp[2];
+        k.rotation.set(0, sp[2], 0);
+        u.vx = u.vz = u.w = 0;
+        vf = vl = 0;
+        u.sink = null;
+        toast('Une ' + u.n.toLowerCase() + ' a été remorquée à son stationnement');
+      }
+    } else if (k.position.z > 60.6 && k.position.x > -400) {
+      u.sink = { t0: PV.t };
+      splash(new THREE.Vector3(k.position.x, 0, k.position.z), true);
+      if (PV.driving && k === PV.car) toast("Ton auto prend l'eau!");
+      noise(0.6, 500, 0.7);
+    }
+    if (PV.driving && k === PV.car && !u.sink) {
+      const thr = -iy;
+      if (Math.abs(thr) > 0.1) vf += thr * (thr * vf < 0 ? 28 : u.acc) * dt;
+      else vf *= Math.pow(0.35, dt);
+      vf = Math.max(-7, Math.min(u.max, vf));
+      vl *= Math.exp(-dt * 6);
+      {
+        const dz = 0.2,
+          ax = Math.abs(ix),
+          si =
+            ax < dz
+              ? 0
+              : Math.sign(ix) *
+                Math.pow((ax - dz) / (1 - dz), 1.7) *
+                (1 - Math.min(0.45, (Math.abs(vf) / u.max) * 0.45));
+        PV.steer += (si - PV.steer) * Math.min(1, dt * (si === 0 ? 10 : 6));
+      }
+      u.w += (-PV.steer * 2.3 * Math.max(-1, Math.min(1, vf / 7)) - u.w) * Math.min(1, dt * 5);
+    } else {
+      vf *= Math.exp(-dt * 1.6);
+      vl *= Math.exp(-dt * 3.5);
+      u.w *= Math.exp(-dt * 2.5);
+      if (Math.abs(vf) < 0.05) vf = 0;
+    }
+    u.vx = vf * fx + vl * fz;
+    u.vz = vf * fz - vl * fx;
+    u.vf = vf;
+    k.position.x += u.vx * dt;
+    k.position.z += u.vz * dt;
+    u.h += u.w * dt;
+    k.rotation.y = u.h;
+    {
+      const gy = u.bike ? curbH(k.position.x, k.position.z) : 0;
+      if (!u.sink && k.position.y !== gy) {
+        k.position.y = gy;
+        k.rotation.x = 0;
+        if (!u.bike) k.rotation.z = 0;
+      }
+    }
+    u.wheels.forEach(o => (o.rotation.x += (vf * dt) / 0.45));
+  }
+  if (PV.inside >= 0 && !PV.driving) return;
+  for (const k of cars) {
+    const u = k.userData;
+    if (u.sink || Math.abs(u.vx) + Math.abs(u.vz) + Math.abs(u.w) < 0.01) continue;
+    for (const [cx, cz, rx, rz] of carCircles(k)) {
+      for (const c of colliders.concat(carCol)) {
+        if (c.dead) continue;
+        const px = Math.max(c.x0, Math.min(cx, c.x1)),
+          pz = Math.max(c.z0, Math.min(cz, c.z1));
+        let dx = cx - px,
+          dz = cz - pz;
+        const d = Math.hypot(dx, dz);
+        if (d >= u.rad || d < 1e-6) continue;
+        if (c.wt && Math.hypot(u.vx, u.vz) > 5) {
+          wtCollapse(u.vx, u.vz);
+          u.vx *= 0.55;
+          u.vz *= 0.55;
+          continue;
+        }
+        if (c.prop) {
+          propHit(c.prop, k, dx / d, dz / d);
+          if (!c.dead) {
+            const nx = dx / d,
+              nz = dz / d,
+              pen = u.rad - d;
+            k.position.x += nx * pen;
+            k.position.z += nz * pen;
+          }
+          continue;
+        }
+        const nx = dx / d,
+          nz = dz / d,
+          pen = u.rad - d;
+        k.position.x += nx * pen;
+        k.position.z += nz * pen;
+        const vn = u.vx * nx + u.vz * nz;
+        if (vn >= 0) continue;
+        if (c.pole && -vn > 5) {
+          knock(c.pole, u.vx, u.vz);
+          u.vx *= 0.8;
+          u.vz *= 0.8;
+          PV.shake = Math.max(PV.shake, 0.35);
+          continue;
+        }
+        const J = -(1 + 0.25) * vn,
+          Jx = J * nx,
+          Jz = J * nz;
+        u.vx += Jx;
+        u.vz += Jz;
+        u.w += (Jx * rz - Jz * rx) / (u.len * 0.7);
+        if (k === PV.car && PV.driving) impact(-vn);
       }
     }
   }
-  for(let a=0;a<cars.length;a++)for(let b=a+1;b<cars.length;b++){
-    const A=cars[a],B2=cars[b],ua=A.userData,ub=B2.userData;if(ua.sink||ub.sink)continue;
-    if(Math.hypot(A.position.x-B2.position.x,A.position.z-B2.position.z)>6)continue;
-    let hit=null;
-    for(const p of carCircles(A))for(const q of carCircles(B2)){const dx=p[0]-q[0],dz=p[1]-q[1],d=Math.hypot(dx,dz),pen=ua.rad+ub.rad-d;if(pen>0&&d>1e-6&&(!hit||pen>hit.pen))hit={pen,nx:dx/d,nz:dz/d,p,q}}
-    if(!hit)continue;
-    const {pen,nx,nz,p,q}=hit,ia=1/ua.mass,ib=1/ub.mass,s2=pen/(ia+ib);
-    A.position.x+=nx*s2*ia;A.position.z+=nz*s2*ia;B2.position.x-=nx*s2*ib;B2.position.z-=nz*s2*ib;
-    const vn=(ua.vx-ub.vx)*nx+(ua.vz-ub.vz)*nz;if(vn>=0)continue;
-    const J=-(1+0.3)*vn/(ia+ib),Jx=J*nx,Jz=J*nz;
-    ua.vx+=Jx*ia;ua.vz+=Jz*ia;ub.vx-=Jx*ib;ub.vz-=Jz*ib;
-    ua.w+=(Jx*p[3]-Jz*p[2])*ia/(ua.len*0.7);ub.w-=(Jx*q[3]-Jz*q[2])*ib/(ub.len*0.7);
-    if(PV.driving&&(A===PV.car||B2===PV.car))impact(-vn);
-  }
-  for(let i=colliders.length;i--;)if(colliders[i].dead)colliders.splice(i,1);
+  for (let a = 0; a < cars.length; a++)
+    for (let b = a + 1; b < cars.length; b++) {
+      const A = cars[a],
+        B2 = cars[b],
+        ua = A.userData,
+        ub = B2.userData;
+      if (ua.sink || ub.sink) continue;
+      if (Math.hypot(A.position.x - B2.position.x, A.position.z - B2.position.z) > 6) continue;
+      let hit = null;
+      for (const p of carCircles(A))
+        for (const q of carCircles(B2)) {
+          const dx = p[0] - q[0],
+            dz = p[1] - q[1],
+            d = Math.hypot(dx, dz),
+            pen = ua.rad + ub.rad - d;
+          if (pen > 0 && d > 1e-6 && (!hit || pen > hit.pen)) hit = { pen, nx: dx / d, nz: dz / d, p, q };
+        }
+      if (!hit) continue;
+      const { pen, nx, nz, p, q } = hit,
+        ia = 1 / ua.mass,
+        ib = 1 / ub.mass,
+        s2 = pen / (ia + ib);
+      A.position.x += nx * s2 * ia;
+      A.position.z += nz * s2 * ia;
+      B2.position.x -= nx * s2 * ib;
+      B2.position.z -= nz * s2 * ib;
+      const vn = (ua.vx - ub.vx) * nx + (ua.vz - ub.vz) * nz;
+      if (vn >= 0) continue;
+      const J = (-(1 + 0.3) * vn) / (ia + ib),
+        Jx = J * nx,
+        Jz = J * nz;
+      ua.vx += Jx * ia;
+      ua.vz += Jz * ia;
+      ub.vx -= Jx * ib;
+      ub.vz -= Jz * ib;
+      ua.w += ((Jx * p[3] - Jz * p[2]) * ia) / (ua.len * 0.7);
+      ub.w -= ((Jx * q[3] - Jz * q[2]) * ib) / (ub.len * 0.7);
+      if (PV.driving && (A === PV.car || B2 === PV.car)) impact(-vn);
+    }
+  for (let i = colliders.length; i--;) if (colliders[i].dead) colliders.splice(i, 1);
   updateHydrants(dt);
-  for(const P of poles){
-    if(!P.down||P.hyd)continue;
-    if(P.ang<PI/2-0.03){P.va+=dt*7;P.ang=Math.min(PI/2-0.03,P.ang+P.va*dt);P.g.quaternion.setFromAxisAngle(P.axis,P.ang)}
-    else if(PV.t-P.down>40&&!cars.some(k=>Math.hypot(k.position.x-P.g.position.x,k.position.z-P.g.position.z)<4)){P.down=0;P.ang=0;P.c.dead=false;colliders.push(P.c);P.g.quaternion.identity()}
+  for (const P of poles) {
+    if (!P.down || P.hyd) continue;
+    if (P.ang < PI / 2 - 0.03) {
+      P.va += dt * 7;
+      P.ang = Math.min(PI / 2 - 0.03, P.ang + P.va * dt);
+      P.g.quaternion.setFromAxisAngle(P.axis, P.ang);
+    } else if (
+      PV.t - P.down > 40 &&
+      !cars.some(k => Math.hypot(k.position.x - P.g.position.x, k.position.z - P.g.position.z) < 4)
+    ) {
+      P.down = 0;
+      P.ang = 0;
+      P.c.dead = false;
+      colliders.push(P.c);
+      P.g.quaternion.identity();
+    }
   }
 }
-export function nearCar(){let b=null,bd=3.4;for(const k of cars){if(k.userData.sink)continue;const d=Math.hypot(PV.player.position.x-k.position.x,PV.player.position.z-k.position.z);if(d<bd){bd=d;b=k}}return b}
-export function toggleCar(){endEmote();
-  if(PV.driving){
-    const lx=Math.cos(PV.car.userData.h),lz=-Math.sin(PV.car.userData.h);let ok=false;
-    for(const s of [1,-1]){const x=PV.car.position.x+lx*2.5*s,z=PV.car.position.z+lz*2.5*s;if(!blocked(x,z,0.5,PV.car)){PV.player.position.set(x,0,z);ok=true;break}}
-    if(!ok)return toast('Pas de place pour sortir ici.');
-    PV.driving=false;PV.player.visible=true;PV.car.rotation.z=0;PV.player.rotation.set(0,PV.face,0);{const {legs,arms}=PV.player.userData;legs.forEach(l=>l.rotation.set(0,0,0));arms[0].rotation.set(0,0,-0.08);arms[1].rotation.set(0,0,0.08)}
-  }else{const k=nearCar();if(!k)return;PV.car=k;PV.driving=true;PV.player.visible=false;PV.camYaw=k.userData.h;toast((k.userData.bike?'En selle! ':'')+k.userData.n+' : vitesse max '+k.userData.max*5+' km/h')}
+export function nearCar() {
+  let b = null,
+    bd = 3.4;
+  for (const k of cars) {
+    if (k.userData.sink) continue;
+    const d = Math.hypot(PV.player.position.x - k.position.x, PV.player.position.z - k.position.z);
+    if (d < bd) {
+      bd = d;
+      b = k;
+    }
+  }
+  return b;
+}
+export function toggleCar() {
+  endEmote();
+  if (PV.driving) {
+    const lx = Math.cos(PV.car.userData.h),
+      lz = -Math.sin(PV.car.userData.h);
+    let ok = false;
+    for (const s of [1, -1]) {
+      const x = PV.car.position.x + lx * 2.5 * s,
+        z = PV.car.position.z + lz * 2.5 * s;
+      if (!blocked(x, z, 0.5, PV.car)) {
+        PV.player.position.set(x, 0, z);
+        ok = true;
+        break;
+      }
+    }
+    if (!ok) return toast('Pas de place pour sortir ici.');
+    PV.driving = false;
+    PV.player.visible = true;
+    PV.car.rotation.z = 0;
+    PV.player.rotation.set(0, PV.face, 0);
+    {
+      const { legs, arms } = PV.player.userData;
+      legs.forEach(l => l.rotation.set(0, 0, 0));
+      arms[0].rotation.set(0, 0, -0.08);
+      arms[1].rotation.set(0, 0, 0.08);
+    }
+  } else {
+    const k = nearCar();
+    if (!k) return;
+    PV.car = k;
+    PV.driving = true;
+    PV.player.visible = false;
+    PV.camYaw = k.userData.h;
+    toast((k.userData.bike ? 'En selle! ' : '') + k.userData.n + ' : vitesse max ' + k.userData.max * 5 + ' km/h');
+  }
   hud();
 }
