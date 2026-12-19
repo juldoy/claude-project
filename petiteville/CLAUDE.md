@@ -90,11 +90,18 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     `extra:'arena'` + `CAMFN` (corps caché en vue « mes yeux »). Le soleil est baissé quand on est dedans.
   - Quai des croisières (`places/cruise.js`, `CRUISE`) : plage prolongée vers l'ouest (mur de limite raccourci à x<-272),
     grande jetée x -218..-198, z 57..172 (`docks` dans `swim.js`, `seaBlocks` dans `boats.js`), navire « Étoile Boréale »
-    amarré à l'ouest (coque `buildShipHull`). 4 ponts = intérieurs reliés par `cruiseLift` (`crDeck`) :
-    1 Cabines (12 cabines `crCabin` + suite royale), 2 Promenade (réception, passerelle, boutiques, salle à manger),
-    3 Divertissement (spectacle, piano duel, bar, 3 restos) dans `places/cruiseDecks.js` ; 4 Pont soleil à ciel ouvert
-    (`places/cruiseTop.js`, `shell(..., ox0=9000)` pour l'isoler des autres intérieurs) : 2 piscines, jacuzzi, glissade
-    (pose `cslide` + `CAMFN`, `PV.pose.cam`), écran géant (vidéos dessinées, `drawCruiseVideo`), surf, mini-putt, passerelle.
+    amarré à l'ouest (coque `buildShipHull`). Les 4 ponts sont de **vrais étages dans le navire** (on voit la ville et la mer) :
+    chaque pont est un intérieur (`crDeck(n,W,D,sol,open)`, `B[i].fy` = hauteur du plancher, `PV.deckY`, `baseY()`),
+    collisions propres au pont (`c.fl` = index, `h` relatif au plancher, filtrés dans `blocked`/`groundAt`), caméra
+    d'épaule qui ne traverse pas les murs (`B[i].camWant` → `crCam`). Repère local x ±11, z ±36 (+z = proue).
+    Terminer chaque pont par `crDeckDone(S)`. Coque/murs extérieurs dans `CRUISE.shellG` (toujours visibles), détails dans
+    `CRUISE.det[n]` (seul le pont courant est affiché). `places/cruiseDecks.js` : pont 1 cabines (`crCabin` : salle de bain
+    douche/lavabo-miroir/toilette, balcon vitré) + suite royale ; pont 2 boutiques (`crShopMenu`, essayage `crLook` →
+    `lookPanel` sur place), salle à manger, atrium ; pont 3 restos, piano duel (`cruisePiano.js`, son `pianoNote`),
+    bar, spectacle (`crShowSeat` : `CAMFN` vers la scène). `places/cruiseTop.js` : pont 4 ouvert, mini-putt 6 trous avec
+    le vrai moteur (`buildPuttHoles(holes, y)`, `startGolf({holes,y,fee,end})`), surf au joystick (`crSurf`,
+    `PV.pose.joy` = le joystick ne fait pas lever, `PV.pose.btn` = bouton d'action), glissade (`cslide` + `CAMFN`),
+    piscines, écran géant, passerelle.
   - Parc d'attractions Fantasia (en face de l'école ; `buildFantasia`, `buildFantasia2`) : montagne russe avec loop,
     grande roue, carrousel, tours de chute, chaises volantes, simulateur 4D, bateau pirate, tasses tournantes,
     autos tamponneuses, Mission Galactique (manège intérieur où on tire sur des cibles), jeux de toutous,

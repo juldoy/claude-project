@@ -119,7 +119,9 @@ export function updateSwim(dt, mag, ws) {
       arms[1].rotation.z = 0.08;
     }
     PV.swimTilt *= Math.exp(-dt * 8);
-    if (p.y !== 0 && !PV.emote && !PV.pose) p.y = Math.abs(p.y) < 0.02 ? 0 : p.y * Math.exp(-dt * 12);
+    const y0 = PV.inside >= 0 ? PV.deckY : 0;
+    if (p.y !== y0 && !PV.emote && !PV.pose)
+      p.y = Math.abs(p.y - y0) < 0.02 ? y0 : y0 + (p.y - y0) * Math.exp(-dt * 12);
     return;
   }
   if (ws.dock) {

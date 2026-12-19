@@ -39,6 +39,7 @@ export const PV = {
   jumpVY: 0,
   jumping: false,
   floorY: 0,
+  deckY: 0, // hauteur du plancher de l'intérieur courant (ponts du navire de croisière), 0 ailleurs
   hopT: -9,
   hopP: null,
   // places/fantasia

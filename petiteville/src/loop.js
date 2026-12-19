@@ -86,7 +86,14 @@ export function update(dt) {
     if (PV.pose) {
       updatePose(dt);
       /* assis au stade : le joystick sert à regarder autour (se lever via le menu des estrades) */
-      if (PV.pose && mag > 0.35 && PV.pose.extra !== 'ride' && PV.pose.extra !== 'stade' && PV.pose.extra !== 'arena')
+      if (
+        PV.pose &&
+        mag > 0.35 &&
+        !PV.pose.joy &&
+        PV.pose.extra !== 'ride' &&
+        PV.pose.extra !== 'stade' &&
+        PV.pose.extra !== 'arena'
+      )
         standUp();
       PV.mvx = PV.mvz = 0;
     }
@@ -828,6 +835,7 @@ export function update(dt) {
   else if (RIDE && RIDE.shoot) PV.cur = { label: 'TIRER! · ' + (RIDE.score || 0), act: RIDE.shoot };
   else if (PIS.bp && PIS.bp.on) PV.cur = { label: PIS.bp.turn === 'me' ? 'LANCER!' : '…', act: bpThrow };
   else if (PV.emote && PV.emote.pisdj) PV.cur = { label: 'Quitter les platines', act: () => endEmote() };
+  else if (PV.pose && PV.pose.btn) PV.cur = PV.pose.btn();
   else if (PV.pose)
     PV.cur = {
       label:
@@ -916,9 +924,10 @@ export function update(dt) {
   if (PV.inside >= 0 && B[PV.inside].W && !PV.pose) {
     const bi = B[PV.inside],
       P = PV.player.position,
-      lim = bi.exitZ > 50 ? bi.D / 2 - 0.5 : bi.D / 2 + 0.2;
+      lim = bi.exitZ > 50 ? bi.D / 2 - 0.5 : bi.D / 2 + 0.2,
+      oz = bi.oz || 0;
     P.x = Math.max(bi.ox - bi.W / 2 + 0.4, Math.min(bi.ox + bi.W / 2 - 0.4, P.x));
-    P.z = Math.max(-bi.D / 2 + 0.4, Math.min(lim, P.z));
+    P.z = Math.max(oz - bi.D / 2 + 0.4, Math.min(oz + lim, P.z));
   }
   if (RIDE && RIDE.yaw != null && PV.t - PV.lastDrag > 1.2)
     PV.camYaw += angDiff(PV.camYaw, RIDE.yaw) * Math.min(1, dt * (RIDE.kind === 'coaster' ? 2 : 4));
@@ -960,7 +969,11 @@ export function update(dt) {
   const tx = p.x,
     tz = p.z;
   const gy =
-    PV.inside < 0 && !PV.driving && !boating && !RIDE && !PV.lh && !PV.roof && !PV.loftOn ? Math.max(0, baseY()) : 0;
+    PV.inside < 0 && !PV.driving && !boating && !RIDE && !PV.lh && !PV.roof && !PV.loftOn
+      ? Math.max(0, baseY())
+      : PV.inside >= 0
+        ? PV.deckY
+        : 0;
   PV.CYS += (gy - PV.CYS) * Math.min(1, dt * 6);
   const cy = RIDE ? Math.max(0, p.y) : PV.lh ? LH.top : PV.roof ? ROOF.y : PV.loftOn ? 2.75 : PV.CYS;
   const want = new THREE.Vector3(tx - Math.sin(PV.camYaw) * dist, hgt + cy, tz - Math.cos(PV.camYaw) * dist);
@@ -968,8 +981,8 @@ export function update(dt) {
     const gb = golf.bm.position,
       fx = Math.sin(golf.aim),
       fz = Math.cos(golf.aim);
-    want.set(gb.x - fx * 3.4, 3.2, gb.z - fz * 3.4);
-  }
+    want.set(gb.x - fx * 3.4, 3.1 + gb.y, gb.z - fz * 3.4);
+  } else if (PV.inside >= 0 && B[PV.inside].camWant) B[PV.inside].camWant(want, tx, tz);
   {
     const cf = (RIDE && RIDE.camFn) || PV.CAMFN;
     PV.CAMLOOK = null;
@@ -1008,7 +1021,7 @@ export function update(dt) {
     look.set(POOL.cx + cb.x + Math.sin(mg.aim) * 0.5, POOL.y, POOL.cz + cb.z + Math.cos(mg.aim) * 0.5);
   } else if (golf.on && golf.bm) {
     const gb = golf.bm.position;
-    look.set(gb.x + Math.sin(golf.aim) * 1.6, 0, gb.z + Math.cos(golf.aim) * 1.6);
+    look.set(gb.x + Math.sin(golf.aim) * 1.6, gb.y - 0.12, gb.z + Math.cos(golf.aim) * 1.6);
   } else if (PV.CAMLOOK) look.copy(PV.CAMLOOK);
   else {
     const ah = (RIDE && RIDE.cam && RIDE.cam.a) || 0;

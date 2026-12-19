@@ -11,7 +11,7 @@ import { boating } from '../vehicles/boats.js';
 export function groundAt(x, z) {
   let g = 0;
   for (const c of colliders) {
-    if (c.dead || c.h === undefined || c.h > 1.35 || c.h < 0.2) continue;
+    if (c.dead || c.h === undefined || c.h > 1.35 || c.h < 0.2 || (c.fl !== undefined && c.fl !== PV.inside)) continue;
     if (x > c.x0 - 0.05 && x < c.x1 + 0.05 && z > c.z0 - 0.05 && z < c.z1 + 0.05 && c.h > g) g = c.h;
   }
   return g;

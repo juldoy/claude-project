@@ -17,6 +17,7 @@ export const baseY = () => {
   if (PV.roof) return ROOF.y;
   if (PV.lh) return LH.top + 0.2;
   if (PV.loftOn) return 2.75;
+  if (PV.inside >= 0) return PV.deckY;
   if (PV.inside < 0 && PV.player.position.z > 59) {
     const w = waterState(PV.player.position);
     if (w && w.dock) return w.y ?? 0.55;
