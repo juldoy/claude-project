@@ -17,6 +17,7 @@ import { APH, LH, ROOF, ball, beam, updateVolley, vHitT, vb } from './places/bea
 import { plook } from './places/buildings.js';
 import { updateCasino } from './places/casino.js';
 import { seatMenu, updateStadium } from './places/stadium.js';
+import { arenaCamClamp, arenaSeatMenu, updateArena } from './places/arena.js';
 import { updateChocoOut } from './places/chocolaterie.js';
 import { B, buildCity, cars, coins, npcs, spots } from './places/city.js';
 import { enter, exitTo, setIndoor } from './places/doors.js';
@@ -84,7 +85,8 @@ export function update(dt) {
     if (PV.pose) {
       updatePose(dt);
       /* assis au stade : le joystick sert à regarder autour (se lever via le menu des estrades) */
-      if (PV.pose && mag > 0.35 && PV.pose.extra !== 'ride' && PV.pose.extra !== 'stade') standUp();
+      if (PV.pose && mag > 0.35 && PV.pose.extra !== 'ride' && PV.pose.extra !== 'stade' && PV.pose.extra !== 'arena')
+        standUp();
       PV.mvx = PV.mvz = 0;
     }
     if (PV.emote) {
@@ -297,6 +299,7 @@ export function update(dt) {
   updateFireworks(dt);
   updateCasino(dt);
   updateStadium(dt);
+  updateArena(dt);
   updatePlaces(dt);
   updateGolf(dt);
   updateMg(dt);
@@ -822,7 +825,9 @@ export function update(dt) {
             ? 'Changer de poste'
             : PV.pose.extra === 'stade'
               ? 'Menu des estrades'
-              : 'Se lever',
+              : PV.pose.extra === 'arena'
+                ? 'Menu du concert'
+                : 'Se lever',
       act:
         PV.pose.extra === 'piano'
           ? () => songMenu(PV.pose.inst || 'piano')
@@ -830,7 +835,9 @@ export function update(dt) {
             ? tvMenu
             : PV.pose.extra === 'stade'
               ? seatMenu
-              : standUp,
+              : PV.pose.extra === 'arena'
+                ? arenaSeatMenu
+                : standUp,
     };
   else {
     if (PV.inside < 0) {
@@ -958,7 +965,7 @@ export function update(dt) {
       const r = cf();
       want.copy(r.p);
       PV.CAMLOOK = r.l;
-    }
+    } else arenaCamClamp(want);
   }
   if (big && B[PV.inside].W) {
     const bi = B[PV.inside];

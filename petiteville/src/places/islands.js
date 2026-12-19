@@ -913,7 +913,7 @@ export function updatePartyIsland(dt) {
     !PV.HUG &&
     !(BP && BP.on) &&
     !(PV.emote && PV.emote.pisdj) &&
-    !(PV.pose && PV.pose.extra === 'stade')
+    !(PV.pose && (PV.pose.extra === 'stade' || PV.pose.extra === 'arena'))
   ) {
     PV.CAMFN = null;
     PV.camYaw = PV.face;
