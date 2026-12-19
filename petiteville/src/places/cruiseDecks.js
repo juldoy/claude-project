@@ -4,7 +4,7 @@ import { noise, tone } from '../audio.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, checker, emit } from '../core/textures.js';
 import { panel } from './casino.js';
-import { CRUISE, CR_DECKS, crDeck, crDeckDone, leaveShip } from './cruise.js';
+import { CRUISE, CR_DECKS, crDeck, crDeckDone, crPlan, leaveShip } from './cruise.js';
 import { duelMenu, DUEL } from './cruisePiano.js';
 import { hold, setFx } from '../player/eat.js';
 import { startEmote } from '../player/emotes.js';
@@ -526,18 +526,12 @@ export function buildCruiseCabins() {
     S.mesh(new THREE.CircleGeometry(0.22, 14), emit(0xfff3c4), 0, 3.13, z).rotation.x = PI / 2;
   }
   /* hall des ascenseurs (z -36 … -31) */
-  f(22, 3.2, 0.12, wc, 0, -31, 0, false);
   for (const s of [-1, 1]) f(8.1, 3.2, 0.12, wc, s * 4.95, -31, 0, true);
   f(17.8, 0.02, 4.9, 0, 0, -33.5, 0.008, false, { mat: checker('#efe6d8', '#e3d6c2'), ts: 2 });
   lab('PONT 1 · CABINES 101 – 120 · SUITE ROYALE ↑', '#0d1b3d', '#f2c27b', 4.6, 0.4, 0, 2.5, -31.07, PI);
   f(1.2, 1.6, 0.08, 0x0d1b3d, -6, -35.9, 0.6, false);
   lab('PLAN DU NAVIRE', '#0d1b3d', '#ffffff', 1.1, 0.25, -6, 2.0, -35.85);
-  spot(-6, -34.8, 'Plan du navire', () =>
-    crPick(
-      'Plan du navire',
-      CR_DECKS.map(([n, d]) => [n + ' · ' + d, () => toast("Prends l'ascenseur pour changer de pont.")]),
-    ),
-  );
+  spot(-6, -34.8, 'Plan du navire', () => crPlan(), 1);
   f(2.2, 0.42, 0.75, 0x1e3a5f, 6, -35.4, 0, true);
   f(2.2, 0.5, 0.15, 0x1e3a5f, 6, -35.75, 0.42, false);
   seat(6, -35.2, 0, 0.42, [6, -34.2], 'Banquette');
@@ -552,17 +546,16 @@ export function buildCruiseCabins() {
     crCabin(S, -1, zc, 101 + k * 2);
   }
   /* femme de chambre et son chariot, passagers */
-  f(0.5, 0.9, 1.0, 0xeceff1, -0.45, -12.6, 0, true);
-  f(0.45, 0.25, 0.9, 0xffffff, -0.45, -12.6, 0.9, false);
-  npc(0.4, -12.6, PI, { uniform: 'waiter' }, true, 0x5c6bc0, 0x263238);
-  spot(0.3, -11.4, 'Parler à la femme de chambre', () =>
+  f(1.0, 0.9, 0.5, 0xeceff1, 3, -35.5, 0, true);
+  f(0.9, 0.25, 0.45, 0xffffff, 3, -35.5, 0.9, false);
+  npc(3, -34.8, PI, { uniform: 'waiter' }, true, 0x5c6bc0, 0x263238);
+  spot(3, -33.8, 'Parler à la femme de chambre', () =>
     toast(
       ['« Je repasse faire la chambre plus tard! »', '« Un petit chocolat sur l’oreiller? »', '« Bonne croisière! »'][
         Math.floor(Math.random() * 3)
       ],
     ),
   );
-  npc(-0.3, 4.6, 0, {}, false, 0xff7043, 0x37474f);
   sit(10.1, -27, PI / 2, { swim: false }, true, 0x26a69a, 0x37474f, 0.4);
   sit(-10.1, -7, -PI / 2, {}, false, 0xffca28, 0x263238, 0.4);
   sit(10.1, 8.5, PI / 2, {}, true, 0xe91e63, 0x263238, 0.4);
@@ -638,7 +631,7 @@ export function buildCruiseCabins() {
   f(1, 0.75, 0.45, 0xfafafa, -8.5, 34.5, 0, true);
   spot(-7.6, 34.2, 'Coiffeuse : se recoiffer', () => crLook('salon', undefined, PI), 0.8);
   /* salle de bain de la suite : baignoire, double lavabo, douche, toilette */
-  f(8.8, 0.02, 7.4, 0, 4.45, 32.25, 0.01, false, { mat: checker('#ffffff', '#e0e0e0'), ts: 1 });
+  f(8.8, 0.02, 7.4, 0, 4.45, 32.25, 0.016, false, { mat: checker('#ffffff', '#e0e0e0'), ts: 1 });
   f(1.8, 0.55, 0.9, 0xffffff, 6.8, 35.4, 0, true);
   f(1.6, 0.02, 0.7, 0x81d4fa, 6.8, 35.4, 0.5, false);
   spot(6.8, 34.4, 'Prendre un bain moussant', () => {
@@ -729,6 +722,7 @@ export function crReception() {
     ['Réserver une excursion', () => toast('Excursion réservée : tour en bateau autour de Party Island!')],
     ['Appel de réveil', () => toast('Réveil demandé pour 7 h. Bonne nuit!')],
     ['Demander une carte de cabine', () => toast('Ta carte : cabine 104, pont 1, côté tribord.')],
+    ['Plan du navire', () => crPlan()],
   ]);
 }
 /* une boutique entre z0 et z0+10, côté s ; murs, vitrine sur l'allée, comptoir et caisse */
@@ -768,6 +762,8 @@ export function buildCruisePromenade() {
   f(2.2, 0.42, 0.75, 0x5d1a1a, -6, -35.4, 0, true);
   seat(-6, -35.2, 0, 0.42, [-6, -34.2], 'Banquette');
   lab('PONT 2 · PROMENADE', '#0d1b3d', '#f2c27b', 2.6, 0.36, 6, 2.2, -35.83);
+  f(1.2, 1.2, 0.08, 0x0d1b3d, 6, -35.9, 0.7, false);
+  spot(6, -34.8, 'Plan du navire', () => crPlan(), 1);
   /* ---- salle à manger (z -31 … -8) ---- */
   f(21.8, 0.02, 23, 0, 0, -19.5, 0.008, false, { mat: TM(T.tile('#7b1f2b', '#6e1b26'), 'crdine'), ts: 1 });
   for (const z of [-26, -19.5, -13]) {
@@ -833,8 +829,6 @@ export function buildCruisePromenade() {
   }
   seat(0, -4, PI / 2, 0.42, [0.9, -4], 'Banc de la promenade');
   sit(0, 3, -PI / 2, {}, true, 0x29b6f6, 0x37474f, 0.42);
-  npc(-0.8, 6.5, 0.2, {}, false, 0xff7043, 0x2c3e50);
-  npc(0.7, -1.5, PI, {}, true, 0xab47bc, 0x2c3e50);
   /* 1. Mode Marine (bâbord, z -8 … 2) : vêtements, cabine d'essayage, chapeaux */
   {
     const z0 = -8,
@@ -1142,7 +1136,9 @@ export function buildCruiseFun() {
   crPlant(S, 9.8, -35.2, true);
   f(2, 1.6, 0.06, 0x311b92, 6, -35.9, 0.6, false);
   lab('CE SOIR : CIRQUE DES MERS · SALLE AURORA', '#311b92', '#ffd54f', 1.9, 0.5, 6, 1.4, -35.85);
-  f(2, 0.02, 50, 0, 0, -6, 0.01, false, { mat: TM(T.tile('#3a2d5c', '#33284f'), 'crfunc'), ts: 1 });
+  f(2, 0.02, 39, 0, 0, -11.5, 0.01, false, { mat: TM(T.tile('#3a2d5c', '#33284f'), 'crfunc'), ts: 1 });
+  f(1.2, 1.2, 0.08, 0x311b92, -6, -35.9, 0.7, false);
+  spot(-6, -34.8, 'Plan du navire', () => crPlan(), 1);
   /* ---- restos (z -31 … -10) : 4 comptoirs ---- */
   const resto = (s, z0, name, bg, key, deco) => {
     const u = v => s * v,

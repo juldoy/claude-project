@@ -3,7 +3,16 @@ import { PV } from '../core/state.js';
 import { noise, tone } from '../audio.js';
 import { $, PI } from '../core/engine.js';
 import { M, T, TM, emit, tex } from '../core/textures.js';
-import { CRUISE, crDeck, crDeckDone, cruiseLift, cruiseScreenMat, nextCruiseVideo, shipHorn } from './cruise.js';
+import {
+  CRUISE,
+  crDeck,
+  crDeckDone,
+  crPlan,
+  cruiseLift,
+  cruiseScreenMat,
+  nextCruiseVideo,
+  shipHorn,
+} from './cruise.js';
 import { crChair, crMenu, crPick, crPlant, crTable } from './cruiseDecks.js';
 import { buildPuttHoles, rectP, startGolf } from './minigolf.js';
 import { startEmote } from '../player/emotes.js';
@@ -263,7 +272,8 @@ export function buildCruiseTop() {
     f(4, 6.5, 4, 0, 7.5, -32.5, 0, true).visible = false;
   }
   /* ---- mini-putt du moussaillon (6 trous, vrai jeu) ---- */
-  f(10.4, 0.02, 19.4, 0x66bb6a, -6, -20, 0.01, false);
+  f(10.4, 0.02, 19.4, 0x66bb6a, -6, -20, 0, false);
+  spot(-5, -31, 'Plan du navire', () => crPlan(), 1);
   const holes = crHoles().map(H => Object.assign({}, H, { c: [X + H.c[0], Z + H.c[1]] }));
   buildPuttHoles(holes, fy);
   CR_TOP.mill = (holes.find(H => H.millG) || {}).millG;
