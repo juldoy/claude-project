@@ -454,6 +454,7 @@ export function buildStadium() {
     scene.add(g);
     STADE.kayaks.push({ g, x: hx + 30 + k * 9, z: 66 + (k % 2) * 6, ph: k * 1.7 });
   }
+  updateVendors(0);
   buildBaseball();
   mapLabels.push({ n: 'Stade de la Baie', door: { x: hx - r1 - 6, z: hz } });
   PV.curWhere = cw;
@@ -576,7 +577,10 @@ export function updateStadium(dt) {
     far = Math.hypot(p.x - STADE.hx - 20, p.z - STADE.hz) > 220 || PV.inside >= 0;
   if (far) return;
   if (PV.t < STADE.cheerUntil + 0.5 || PV.t - STADE.waveT < 9.5) placeFans(dt);
-  /* vendeurs */
+  updateVendors(dt);
+}
+/* vendeurs et kayaks (aussi appelé au build : sinon ils restent à l'origine, au milieu de la rue) */
+export function updateVendors(dt) {
   for (const v of STADE.vendors) {
     const r = STADE.r0 + v.row + 0.18;
     let moving = true;

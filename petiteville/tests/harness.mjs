@@ -153,6 +153,23 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
   const log = [];
   await frames(60);
   log.push(await snap('départ'));
+  // personnages/animaux oubliés à l'origine (0,0,0) : ils apparaissent au milieu de la rue principale
+  errors.push(
+    ...(await page.evaluate(() => {
+      const g = window.__g,
+        out = [];
+      g.scene.updateMatrixWorld(true);
+      g.scene.traverse(o => {
+        if (o === g.player || !o.isGroup || !o.visible) return;
+        const e = o.matrixWorld.elements;
+        let who = !!o.userData.arms;
+        if (!who && o.parent === g.scene) o.traverse(c => (who = who || !!c.userData.arms));
+        if (Math.abs(e[12]) < 0.01 && Math.abs(e[13]) < 0.01 && Math.abs(e[14]) < 0.01 && who)
+          out.push("personnage à l'origine (0,0,0) : le positionner dès sa création");
+      });
+      return out;
+    })),
+  );
   const key = (code, down) =>
     page.evaluate(
       ([c, d]) => window.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true })),
