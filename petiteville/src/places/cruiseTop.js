@@ -153,6 +153,10 @@ export function crSurfEnd(fell) {
   F.on = false;
   $('gbar').hidden = true;
   if (PV.pose && PV.pose.extra === 'csurf') standUp();
+  /* bras et corps remis droits (standUp ne remet que la rotation x des bras) */
+  const A = PV.player.userData.arms;
+  A[0].rotation.set(0, 0, -0.08);
+  A[1].rotation.set(0, 0, 0.08);
   CR_TOP.board.position.set(S.X + 10.2, S.fy, S.Z - 18.8);
   CR_TOP.board.rotation.set(0, 0, 0);
   const sc = Math.floor(F.score);
@@ -602,6 +606,7 @@ export function buildCruiseTop() {
       PV.player.userData.arms.forEach(a => (a.rotation.x = -2.8));
       if (k >= 1) {
         standUp();
+        PV.player.userData.arms.forEach((a, j) => a.rotation.set(0, 0, j ? 0.08 : -0.08));
         PV.player.position.set(X + 5.5, fy - 0.8, Z + 3);
         CR_TOP.py = -0.8;
         splash(new THREE.Vector3(X + 5.5, fy, Z + 3), true, fy + 0.07);

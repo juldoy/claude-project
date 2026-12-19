@@ -6,7 +6,7 @@ import { PI, scene } from '../core/engine.js';
 import { M, T, TM, box, colliders, emit, label, speck, tex } from '../core/textures.js';
 import { insideAnims } from './buildings.js';
 import { panel } from './casino.js';
-import { B, npcs, spots } from './city.js';
+import { B, npcs, poles, spots } from './city.js';
 import { buildCruiseDecks } from './cruiseDecks.js';
 import { updateDuel } from './cruisePiano.js';
 import { buildCruiseTop } from './cruiseTop.js';
@@ -219,6 +219,8 @@ export function cruiseGo(n, dx = 0, dz, yaw = 0) {
     PV.roof = false;
     PV.inside = i;
     PV.deckY = b.fy;
+    PV.CYS = b.fy; /* caméra directement à la hauteur du pont (pas de montée depuis le sol) */
+    PV.snap = true;
     setIndoor(false);
     PV.player.position.set(b.ox + dx, b.fy, b.oz + (dz ?? -b.D / 2 + 2.6));
     PV.face = yaw;
@@ -246,7 +248,10 @@ export function cruiseLift() {
 }
 export function leaveShip() {
   exitTo(CRUISE.decks.includes(PV.inside) ? PV.inside : CRUISE.decks[1]);
-  PV.deckY = 0;
+  setTimeout(() => {
+    PV.CYS = 0;
+    PV.snap = true;
+  }, 450);
   toast('Bon retour sur le quai!');
 }
 export function boardShip() {
@@ -467,12 +472,24 @@ export function buildCruise() {
     [-238, 50, 0xab47bc],
     [-256, 47, 0x66bb6a],
   ]) {
-    box(0.08, 2.4, 0.08, 0xeeeeee, x, 0, z, { shadow: false });
+    /* parasol renversable (comme ceux de la plage) */
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 8), M(0xeeeeee, 0.4));
+    pole.position.y = 1.25;
+    g.add(pole);
     const top = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.6, 10), M(c, 0.7));
-    top.position.set(x, 2.5, z);
-    scene.add(top);
+    top.position.y = 2.5;
+    g.add(top);
+    scene.add(g);
+    const cc = { x0: x - 0.12, x1: x + 0.12, z0: z - 0.12, z1: z + 0.12 },
+      Pp = { g, c: cc, down: 0, ang: 0, va: 0, soft: true };
+    cc.pole = Pp;
+    colliders.push(cc);
+    poles.push(Pp);
     box(1.1, 0.02, 2, c, x + 1.3, 0.03, z + 0.4, { shadow: false });
   }
+  crBeachPeople();
   /* le quai (dessus à y = 0,55) */
   const qx = (C.px0 + C.px1) / 2,
     qw = C.px1 - C.px0,
@@ -591,9 +608,90 @@ export function buildCruise() {
   buildCruiseTop();
   for (const i of C.decks) {
     B[i].door = { x: C.px0 + 4.5, z: C.gz, nx: 1, nz: 0 };
-    B[i].exit = [C.px0 + 5, C.gz, PI / 2, PI / 2];
+    B[i].exit = [
+      C.px0 + 6.5,
+      C.gz + 3.5,
+      0,
+      0,
+    ]; /* face au large le long du quai : la caméra ne rentre pas dans la tour */
   }
   PV.curWhere = cw;
+}
+/* plagistes sur la plage prolongée : bronzeurs, promeneurs, groupes qui jasent, baigneurs */
+export function crBeachPeople() {
+  const cols = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa, 0xff7043, 0x00897b],
+    hairs = [0x2a1a10, 0x111111, 0x8a5a2b, 0xc9a55a, 0x5a3a1a];
+  let ci = 0;
+  const P = (fem, o = { swim: true }) =>
+    person(
+      cols[ci % 7],
+      cols[(ci + 3) % 7],
+      SKINS[ci++ % 5],
+      hairs[ci % 5],
+      fem,
+      Object.assign({ bikini: ci % 2 === 0 }, o),
+    );
+  const put = (g, mode, x, z, rot, extra = {}) => {
+    g.position.set(x, 0, z);
+    g.rotation.y = rot;
+    npcs.push(Object.assign({ g, mode, home: [x, z, rot, 0], ph: ci * 0.7 }, extra));
+  };
+  for (const [x, z] of [
+    [-120, 48],
+    [-150, 51],
+    [-176, 47],
+    [-238, 50],
+  ])
+    put(P(ci % 3 !== 0), 'lie', x + 1.3, z + 1.3, 0);
+  for (const [x, z, n] of [
+    [-100, 49, 2],
+    [-135, 52, 3],
+    [-163, 50, 2],
+    [-190, 48, 2],
+    [-226, 51, 2],
+  ]) {
+    const g = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * PI * 2;
+      g.push([x + Math.cos(a) * 0.7, z + Math.sin(a) * 0.7, a + PI / 2 + PI]);
+    }
+    g.forEach(([px, pz]) =>
+      put(P(ci % 2 === 0, ci % 3 ? { swim: true } : { top: 'tank' }), 'chat', px, pz, Math.atan2(x - px, z - pz)),
+    );
+  }
+  for (const [x, dir, fz] of [
+    [-110, 1, 54],
+    [-150, -1, 55.5],
+    [-185, 1, 53],
+    [-215, -1, 55],
+  ]) {
+    const g = P(dir > 0);
+    g.position.set(x, 0, fz);
+    g.rotation.y = dir > 0 ? PI / 2 : -PI / 2;
+    npcs.push({
+      g,
+      mode: 'walk',
+      beach: true,
+      alongX: true,
+      fix: fz,
+      p: x,
+      c: x,
+      lim: 18,
+      dir,
+      sp: 1.1 + (ci % 3) * 0.2,
+    });
+  }
+  for (const [x, z] of [
+    [-105, 63],
+    [-128, 64.5],
+    [-158, 62.5],
+    [-172, 65],
+    [-245, 63],
+  ])
+    put(P(ci % 2 === 1), 'swim', x, z, (x * 3) % 6);
+  /* volleyeurs au repos et vendeur de crème glacée ambulant */
+  put(P(false, { top: 'tank' }), 'idle', -142, 46.5, PI / 3);
+  put(P(true, { top: 't' }), 'idle', -141, 47.6, -PI / 1.5);
 }
 export function cruiseInfo() {
   panel(
