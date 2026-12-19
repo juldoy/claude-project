@@ -6,6 +6,7 @@ import { PI, renderer, scene, sun } from '../core/engine.js';
 import { M, box, colliders, emit, label } from '../core/textures.js';
 import { panel } from './casino.js';
 import { spots } from './city.js';
+import { STADE } from './stadium.js';
 import { mapLabels } from './zoo.js';
 import { setPose, standUp } from '../player/player.js';
 import { buy, toast } from '../ui/hud.js';
@@ -79,6 +80,8 @@ const hsh = i => {
   const s = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
   return s - Math.floor(s);
 };
+const COUNTERS = [-24, 24, -100, 100];
+const CROWD = { crowd: true };
 const SONGS3 = ['Étoile filante', 'Danse sous la pluie', 'Petiteville la nuit'];
 const KEYS = [0, 2, 5];
 /* mélodies originales (temps dans la mesure, demi-tons au-dessus de la tonique, durée en temps) */
@@ -168,18 +171,6 @@ function ringSec(ra, rb, a0, a1, h, y, mat, parent) {
   parent.add(m);
   return m;
 }
-/* collision non sautable d'une case polaire (angles en degrés) */
-function arCol(a0, a1, ra, rb) {
-  const xs = [],
-    zs = [];
-  for (const a of [a0, (a0 + a1) / 2, a1])
-    for (const r of [ra, rb]) {
-      const [x, z] = ap(a * ARAD, r);
-      xs.push(x);
-      zs.push(z);
-    }
-  colliders.push({ x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), h: 99 });
-}
 const canvasTex = (w, h) => {
   const cv = document.createElement('canvas');
   cv.width = w;
@@ -221,7 +212,12 @@ export function buildArena() {
     }
   /* ----- estrades : une marche par rangée, sièges et spectateurs instanciés ----- */
   {
-    const cm = M(0x5d5f6a, 0.9);
+    const cm = new THREE.MeshStandardMaterial({
+      color: 0x6a6c76,
+      emissive: 0x2a2b33,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+    });
     for (const [a0, a1] of ARENA.secs)
       for (let k = 0; k < rows; k++) ringSec(r0 + k, r0 + k + 1, a0 * ARAD, a1 * ARAD, arRowY(k), 0, cm, G);
     /* garde-corps du premier rang (lumineux) */
@@ -264,14 +260,6 @@ export function buildArena() {
     ARENA.heads = head;
     ARENA.fanData = data;
     scene.add(body, head);
-    for (const [a0, a1] of ARENA.secs)
-      for (let a = a0; a < a1; a += 4)
-        for (const [ra, rb] of [
-          [r0 - 0.2, r0 + 4.8],
-          [r0 + 4.8, r0 + 9.6],
-          [r0 + 9.6, r1 + 0.2],
-        ])
-          arCol(a, Math.min(a1, a + 4), ra, rb);
   }
   /* ----- foule du parterre (debout, instanciée) ----- */
   {
@@ -284,7 +272,7 @@ export function buildArena() {
           pz = z + (hsh(i + 99) - 0.5) * 0.4;
         if (Math.hypot(px, pz) > r0 - 0.9 || pz < -11.6) continue;
         if (Math.abs(px) < 2.4 && pz < -3.2) continue; // avancée de scène
-        if (Math.abs(px) < 1.5 && pz > 8) continue; // allée du tunnel
+        if (Math.abs(px) < 1.5 && pz > -4) continue; // allée du tunnel jusqu'à l'avancée
         if (Math.hypot(px + 3.5, pz + 9.6) < 1.7) continue; // place du joueur
         pts.push([px, pz, hsh(i + 7)]);
       }
@@ -338,8 +326,6 @@ export function buildArena() {
       { x0: cx - 1.5, x1: cx + 1.5, z0: cz - 13, z1: cz - 5, h: 99 },
       { x0: cx - 1.6, x1: cx + 1.6, z0: cz - 6.6, z1: cz - 3.4, h: 99 },
     );
-    /* l'arrière-scène bouche la section nord (entre les estrades) */
-    for (let a = 140; a < 220; a += 5) arCol(a, a + 5, r0 - 0.2, r1 + 0.2);
     box(24, 10, 1, 0x101014, 0, 0, STG - 7.6, P);
     ARENA.led = canvasTex(512, 210);
     const led = new THREE.Mesh(
@@ -517,7 +503,7 @@ export function buildArena() {
     G.add(outer);
     const inner = new THREE.Mesh(
       new THREE.CylinderGeometry(R, R, H, 96, 1, true, dg, 2 * PI - 2 * dg),
-      new THREE.MeshStandardMaterial({ color: 0x1d1d26, roughness: 0.9, side: THREE.BackSide }),
+      new THREE.MeshStandardMaterial({ color: 0x4a4a5a, emissive: 0x1c1c24, roughness: 0.9, side: THREE.BackSide }),
     );
     inner.position.y = H / 2;
     G.add(inner);
@@ -529,7 +515,7 @@ export function buildArena() {
     G.add(over);
     const overIn = new THREE.Mesh(
       new THREE.CylinderGeometry(R, R, H - 6, 12, 1, true, -dg, 2 * dg),
-      new THREE.MeshStandardMaterial({ color: 0x1d1d26, side: THREE.BackSide }),
+      new THREE.MeshStandardMaterial({ color: 0x4a4a5a, emissive: 0x1c1c24, side: THREE.BackSide }),
     );
     overIn.position.y = 6 + (H - 6) / 2;
     G.add(overIn);
@@ -570,7 +556,6 @@ export function buildArena() {
     label('CE SOIR : STELLA NOVA', '#111111', '#ff4fd8', 9, 1.6, mq);
     box(8.6, 0.4, 3, 0x263238, 0, 6, R + 1.2, P);
     for (const s of [-1, 1]) box(0.5, 6, 0.8, 0x263238, s * 3.9, 0, R + 0.5, P);
-    for (let a = 6; a < 354; a += 3) arCol(a, Math.min(354, a + 3), R - 0.1, R + 1);
     for (const s of [-1, 1])
       colliders.push({ x0: cx + s * 3.9 - 0.3, x1: cx + s * 3.9 + 0.3, z0: cz + R, z1: cz + R + 1 });
   }
@@ -593,9 +578,9 @@ export function buildArena() {
       for (let a = a0; a <= a1; a += 10) {
         const [x, z] = [Math.sin(a * ARAD) * (r1 + 3.4), Math.cos(a * ARAD) * (r1 + 3.4)];
         box(0.12, 2.8, 2.4, 0x4e342e, x, ly, z, P).rotation.y = a * ARAD;
-        const [px, pz] = [Math.sin(a * ARAD) * (r1 + 4), Math.cos(a * ARAD) * (r1 + 4)];
+        const [px, pz] = [Math.sin(a * ARAD) * (r1 + 4.3), Math.cos(a * ARAD) * (r1 + 4.3)];
         box(0.5, ly - 0.35, 0.5, 0x9e9e9e, px, 0, pz, P);
-        const [wx, wz] = ap(a * ARAD, r1 + 4);
+        const [wx, wz] = ap(a * ARAD, r1 + 4.3);
         colliders.push({ x0: wx - 0.3, x1: wx + 0.3, z0: wz - 0.3, z1: wz + 0.3 });
       }
       /* fauteuils (2 par loge) et quelques invités */
@@ -625,9 +610,9 @@ export function buildArena() {
     box(2.4, 2.6, 0.2, 0xb0bec5, 0, -3.2, 0.12, { parent: lg, shadow: false });
   }
   /* ----- promenade : casse-croûte (comptoirs) ----- */
-  for (const a of [-24, 24, -100, 100]) {
+  for (const a of COUNTERS) {
     const g = new THREE.Group();
-    const [lx, lz] = [Math.sin(a * ARAD) * (R - 1.6), Math.cos(a * ARAD) * (R - 1.6)];
+    const [lx, lz] = [Math.sin(a * ARAD) * (R - 1.2), Math.cos(a * ARAD) * (R - 1.2)];
     g.position.set(lx, 0, lz);
     g.rotation.y = a * ARAD + PI;
     G.add(g);
@@ -641,9 +626,7 @@ export function buildArena() {
     s.position.set(0.5, 0, -0.35);
     g.add(s);
     for (let i = 0; i < 4; i++) box(0.12, 0.25, 0.12, 0xffb300, -1.5 + i * 0.3, 1.18, 0.4, Q);
-    const [x, z] = ap(a * ARAD, R - 1.6);
-    colliders.push({ x0: x - 2, x1: x + 2, z0: z - 2, z1: z + 2 });
-    const [sx, sz] = ap(a * ARAD, R - 4.2);
+    const [sx, sz] = ap(a * ARAD, R - 3.6);
     spots.push({
       x: sx,
       z: sz,
@@ -693,7 +676,7 @@ export function buildArena() {
     spots.push({ x: tx, z: tz, r: 2.2, where: -1, label: 'Choisir ma place au concert', act: arenaMenu });
     const [lx, lz] = ap(55 * ARAD, R - 1.8);
     spots.push({ x: lx, z: lz, r: 1.8, where: -1, label: 'Monter à ma loge', act: () => sitArena('loge') });
-    const [fx, fz] = [cx - 3.5, cz - 7.6];
+    const [fx, fz] = [cx, cz - 1.4];
     spots.push({ x: fx, z: fz, r: 1.6, where: -1, label: 'Danser au parterre', act: () => sitArena('floor') });
   }
   updateArenaPeople(0);
@@ -853,21 +836,56 @@ export function arenaSeatMenu() {
     },
   );
 }
-/* garde la caméra libre à l'intérieur des murs quand on marche dans l'aréna */
+/* garde la caméra dans l'espace où marche le joueur : promenade (sous les loges), parterre ou tunnel */
 export function arenaCamClamp(want) {
   if (PV.inside >= 0 || ARENA.seat) return;
   const p = PV.player.position,
-    { cx, cz, R } = ARENA;
-  if (Math.hypot(p.x - cx, p.z - cz) > R - 0.3) return;
+    { cx, cz, R, r0, rows, ly } = ARENA,
+    r1 = r0 + rows,
+    pd = Math.hypot(p.x - cx, p.z - cz);
+  if (pd > R - 0.3) return;
   const dx = want.x - cx,
     dz = want.z - cz,
-    d = Math.hypot(dx, dz),
-    m = R - 1.2;
-  if (d > m) {
-    want.x = cx + (dx / d) * m;
-    want.z = cz + (dz / d) * m;
+    d = Math.hypot(dx, dz) || 1;
+  let lo = 0,
+    hi = R - 1.2,
+    top = 17;
+  if (pd > r1 + 0.2) {
+    lo = r1 + 0.7;
+    top = ly - 0.8;
+  } else if (pd < r0 - 0.2) hi = r0 - 0.6;
+  else top = 6;
+  const m = Math.max(lo, Math.min(hi, d));
+  want.x = cx + (dx / d) * m;
+  want.z = cz + (dz / d) * m;
+  want.y = Math.min(want.y, top);
+}
+/* murs, estrades et comptoirs en collision exacte (forme ronde : des boîtes alignées laissaient des bosses) */
+export function arenaBlocked(x, z, r) {
+  const { cx, cz, R, r0, rows } = ARENA,
+    dx = x - cx,
+    dz = z - cz,
+    d = Math.hypot(dx, dz);
+  if (d > R + 1 + r || d < r0 - 0.2 - r) return false;
+  const a = Math.atan2(dx, dz) / ARAD,
+    aa = Math.abs(a),
+    pass = aa < 6 && d * Math.sin((6 - aa) * ARAD) >= r; // tunnel / porte (±6°)
+  if (d < r0 + rows + 0.2 + r || d > R - 0.1 - r) return !pass;
+  for (const c of COUNTERS) {
+    const da = (a - c) * ARAD;
+    if (Math.abs(d * Math.sin(da)) < 2.2 + r && d * Math.cos(da) > R - 2.3 - r) return true;
   }
-  want.y = Math.min(want.y, 17);
+  return false;
+}
+/* gens qu'on ne peut pas traverser : foule du parterre, gens sur la place du stade */
+export function crowdAt(x, z) {
+  if (PV.inside >= 0) return null;
+  const { cx, cz, r0, floorData: F } = ARENA;
+  if (F && Math.hypot(x - cx, z - cz) < r0) {
+    for (let i = 0; i < F.length; i += 5) if (Math.abs(F[i] - x) < 0.55 && Math.abs(F[i + 1] - z) < 0.55) return CROWD;
+  }
+  for (const c of STADE.crowd) if (Math.abs(c.x - x) < 0.6 && Math.abs(c.z - z) < 0.6) return CROWD;
+  return null;
 }
 /* spectateurs des estrades (k = refrain 0..1, ph = phase du temps, pause = applaudissements) */
 function placeArenaFans(k, ph, pause) {
