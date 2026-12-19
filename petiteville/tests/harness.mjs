@@ -93,22 +93,42 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
   page.on('pageerror', e => errors.push(String(e.stack || e)));
   await page.addInitScript(INIT);
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  // durées réelles de chaque phase (affichées par smoke.mjs) pour repérer ce qui ralentit la CI
+  const timings = {};
+  let t0 = Date.now();
+  const lap = k => {
+    timings[k] = Date.now() - t0;
+    t0 = Date.now();
+  };
   await page.goto(url, { waitUntil: 'load' });
   for (let i = 0; i < 400 && !(await page.evaluate(() => !!window.__g)); i++)
     await page.evaluate(() => window.__adv(50));
   if (!(await page.evaluate(() => !!window.__g))) {
     errors.push("le jeu n'a pas démarré (window.__g absent)");
-    return { log: [], errors, page };
+    return { log: [], errors, page, timings };
   }
   // clics DOM (pas page.click) : sur les runners sans GPU, le compositeur peut bloquer les vérifications d'actionnabilité
+  // WebGL logiciel très lent (surtout en CI) : on ne dessine que la dernière image de chaque lot
+  const frames = n => page.evaluate(n => window.__frames(n, true), n);
   const click = sel => page.evaluate(sel => document.querySelector(sel).click(), sel);
+  lap('chargement');
   await click('#go');
-  const frames = n =>
-    page.evaluate(n => {
-      for (let i = 0; i < n; i++) window.__frame();
-    }, n);
-  const snap = tag =>
-    page.evaluate(tag => {
+  // fonctions installées dans la page : une action complète = un seul aller-retour Playwright (bien plus rapide en CI)
+  await page.evaluate(() => {
+    const r = window.__g.renderer,
+      render = r.render;
+    let draw = false;
+    r.render = function (...a) {
+      if (draw) return render.apply(this, a);
+    };
+    window.__frames = (n, drawLast = false) => {
+      for (let i = 0; i < n; i++) {
+        draw = drawLast && i === n - 1;
+        window.__frame();
+      }
+      draw = false;
+    };
+    window.__snap = tag => {
       const g = window.__g,
         P = g.player.position,
         r = x => Math.round(x * 1000) / 1000;
@@ -149,7 +169,9 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
         toast: txt('toast'),
         menu: document.getElementById('menu').hidden ? '' : txt('mtitle'),
       };
-    }, tag);
+    };
+  });
+  const snap = tag => page.evaluate(tag => window.__snap(tag), tag);
   const log = [];
   await frames(60);
   log.push(await snap('départ'));
@@ -186,25 +208,23 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
   await frames(10);
   log.push(await snap('tourne'));
   // capture best-effort : sur certains runners sans GPU, le compositeur ne rend jamais d'image (ce n'est pas une erreur du jeu)
+  lap('départ + marche');
   if (shot)
     await page
       .screenshot({ path: shot, timeout: 20000 })
       .catch(e => console.warn('Capture impossible :', e.message.split('\n')[0]));
+  lap('capture');
   await click('#emap');
   await frames(2);
   log.push(await snap('carte'));
   await click('#mcl');
   await frames(2);
   if (spots) {
-    // pas de rendu pendant la tournée des actions (WebGL logiciel trop lent) : seule la logique compte ici
-    await page.evaluate(() => {
-      const r = window.__g.renderer;
-      r.__render = r.render;
-      r.render = () => {};
-    });
+    // tournée des actions sans aucun rendu : seule la logique compte ici
     const N = await page.evaluate(() => window.__g.spots.length);
+    lap('carte');
     for (let i = 0; i < N; i++) {
-      const lab = await page.evaluate(i => {
+      const entry = await page.evaluate(i => {
         const g = window.__g,
           s = g.spots[i];
         if (!s) return null;
@@ -225,43 +245,33 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
         } catch (e) {
           (window.__errs ||= []).push('enter/exit: ' + e);
         }
-        return s.label;
-      }, i);
-      if (lab == null) continue;
-      await page.evaluate(() => window.__adv(300));
-      await frames(2);
-      await page.evaluate(i => {
-        const g = window.__g,
-          s = g.spots[i];
-        if (!s) return;
-        g.player.position.set(s.x, 0, s.z);
-      }, i);
-      await frames(2);
-      await page.evaluate(i => {
-        const g = window.__g,
-          s = g.spots[i];
-        if (!s) return;
+        const lab = s.label;
+        window.__adv(300);
+        window.__frames(2);
+        const s2 = g.spots[i];
+        if (s2) g.player.position.set(s2.x, 0, s2.z);
+        window.__frames(2);
+        const s3 = g.spots[i];
+        if (s3)
+          try {
+            s3.act();
+          } catch (e) {
+            (window.__errs ||= []).push(`act ${i} « ${s3.label} » : ` + (e.stack || e));
+          }
+        window.__frames(6);
+        const r = window.__snap(`spot ${i} · ${typeof lab === 'function' ? 'fn' : String(lab).slice(0, 40)}`);
         try {
-          s.act();
-        } catch (e) {
-          (window.__errs ||= []).push(`act ${i} « ${s.label} » : ` + (e.stack || e));
-        }
-      }, i);
-      await frames(6);
-      log.push(await snap(`spot ${i} · ${typeof lab === 'function' ? 'fn' : String(lab).slice(0, 40)}`));
-      await page.evaluate(() => {
-        try {
-          window.__g.closeMenu();
+          g.closeMenu();
         } catch (e) {}
-      });
+        return r;
+      }, i);
+      if (entry) log.push(entry);
     }
   }
-  await page.evaluate(() => {
-    const r = window.__g.renderer;
-    if (r.__render) r.render = r.__render;
-  });
+  lap('actions');
   await frames(30);
   log.push(await snap('fin'));
+  lap('fin');
   errors.push(...(await page.evaluate(() => window.__errs || [])));
-  return { log, errors, page };
+  return { log, errors, page, timings };
 }

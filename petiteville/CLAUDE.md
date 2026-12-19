@@ -151,6 +151,9 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
    (`spots[]`) et liste les erreurs JS. Capture : `/tmp/pv_smoke.png`.
    - `--json fichier.json` sauve le journal (argent, lieu, position, nb d'objets… après chaque action) : deux versions
      du code doivent donner le même journal (comparer avec `cmp`). `--url` pour viser un serveur déjà lancé (ex. `npm run dev`).
+   - Rapidité : le WebGL logiciel est très lent en CI, donc le harnais ne dessine que la dernière image de chaque lot
+     de `frames(n)` et aucune pendant les actions ; chaque action = un seul `page.evaluate`. Garder ces règles
+     (avant : 14 min en CI). Les durées par phase sont affichées à la fin du smoke.
    - Crochet de test : `window.__g` (scène, joueur, spots…) n'existe que si `window.__PV_TEST` est défini.
    - Pour placer la caméra dans une capture : `window.__cc=c=>{c.position.set(...);c.lookAt(...)}`.
 3. Regarder les captures (`/tmp/*.png`) avant d'annoncer qu'un visuel est réglé.
