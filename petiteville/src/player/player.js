@@ -105,7 +105,7 @@ export function standUp() {
   if (P.scr) P.scr.emissive.set(0);
   if (P.extra === 'gymbench' && gymFx.bar) gymFx.bar.position.set(P.back[0], 1.4, P.back[1] - 2.4);
   if (P.extra === 'swing') PV.player.rotation.x = 0;
-  if (P.extra === 'stade' || P.extra === 'arena') {
+  if (P.extra === 'stade' || P.extra === 'arena' || P.cam) {
     PV.CAMFN = null;
     PV.camYaw = PV.face;
   }

@@ -540,7 +540,7 @@ export function buildCity() {
   colliders.push(
     { x0: -360, x1: 500, z0: -178, z1: -165 },
     { x0: -500, x1: -360, z0: -178, z1: 59.5 },
-    { x0: -360, x1: -69, z0: 52, z1: 62 },
+    { x0: -360, x1: -272, z0: 52, z1: 62 }, // (plage ouverte de x=-272 à -69 : quai des croisières)
     { x0: 320, x1: 500, z0: -178, z1: 59.5 }, // limite est (après le Stade de la Baie)
     // (zone au nord du stade ouverte : Aréna Petiteville, x≈216-288, z≈-160..-88)
     { x0: 69, x1: 176.5, z0: -178, z1: -160.5 },
