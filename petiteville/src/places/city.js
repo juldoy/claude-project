@@ -541,7 +541,7 @@ export function buildCity() {
   });
   clouds.castShadow = false;
   colliders.push(
-    { x0: -700, x1: 500, z0: -178, z1: -165 },
+    { x0: -700, x1: -470, z0: -178, z1: -165 }, // (nord ouvert de x=-470 à 440 : route de l'aéroport, voir airport.js)
     { x0: -720, x1: -660, z0: -178, z1: 62 }, // limite ouest (après la ferme, x≈-570..-650)
     { x0: -660, x1: -272, z0: 52, z1: 62 }, // (plage ouverte de x=-272 à -69 : quai des croisières)
     { x0: 320, x1: 500, z0: -178, z1: 59.5 }, // limite est (après le Stade de la Baie)

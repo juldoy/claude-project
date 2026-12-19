@@ -748,3 +748,127 @@ h1 {
   color: var(--ink);
   z-index: 9;
 }
+
+/* ---------- panneau de pilotage (avion) ---------- */
+#fly[hidden] {
+  display: none;
+}
+#fhor {
+  position: fixed;
+  left: 50%;
+  top: 96px;
+  margin-left: -186px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  z-index: 4;
+  pointer-events: none;
+}
+#finst {
+  position: fixed;
+  left: 50%;
+  top: 100px;
+  margin-left: -106px;
+  width: 212px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(16, 34, 58, 0.82);
+  color: #fff;
+  font:
+    13px/1.35 'Nunito',
+    sans-serif;
+  z-index: 4;
+  pointer-events: none;
+}
+#finst b {
+  font:
+    18px 'Lilita One',
+    sans-serif;
+  color: #ffd23f;
+}
+#finst small {
+  opacity: 0.75;
+}
+#fwarn {
+  position: fixed;
+  left: 50%;
+  bottom: 136px;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: rgba(198, 40, 40, 0.9);
+  color: #fff;
+  font:
+    14px 'Lilita One',
+    sans-serif;
+  z-index: 4;
+  display: none;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#fthr {
+  position: fixed;
+  right: 18px;
+  bottom: 150px;
+  width: 58px;
+  height: 200px;
+  border-radius: 14px;
+  background: rgba(16, 34, 58, 0.75);
+  border: 2px solid #fff;
+  overflow: hidden;
+  z-index: 4;
+  touch-action: none;
+}
+#fthrf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: linear-gradient(0deg, #43a047, #fdd835, #ff7043);
+}
+#fthr span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  text-align: center;
+  color: #fff;
+  font:
+    14px 'Lilita One',
+    sans-serif;
+  text-shadow: 0 1px 2px #000;
+}
+#fflap,
+#fbrk,
+#fview {
+  position: fixed;
+  right: 86px;
+  width: 74px;
+  height: 46px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(16, 34, 58, 0.85);
+  color: #fff;
+  font:
+    13px 'Lilita One',
+    sans-serif;
+  z-index: 4;
+  touch-action: none;
+}
+#fview {
+  bottom: 254px;
+}
+#fflap {
+  bottom: 202px;
+}
+#fbrk {
+  bottom: 150px;
+  background: #c62828;
+}
+#fbrk.on {
+  background: #ff5252;
+}

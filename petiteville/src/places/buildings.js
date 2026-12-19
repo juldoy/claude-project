@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildAirport } from './airport.js';
 import { PV } from '../core/state.js';
 import { kaching, sizzle, tone } from '../audio.js';
 import { SKINS, gc, person, walkAnim } from '../characters.js';
@@ -887,6 +888,7 @@ export function buildPlaces() {
   buildSimulator();
   buildFantasia2();
   buildAquapark();
+  buildAirport();
   for (const k in insideAnims) {
     try {
       (insideAnims[k] || []).forEach(fn => fn(0));

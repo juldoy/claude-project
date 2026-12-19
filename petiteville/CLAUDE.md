@@ -114,6 +114,19 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     le vrai moteur (`buildPuttHoles(holes, y)`, `startGolf({holes,y,fee,end})`), surf au joystick (`crSurf`,
     `PV.pose.joy` = le joystick ne fait pas lever, `PV.pose.btn` = bouton d'action), glissade (`cslide` + `CAMFN`),
     piscines, écran géant, passerelle.
+  - Aéroport de Petiteville (`places/airport.js`, `AIR`) : loin au nord (route x=0 depuis la zone industrielle,
+    z -150 → -338), aérogare visitable (enregistrement, sécurité, carrousel, café, boutique, porte 3 = monter direct
+    dans un avion : `gateBoard`), tour de contrôle (radar qui liste les avions), hangar ouvert, piste 09-27
+    (x -400..400, z=-440, 30 m). Intérieurs dans `airportInteriors.js`. Zone nord fermée par des murs à x=-470/440 et z=-560
+    (le mur nord de la ville est ouvert de x=-470 à 440). Sol prolongé jusqu'à z=-950 et mer « infinie » autour de la carte
+    (`AIR.sea`, cachée à l'intérieur car les intérieurs sont à x ≥ 1000).
+    Avions pilotables (`vehicles/plane.js`, `PLANES`, `FLY`) : pose `'avion'` (`joy`, `cam`, `btn`) + `PV.CAMFN`
+    (poursuite / cockpit avec `camera.up` incliné / large ; jamais sous le sol ni dans un bâtiment). Physique dans
+    `vehicles/flightModel.js` (Cessna 172 : portance/traînée selon l'angle d'attaque, décrochage ~15°, hélice, stabilité,
+    roulette de nez, freins ; testable dans Node). Obstacles : grille de hauteurs `buildFlightGrid` (boîtes englobantes de
+    la scène, calculée au 1er embarquement ; `userData.noGrid` pour exclure un objet). Panneau `#fly` (horizon artificiel,
+    barre GAZ, volets, freins, vue). Clavier : WASD manche, R/F gaz, B freins, V volets, C vue, Z/X palonnier.
+    En sortant de l'avion : `endFlight()` remet brouillard, `camera.far`, `camera.up`.
   - Parc d'attractions Fantasia (en face de l'école ; `buildFantasia`, `buildFantasia2`) : montagne russe avec loop,
     grande roue, carrousel, tours de chute, chaises volantes, simulateur 4D, bateau pirate, tasses tournantes,
     autos tamponneuses, Mission Galactique (manège intérieur où on tire sur des cibles), jeux de toutous,

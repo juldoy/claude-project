@@ -26,6 +26,7 @@ import { init as player_emotes_1 } from './player/emotes.js';
 import { init as controls_1 } from './controls.js';
 import { init as loop_1 } from './loop.js';
 import { init as ui_map_1 } from './ui/map.js';
+import { init as vehicles_plane_1 } from './vehicles/plane.js';
 
 const boot = () => {
   const h = window.claude?.hot;
@@ -57,6 +58,7 @@ player_emotes_1();
 controls_1();
 loop_1();
 ui_map_1();
+vehicles_plane_1();
 Promise.race([document.fonts.load('76px "Lilita One"'), new Promise(r => setTimeout(r, 1500))])
   .catch(() => {})
   .then(boot);

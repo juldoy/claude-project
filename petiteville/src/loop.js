@@ -30,6 +30,8 @@ import { PIS, bpThrow, updateBeach, updatePartyIsland } from './places/islands.j
 import { CAS, golf, golfShoot, updateGolf } from './places/minigolf.js';
 import { updateOuest } from './places/ouest.js';
 import { updateAquapark } from './places/aquapark.js';
+import { updateAirport } from './places/airport.js';
+import { FLY, updatePlanes } from './vehicles/plane.js';
 import { updatePlaces } from './places/park.js';
 import { updateZoo } from './places/zoo.js';
 import { armMouth, ease, fxs, updateEat, updateParts } from './player/eat.js';
@@ -332,6 +334,8 @@ export function update(dt) {
   updatePark(dt);
   updateFantasia2(dt);
   updateAquapark(dt);
+  updateAirport();
+  updatePlanes(dt);
   updateRide();
   updatePartyIsland(dt);
   updateKids(dt);
@@ -1160,6 +1164,7 @@ export function start(d) {
       get CAMFN() {
         return PV.CAMFN;
       },
+      FLY,
     };
   loop();
 }
