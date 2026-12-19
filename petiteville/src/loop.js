@@ -17,7 +17,7 @@ import { APH, LH, ROOF, ball, beam, updateVolley, vHitT, vb } from './places/bea
 import { plook } from './places/buildings.js';
 import { updateCasino } from './places/casino.js';
 import { seatMenu, updateStadium } from './places/stadium.js';
-import { arenaCamClamp, arenaSeatMenu, updateArena } from './places/arena.js';
+import { arenaCamClamp, arenaSeatMenu, crowdAt, updateArena } from './places/arena.js';
 import { updateCruise } from './places/cruise.js';
 import { updateChocoOut } from './places/chocolaterie.js';
 import { B, buildCity, cars, coins, npcs, spots } from './places/city.js';
@@ -132,11 +132,21 @@ export function update(dt) {
           if (Math.abs(g.position.y - p.y) > 1.2) continue;
           if (Math.hypot(g.position.x - x, g.position.z - z) < 0.7) return n;
         }
-        return null;
+        return crowdAt(x, z);
       };
       const bumpN = n => {
         if (n && n.indoor) {
           indoorShove(n.indoor, dx, dz, mag);
+          return;
+        }
+        /* foule de l'aréna ou de la place du stade : bloque, sans tomber */
+        if (n && n.crowd) {
+          if (PV.t - PV.lastShoveMsg > 2.5) {
+            PV.lastShoveMsg = PV.t;
+            toast(
+              ['Pardon!', 'Hé, fais la file!', 'Oups, excuse!', 'Tasse-toi pas trop!'][Math.floor(Math.random() * 4)],
+            );
+          }
           return;
         }
         if (!n || PV.t - (n.shT || 0) < 0.45 || ['sit', 'lie', 'swim'].includes(n.mode)) return;
