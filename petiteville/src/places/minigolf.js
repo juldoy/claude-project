@@ -22,8 +22,8 @@ export const rectP = (x0, z0, x1, z1) => [
   [x1, z0],
   [x0, z0],
 ];
-export function buildMiniPutt(still) {
-  const turf = TM(
+export function puttTurf() {
+  return TM(
     tex((g, S) => {
       g.fillStyle = '#2e9d48';
       g.fillRect(0, 0, S, S);
@@ -33,6 +33,8 @@ export function buildMiniPutt(still) {
     'turf',
     { roughness: 0.95 },
   );
+}
+export function buildMiniPutt(still) {
   const area = new THREE.Mesh(new THREE.PlaneGeometry(34, 38), M(0x8bc34a, 1));
   area.rotation.x = -PI / 2;
   area.position.set(-46, 0.011, -46);
@@ -46,7 +48,25 @@ export function buildMiniPutt(still) {
   ])
     box(w, 0.03, d, 0, x, 0, z, { mat: TM(T.concrete(), 'cc'), ts: 3, shadow: false });
   box(23, 0.05, 2.4, 0, -18.5, 0, -43.5, { mat: TM(T.concrete(), 'cc'), ts: 3, shadow: false });
-  HOLES.forEach((H, k) => {
+  buildPuttHoles(HOLES, 0);
+  golf.mill = HOLES.find(H => H.millG).millG;
+  {
+    const kx = -31.5,
+      kz = -41.2;
+    box(3, 2.4, 2, 0xfff3e0, kx, 0, kz, { col: true });
+    const rf = box(3.6, 0.15, 2.6, 0x2e7d32, kx, 2.4, kz);
+    rf.rotation.z = 0.08;
+    const l = label('MINI-PUTT 9 TROUS', '#2e7d32', '#fff', 3.2, 0.6);
+    l.position.set(kx + 1.52, 1.9, kz);
+    l.rotation.y = PI / 2;
+    still(person(0x2e7d32, 0x263238, SKINS[2], 0x5a3a1a, true, { top: 't' }), 'idle', kx + 1.6, kz - 0.3, PI / 2);
+    spots.push({ x: kx + 2.4, z: kz, r: 1.4, where: -1, label: 'Jouer au mini-putt (5 $)', act: () => startGolf() });
+  }
+}
+/* construit les trous d'un parcours (plage ou bateau) ; y = hauteur du sol */
+export function buildPuttHoles(holes, y = 0) {
+  const turf = puttTurf();
+  holes.forEach((H, k) => {
     const [cx, cz] = H.c;
     H.segs2 = [];
     const sh = new THREE.Shape();
@@ -54,7 +74,7 @@ export function buildMiniPutt(still) {
     sh.closePath();
     const gm = new THREE.Mesh(new THREE.ShapeGeometry(sh), turf);
     gm.rotation.x = -PI / 2;
-    gm.position.set(cx, 0.03, cz);
+    gm.position.set(cx, y + 0.03, cz);
     gm.receiveShadow = true;
     scene.add(gm);
     const wallM = M([0xd32f2f, 0x1565c0, 0xf9a825][k % 3], 0.5);
@@ -62,7 +82,7 @@ export function buildMiniPutt(still) {
       H.segs2.push([x0, z0, x1, z1, th]);
       if (!vis) return;
       const L = Math.hypot(x1 - x0, z1 - z0),
-        w = box(L + th * 2, 0.2, th * 2, 0, cx + (x0 + x1) / 2, 0.03, cz + (z0 + z1) / 2, { mat: wallM });
+        w = box(L + th * 2, 0.2, th * 2, 0, cx + (x0 + x1) / 2, y + 0.03, cz + (z0 + z1) / 2, { mat: wallM });
       w.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
     };
     for (let i = 0; i < H.poly.length; i++) {
@@ -73,35 +93,35 @@ export function buildMiniPutt(still) {
     (H.segs || []).forEach(s => addSeg(...s));
     (H.bump || []).forEach(([x, z, r]) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.25, 20), M(0xffffff, 0.3));
-      m.position.set(cx + x, 0.15, cz + z);
+      m.position.set(cx + x, y + 0.15, cz + z);
       m.castShadow = true;
       scene.add(m);
       const rg = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04, 6, 20), M(0xe53935, 0.4));
       rg.rotation.x = PI / 2;
-      rg.position.set(cx + x, 0.2, cz + z);
+      rg.position.set(cx + x, y + 0.2, cz + z);
       scene.add(rg);
     });
     const cup = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), M(0x0b0b0b, 0.9));
     cup.rotation.x = -PI / 2;
-    cup.position.set(cx + H.cup[0], 0.035, cz + H.cup[1]);
+    cup.position.set(cx + H.cup[0], y + 0.035, cz + H.cup[1]);
     scene.add(cup);
     const pole = new THREE.Mesh(
       gc('fpole', () => new THREE.CylinderGeometry(0.015, 0.015, 1.2, 6)),
       M(0xeeeeee, 0.4),
     );
-    pole.position.set(cx + H.cup[0], 0.63, cz + H.cup[1]);
+    pole.position.set(cx + H.cup[0], y + 0.63, cz + H.cup[1]);
     scene.add(pole);
     const fl = label(String(k + 1), '#e53935', '#fff', 0.4, 0.28);
-    fl.position.set(cx + H.cup[0] + 0.21, 1.06, cz + H.cup[1]);
-    box(0.6, 0.01, 0.5, 0xa5d6a7, cx + H.tee[0], 0.03, cz + H.tee[1], { shadow: false });
+    fl.position.set(cx + H.cup[0] + 0.21, y + 1.06, cz + H.cup[1]);
+    box(0.6, 0.01, 0.5, 0xa5d6a7, cx + H.tee[0], y + 0.03, cz + H.tee[1], { shadow: false });
     const ex = Math.max(...H.poly.map(p => p[0])) + 0.9;
     const sg = label('TROU ' + (k + 1) + ' · PAR ' + H.par, '#1b5e20', '#fff', 1.6, 0.35);
-    sg.position.set(cx + ex, 0.75, cz + H.tee[1]);
+    sg.position.set(cx + ex, y + 0.75, cz + H.tee[1]);
     sg.rotation.y = -0.6;
-    box(0.06, 0.6, 0.06, 0x5d4037, cx + ex, 0, cz + H.tee[1] - 0.05);
+    box(0.06, 0.6, 0.06, 0x5d4037, cx + ex, y, cz + H.tee[1] - 0.05);
     if (H.mill) {
       const g = new THREE.Group();
-      g.position.set(cx, 0, cz - 0.25);
+      g.position.set(cx, y, cz - 0.25);
       scene.add(g);
       box(2.6, 1.6, 0.5, 0xfff8e1, 0, 0.03, 0, { parent: g });
       box(0.7, 0.5, 0.52, 0x111111, 0, 0.03, 0, { parent: g });
@@ -120,29 +140,19 @@ export function buildMiniPutt(still) {
         bl.add(p);
       }
       g.add(bl);
-      golf.mill = bl;
+      H.millG = bl;
       H.gate = [-0.35, 0.35, 0.35, 0.35, 0.08];
     }
     if (H.mover) {
-      golf.moverM = box(0.9, 0.25, 0.3, 0xff7043, cx, 0.03, cz);
+      golf.moverM = box(0.9, 0.25, 0.3, 0xff7043, cx, y + 0.03, cz);
     }
   });
-  {
-    const kx = -31.5,
-      kz = -41.2;
-    box(3, 2.4, 2, 0xfff3e0, kx, 0, kz, { col: true });
-    const rf = box(3.6, 0.15, 2.6, 0x2e7d32, kx, 2.4, kz);
-    rf.rotation.z = 0.08;
-    const l = label('MINI-PUTT 9 TROUS', '#2e7d32', '#fff', 3.2, 0.6);
-    l.position.set(kx + 1.52, 1.9, kz);
-    l.rotation.y = PI / 2;
-    still(person(0x2e7d32, 0x263238, SKINS[2], 0x5a3a1a, true, { top: 't' }), 'idle', kx + 1.6, kz - 0.3, PI / 2);
-    spots.push({ x: kx + 2.4, z: kz, r: 1.4, where: -1, label: 'Jouer au mini-putt (5 $)', act: startGolf });
-  }
 }
-export function startGolf() {
-  if (PV.money < 5) return toast('Il te faut 5 $.');
-  PV.money -= 5;
+export function startGolf(C) {
+  C = C || { holes: HOLES, y: 0, fee: 5, end: [-28.6, -41.2, -PI / 2] };
+  if (PV.money < C.fee) return toast('Il te faut ' + C.fee + ' $.');
+  PV.money -= C.fee;
+  golf.C = C;
   hud();
   endEmote();
   golf.on = true;
@@ -174,7 +184,7 @@ export function startGolf() {
   toast('Vise avec le joystick, frappe avec le bouton orange!');
 }
 export function golfHole(h) {
-  const H = HOLES[h];
+  const H = golf.C.holes[h];
   golf.h = h;
   golf.st = 0;
   golf.sunk = 0;
@@ -192,15 +202,16 @@ export function endGolf(final) {
   const { arms } = PV.player.userData;
   arms[0].rotation.set(0, 0, -0.08);
   arms[1].rotation.set(0, 0, 0.08);
-  PV.player.position.set(-28.6, 0, -41.2);
-  PV.player.position.y = 0;
-  PV.face = -PI / 2;
+  const E = golf.C.end;
+  PV.player.position.set(E[0], golf.C.y, E[1]);
+  PV.face = E[2];
   hud();
   if (final) {
-    const tot = golf.sc.reduce((a, b) => a + b, 0),
+    const HOLES = golf.C.holes,
+      tot = golf.sc.reduce((a, b) => a + b, 0),
       par = HOLES.reduce((a, b) => a + b.par, 0),
       d = tot - par,
-      rew = d < 0 ? 25 : d === 0 ? 12 : d <= 3 ? 5 : 0;
+      rew = !golf.C.fee ? 0 : d < 0 ? 25 : d === 0 ? 12 : d <= 3 ? 5 : 0;
     PV.money += rew;
     hud();
     if (rew) kaching();
@@ -273,7 +284,8 @@ export function updateGolf(dt) {
   const mx = Math.sin(PV.t * 1.6) * 0.8;
   if (golf.moverM) golf.moverM.position.x = HOLES[5].c[0] + mx;
   if (!golf.on) return;
-  const H = HOLES[golf.h],
+  const H = golf.C.holes[golf.h],
+    gy = golf.C.y,
     [cx, cz] = H.c,
     b = golf.ball,
     { arms } = PV.player.userData;
@@ -285,7 +297,7 @@ export function updateGolf(dt) {
       b.z += b.vz * h;
       const segs = H.segs2.slice();
       if (H.gate) {
-        const a = ((golf.mill.rotation.z % (PI / 2)) + PI / 2) % (PI / 2);
+        const a = (((H.millG || golf.mill).rotation.z % (PI / 2)) + PI / 2) % (PI / 2);
         if (a < 0.35 || a > PI / 2 - 0.35) segs.push(H.gate);
       }
       if (H.mover) segs.push([mx - 0.45, 0, mx + 0.45, 0, 0.15]);
@@ -326,7 +338,7 @@ export function updateGolf(dt) {
     }
   }
   if (golf.sunk) {
-    golf.bm.position.set(cx + b.x, 0.12 - Math.min(0.2, (PV.t - golf.sunk) * 0.6), cz + b.z);
+    golf.bm.position.set(cx + b.x, gy + 0.12 - Math.min(0.2, (PV.t - golf.sunk) * 0.6), cz + b.z);
     if (PV.t - golf.sunk > 1.6 && golf.sc[golf.h] == null) {
       golf.sc[golf.h] = golf.st;
       const d = golf.st - H.par;
@@ -341,20 +353,20 @@ export function updateGolf(dt) {
       );
       setTimeout(nextHole, 1200);
     }
-  } else golf.bm.position.set(cx + b.x, 0.12, cz + b.z);
+  } else golf.bm.position.set(cx + b.x, gy + 0.12, cz + b.z);
   if (!golf.mov && !golf.sunk) {
     golf.aim -= (jx + ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0))) * dt * 1.6;
   }
   const pw = 0.5 - 0.5 * Math.cos(PV.t * 2.6);
   $('gfill').style.width = (pw * 100).toFixed(0) + '%';
   golf.arrow.visible = !golf.mov && !golf.sunk;
-  golf.arrow.position.set(cx + b.x, 0.06, cz + b.z);
+  golf.arrow.position.set(cx + b.x, gy + 0.06, cz + b.z);
   golf.arrow.rotation.y = golf.aim;
   golf.arrow.scale.z = 0.4 + pw * 1.6;
   golf.arrow.material.color.setHSL(0.33 - pw * 0.33, 1, 0.5);
   if (!golf.mov) {
     const g = golf.aim - PI / 2;
-    PV.player.position.set(cx + b.x - Math.sin(g) * 0.55, 0.03, cz + b.z - Math.cos(g) * 0.55);
+    PV.player.position.set(cx + b.x - Math.sin(g) * 0.55, gy + 0.03, cz + b.z - Math.cos(g) * 0.55);
     PV.face = g;
   }
   PV.player.rotation.y = PV.face;
@@ -367,7 +379,7 @@ export function updateGolf(dt) {
 }
 export function nextHole() {
   if (!golf.on) return;
-  if (golf.h < 8) golfHole(golf.h + 1);
+  if (golf.h < golf.C.holes.length - 1) golfHole(golf.h + 1);
   else endGolf(true);
 }
 
@@ -488,5 +500,6 @@ export function init() {
     swing: -9,
     mill: null,
     moverM: null,
+    C: null,
   };
 }

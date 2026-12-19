@@ -16,6 +16,7 @@ import { arenaBlocked } from './places/arena.js';
 export function blocked(x, z, r, skip, py) {
   for (const c of colliders) {
     if ((c.tower && PV.roof) || (c.roofOnly && !PV.roof)) continue;
+    if (c.fl !== undefined && c.fl !== PV.inside) continue; /* collisions d'un seul intérieur (ponts du navire) */
     if (py !== undefined && c.h !== undefined && py >= c.h - 0.08) continue;
     const cx = Math.max(c.x0, Math.min(x, c.x1)),
       cz = Math.max(c.z0, Math.min(z, c.z1)),

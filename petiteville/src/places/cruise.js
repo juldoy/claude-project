@@ -2,51 +2,55 @@ import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { noise, tone } from '../audio.js';
 import { SKINS, person } from '../characters.js';
-import { PI, SKY, scene, sky } from '../core/engine.js';
+import { PI, scene } from '../core/engine.js';
 import { M, T, TM, box, colliders, emit, label, speck, tex } from '../core/textures.js';
+import { insideAnims } from './buildings.js';
 import { panel } from './casino.js';
 import { B, npcs, spots } from './city.js';
 import { buildCruiseDecks } from './cruiseDecks.js';
+import { updateDuel } from './cruisePiano.js';
 import { buildCruiseTop } from './cruiseTop.js';
 import { exitTo, fade, setIndoor } from './doors.js';
 import { mapLabels } from './zoo.js';
 import { endEmote } from '../player/emotes.js';
-import { standUp } from '../player/player.js';
+import { setPose, standUp } from '../player/player.js';
 import { docks, startDive } from '../player/swim.js';
 import { hud, toast } from '../ui/hud.js';
 import { closeMenu } from '../ui/menus.js';
 import { seaBlocks } from '../vehicles/boats.js';
 import { propPole } from '../world/props.js';
 
-/* ---------- QUAI DES CROISIÈRES et bateau de croisière « Étoile Boréale » (sud-ouest de la plage) ----------
-   Le navire est amarré à l'ouest du quai, proue vers le large (sud). Ses 4 ponts sont des intérieurs (shell)
-   reliés par l'ascenseur : 1 Cabines, 2 Promenade (entrée), 3 Divertissement, 4 Pont soleil (à ciel ouvert). */
+/* ---------- QUAI DES CROISIÈRES et navire « Étoile Boréale » (sud-ouest de la plage) ----------
+   Les 4 ponts sont de vrais étages DANS le navire (on voit la ville et la mer) : chaque pont est un intérieur
+   (PV.inside) placé au-dessus de la coque, plancher à `fy` (PV.deckY). Ses collisions ne valent que pour lui (c.fl),
+   la caméra reste à hauteur d'épaule et ne traverse pas les murs (crCam). Proue vers le large (+z). */
 export const CRUISE = {
   decks: [],
-  top: -1,
+  det: [],
+  cams: {},
+  fys: [7, 10.4, 13.8, 17.2],
   sx: -236,
-  z0: 68,
-  z1: 196,
+  cz: 106,
+  z0: 66,
+  z1: 170,
   px0: -218,
   px1: -198,
   pz0: 57,
   pz1: 172,
-  gx: -216.4,
-  gz: 118,
+  gz: 124,
   scr: null,
   scrT: 0,
   vid: 0,
   vid0: 0,
-  sea: null,
-  sky: false,
-  glass: null,
-  seaMat: null,
   py: 0,
+  glass: null,
+  shellG: null,
+  amb: null,
 };
 export const CR_DECKS = [
-  ['Pont 1 · Cabines', 'corridors, cabines et suite royale'],
+  ['Pont 1 · Cabines', 'cabines avec balcon, suite royale'],
   ['Pont 2 · Promenade', 'réception, boutiques, salle à manger'],
-  ['Pont 3 · Divertissement', 'spectacle, piano duel, bars, restos'],
+  ['Pont 3 · Divertissement', 'spectacle, piano duel, bar, restos'],
   ['Pont 4 · Pont soleil', 'piscines, glissade, écran géant, surf, mini-putt, passerelle'],
 ];
 export const CR_VIDS = [
@@ -63,16 +67,160 @@ export function shipHorn() {
   tone(110, 2.4, 0, 'sawtooth', 0.14);
   tone(146.8, 2.4, 0, 'square', 0.04);
 }
-/* aller à un pont (n = 0..3), position locale (x, z) dans l'intérieur */
-export function cruiseGo(n, x = 0, z = 44, yaw = PI) {
-  const i = CRUISE.decks[n];
+/* ---------- un pont : plancher, groupe de détails, outils de construction en coordonnées locales ---------- */
+export function crDeck(n, W, D, floorMat, open = false) {
+  const C = CRUISE,
+    i = B.length,
+    fy = C.fys[n],
+    X = C.sx,
+    Z = C.cz;
+  B.push({
+    n: 'Étoile Boréale · ' + CR_DECKS[n][0],
+    k: 'cruise',
+    ox: X,
+    oz: Z,
+    W,
+    D,
+    fy,
+    open,
+    exitZ: 1e9,
+    camWant: (want, tx, tz) => crCam(i, want, tx, tz),
+  });
+  C.decks[n] = i;
+  PV.curWhere = i;
+  const det = new THREE.Group();
+  scene.add(det);
+  C.det[n] = det;
+  const c0 = colliders.length;
+  const f = (w, hh, d, c, dx, dz, y = 0, col = true, o = {}) =>
+    box(w, hh, d, c, X + dx, fy + y, Z + dz, Object.assign({ col, parent: det, shadow: false }, o));
+  const spot = (dx, dz, lb, act, r = 1) => spots.push({ x: X + dx, z: Z + dz, r, where: i, label: lb, act });
+  const seat = (dx, dz, rot, hh, back, lb = "S'asseoir", extra = 'chair') =>
+    spot(dx, dz, lb, () => setPose('sit', X + dx, Z + dz, rot, extra, [X + back[0], Z + back[1]], fy + hh), 0.8);
+  const npc = (dx, dz, rot, o = {}, fem = false, shirt = 0x3b6ea5, pants = 0x2c3e50) => {
+    const k = Math.abs(Math.round(dx * 3 + dz * 7));
+    const p = person(shirt, pants, SKINS[k % 5], [0x2a1a10, 0x8a5a2b, 0x111111, 0xc9a55a][k % 4], fem, o);
+    p.position.set(X + dx, fy, Z + dz);
+    p.rotation.y = rot;
+    scene.remove(p);
+    det.add(p);
+    return p;
+  };
+  const sit = (dx, dz, rot, o, fem, shirt, pants, sh = 0.47) => {
+    const p = npc(dx, dz, rot, o, fem, shirt, pants);
+    p.userData.legs.forEach(l => (l.rotation.x = -PI / 2));
+    p.position.y = fy + sh - 0.8 * p.userData.hs;
+    return p;
+  };
+  const mesh = (geo, mat, dx, y, dz) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(X + dx, fy + y, Z + dz);
+    det.add(m);
+    return m;
+  };
+  const lab = (txt, bg, fg, w, h, dx, y, dz, ry = 0) => {
+    const l = label(txt, bg, fg, w, h, det);
+    l.position.set(X + dx, fy + y, Z + dz);
+    l.rotation.y = ry;
+    return l;
+  };
+  insideAnims[i] = [];
+  box(W, 0.2, D, 0, X, fy - 0.17, Z, { mat: floorMat, parent: C.shellG, shadow: false, ts: 2 });
+  /* ascenseurs (mur arrière, z = -D/2) */
+  if (!open) {
+    for (const x of [-1.6, 1.6]) {
+      f(2.4, 2.8, 0.3, 0xb0bec5, x, -D / 2 + 0.15, 0, true);
+      f(0.95, 2.2, 0.04, 0xd4af37, x - 0.5, -D / 2 + 0.32, 0, false);
+      f(0.95, 2.2, 0.04, 0xd4af37, x + 0.5, -D / 2 + 0.32, 0, false);
+    }
+    lab('ASCENSEURS · ' + CR_DECKS[n][0].toUpperCase(), '#0d1b3d', '#f2c27b', 4.2, 0.42, 0, 2.6, -D / 2 + 0.33);
+    spot(0, -D / 2 + 1.6, "Prendre l'ascenseur", cruiseLift, 1.4);
+  }
+  return {
+    i,
+    n,
+    X,
+    Z,
+    fy,
+    W,
+    D,
+    det,
+    f,
+    spot,
+    seat,
+    npc,
+    sit,
+    mesh,
+    lab,
+    c0,
+    anim: fn => insideAnims[i].push(fn),
+    spotsFrom: k => spots.slice(k),
+  };
+}
+/* fin d'un pont : ses collisions ne valent que pour lui, hauteurs relatives au plancher ; murs pour la caméra */
+export function crDeckDone(S) {
+  for (let k = S.c0; k < colliders.length; k++) {
+    const c = colliders[k];
+    c.fl = S.i;
+    if (c.h !== undefined && c.h < 50) c.h -= S.fy;
+  }
+  CRUISE.cams[S.i] = colliders.slice(S.c0).filter(c => c.h === undefined || c.h > 1.9);
+  PV.curWhere = -1;
+}
+/* entrée d'un segment (x0,z0)+t(dx,dz) dans une boîte ; 1 si aucune */
+export function segBox(x0, z0, dx, dz, bx0, bx1, bz0, bz1) {
+  if (x0 > bx0 && x0 < bx1 && z0 > bz0 && z0 < bz1) return 1;
+  let t0 = 0,
+    t1 = 1;
+  for (const [p, d, lo, hi] of [
+    [x0, dx, bx0, bx1],
+    [z0, dz, bz0, bz1],
+  ]) {
+    if (Math.abs(d) < 1e-9) {
+      if (p < lo || p > hi) return 1;
+    } else {
+      let a = (lo - p) / d,
+        b = (hi - p) / d;
+      if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a);
+      t1 = Math.min(t1, b);
+      if (t0 > t1) return 1;
+    }
+  }
+  return t0;
+}
+/* caméra des ponts : derrière l'épaule, sous le plafond, raccourcie devant un mur */
+export function crCam(i, want, tx, tz) {
+  const b = B[i],
+    d = b.open ? 6.2 : 3.7,
+    h = b.open ? 3.3 : 2.15,
+    dx = -Math.sin(PV.camYaw) * d,
+    dz = -Math.cos(PV.camYaw) * d;
+  let t = 1;
+  for (const c of CRUISE.cams[i] || [])
+    t = Math.min(t, segBox(tx, tz, dx, dz, c.x0 - 0.2, c.x1 + 0.2, c.z0 - 0.2, c.z1 + 0.2));
+  const k = Math.max(0.12, t - 0.04);
+  want.set(tx + dx * k, 0, tz + dz * k);
+  if (!b.open) {
+    want.x = Math.max(b.ox - b.W / 2 + 0.3, Math.min(b.ox + b.W / 2 - 0.3, want.x));
+    want.z = Math.max(b.oz - b.D / 2 + 0.3, Math.min(b.oz + b.D / 2 - 0.3, want.z));
+  }
+  /* plus la caméra est près, plus elle descend vers la hauteur des yeux (pas de vue plongeante) */
+  const kk = Math.hypot(want.x - tx, want.z - tz) / d;
+  want.y = b.fy + 1.45 + (h - 1.45) * Math.min(1, kk * 1.2);
+}
+/* aller à un pont (n = 0..3), position locale (dx, dz) */
+export function cruiseGo(n, dx = 0, dz, yaw = 0) {
+  const i = CRUISE.decks[n],
+    b = B[i];
   fade(() => {
     standUp();
     endEmote();
     PV.roof = false;
     PV.inside = i;
-    setIndoor(true);
-    PV.player.position.set(B[i].ox + x, 0, z);
+    PV.deckY = b.fy;
+    setIndoor(false);
+    PV.player.position.set(b.ox + dx, b.fy, b.oz + (dz ?? -b.D / 2 + 2.6));
     PV.face = yaw;
     PV.camYaw = yaw;
     hud();
@@ -98,11 +246,12 @@ export function cruiseLift() {
 }
 export function leaveShip() {
   exitTo(CRUISE.decks.includes(PV.inside) ? PV.inside : CRUISE.decks[1]);
+  PV.deckY = 0;
   toast('Bon retour sur le quai!');
 }
 export function boardShip() {
   shipHorn();
-  cruiseGo(1, 13, 30, -PI / 2);
+  cruiseGo(1, 8, CRUISE.gz - CRUISE.cz, -PI / 2);
   toast("Bienvenue à bord de l'Étoile Boréale!");
 }
 /* ---------- écran géant : une suite de vidéos dessinées dans un canvas ---------- */
@@ -286,12 +435,19 @@ export function cruiseScreenMat() {
   }
   return CRUISE.scr.mat;
 }
-/* ---------- extérieur : plage prolongée, quai, navire ---------- */
+/* ---------- extérieur : plage prolongée, quai, tour d'embarquement, coque ---------- */
 export function buildCruise() {
   const cw = PV.curWhere;
   PV.curWhere = -1;
   const C = CRUISE;
-  /* plage prolongée vers l'ouest (jusqu'au quai et au-delà) */
+  C.glass = new THREE.MeshStandardMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.3, roughness: 0.05 });
+  C.shellG = new THREE.Group();
+  scene.add(C.shellG);
+  /* éclairage d'appoint des ponts fermés (allumé seulement quand on y est) */
+  C.amb = new THREE.AmbientLight(0xfff4e0, 0.55);
+  C.amb.visible = false;
+  scene.add(C.amb);
+  /* plage prolongée vers l'ouest */
   const sandT = tex((g, S) => {
     g.fillStyle = '#e6d3a3';
     g.fillRect(0, 0, S, S);
@@ -311,14 +467,13 @@ export function buildCruise() {
     [-238, 50, 0xab47bc],
     [-256, 47, 0x66bb6a],
   ]) {
-    const pole = box(0.08, 2.4, 0.08, 0xeeeeee, x, 0, z, { shadow: false });
-    pole.castShadow = false;
+    box(0.08, 2.4, 0.08, 0xeeeeee, x, 0, z, { shadow: false });
     const top = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.6, 10), M(c, 0.7));
     top.position.set(x, 2.5, z);
     scene.add(top);
     box(1.1, 0.02, 2, c, x + 1.3, 0.03, z + 0.4, { shadow: false });
   }
-  /* le quai : grande jetée de béton, dessus à y=0.55 (même hauteur que le quai du centre) */
+  /* le quai (dessus à y = 0,55) */
   const qx = (C.px0 + C.px1) / 2,
     qw = C.px1 - C.px0,
     ql = C.pz1 - C.pz0 + 1,
@@ -339,11 +494,11 @@ export function buildCruise() {
   }
   for (let z = C.pz0 + 12; z < C.pz1; z += 22)
     for (const x of [C.px0 + 2.2, C.px1 - 1]) {
+      if (Math.abs(z - C.gz) < 5) continue;
       const lm = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), emit(0xfff3c4));
       lm.position.y = 5;
       propPole(x, z, 5, 0x263238, lm);
     }
-  /* arche d'entrée */
   {
     const g = new THREE.Group();
     g.position.set(qx, 0, C.pz0 + 1.5);
@@ -364,35 +519,32 @@ export function buildCruise() {
       l.rotation.y = r;
     }
   }
-  /* billetterie (comptoir) et bancs */
+  /* billetterie (comptoir), bancs, passagers avec valises */
   box(3.4, 2.6, 2.4, 0xfafafa, C.px1 - 3, 0.55, 72, { col: true });
   box(3.8, 0.2, 2.8, 0x0d47a1, C.px1 - 3, 3.15, 72);
   {
     const l = label('BILLETTERIE', '#0d47a1', '#fff', 3, 0.6);
     l.position.set(C.px1 - 3, 2.6, 70.78);
     l.rotation.y = PI;
-  }
-  {
     const s = person(0x0d47a1, 0x263238, SKINS[2], 0x3b2a1a, true, { top: 'long' });
     s.position.set(C.px1 - 3, 0.55, 69.9);
     s.rotation.y = PI;
     npcs.push({ g: s, mode: 'idle', home: [C.px1 - 3, 69.9, PI, 0.55], ph: 1, gy: 0.55 });
   }
   spots.push({ x: C.px1 - 3, z: 68.8, r: 1.4, where: -1, label: 'Billetterie · infos croisière', act: cruiseInfo });
-  for (const z of [84, 100, 136, 152]) {
+  for (const z of [84, 100, 146, 160]) {
     box(2.6, 0.12, 0.7, 0x8d6e63, C.px1 - 1.6, 1.0, z, { col: true });
     box(2.6, 0.5, 0.1, 0x8d6e63, C.px1 - 1.6, 1.12, z + 0.32);
   }
-  /* passagers qui attendent sur le quai, avec leurs valises */
   const shirts = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa, 0xff7043, 0x00897b];
   [
     [-212, 96, 0, 'chat'],
     [-211, 97.2, PI, 'chat'],
     [-205, 110, -PI / 2, 'idle'],
-    [-210, 126, PI / 2, 'idle'],
+    [-209, 132, PI / 2, 'idle'],
     [-203, 140, 0, 'chat'],
     [-203, 141.2, PI, 'chat'],
-    [-214, 150, PI / 2, 'idle'],
+    [-214, 152, PI / 2, 'idle'],
   ].forEach(([x, z, r, mode], k) => {
     const g = person(
       shirts[k],
@@ -406,47 +558,47 @@ export function buildCruise() {
     npcs.push({ g, mode, home: [x, z, r, 0.55], ph: k * 0.9, gy: 0.55 });
     box(0.45, 0.6, 0.25, [0x6a1b9a, 0x37474f, 0xc62828, 0x1565c0][k % 4], x + 0.6, 0.55, z + 0.3, { shadow: false });
   });
-  /* passerelle d'embarquement couverte */
+  /* tour d'embarquement (comptoir/guichet) + passerelle couverte jusqu'au pont 2 */
   {
-    const len = C.px0 - (C.sx + 14) + 0.6,
-      gx = (C.px0 + C.sx + 14) / 2;
-    const deck = box(len, 0.14, 1.8, 0xb0bec5, gx, 1.6, C.gz);
-    deck.rotation.z = -0.32;
-    const roof = box(len, 0.08, 2.1, 0x0d47a1, gx, 3.9, C.gz);
-    roof.rotation.z = -0.32;
-    for (const s of [-1, 1]) {
-      const w = box(len, 1.2, 0.05, 0, gx, 2.2, C.gz + s * 0.95, {
-        mat: new THREE.MeshStandardMaterial({ color: 0x90caf9, transparent: true, opacity: 0.45 }),
-        shadow: false,
-      });
-      w.rotation.z = -0.32;
-    }
+    const tx = C.px0 + 2.1,
+      y2 = C.fys[1];
+    box(4, y2 + 2.9, 5, 0xfafafa, tx, 0.55, C.gz, { col: true });
+    box(4.06, y2 + 1.2, 0.1, 0, tx, 1.2, C.gz + 2.52, { mat: C.glass, shadow: false });
+    box(4.4, 0.3, 5.4, 0x0d47a1, tx, y2 + 3.45, C.gz);
+    const l = label('EMBARQUEMENT', '#0d47a1', '#ffffff', 3.6, 0.7);
+    l.position.set(tx + 2.03, 3.6, C.gz);
+    l.rotation.y = PI / 2;
+    box(0.1, 2.3, 1.4, 0x37474f, tx + 2.02, 0.55, C.gz);
+    const bx0 = C.sx + 11,
+      bx1 = tx - 2;
+    box(bx1 - bx0, 0.2, 2.2, 0xb0bec5, (bx0 + bx1) / 2, y2 - 0.2, C.gz);
+    box(bx1 - bx0, 2.6, 2.2, 0, (bx0 + bx1) / 2, y2, C.gz, { mat: C.glass, shadow: false });
+    box(bx1 - bx0 + 0.2, 0.15, 2.5, 0x0d47a1, (bx0 + bx1) / 2, y2 + 2.6, C.gz);
+    spots.push({ x: tx + 2.8, z: C.gz, r: 1.6, where: -1, label: "Monter à bord de l'Étoile Boréale", act: boardShip });
   }
-  spots.push({ x: C.gx, z: C.gz, r: 1.6, where: -1, label: "Monter à bord de l'Étoile Boréale", act: boardShip });
   spots.push({ x: qx, z: C.pz1 - 0.8, r: 1.3, where: -1, label: 'Plonger du quai', act: startDive });
   docks.push({ x0: C.px0, x1: C.px1, z0: C.pz0, z1: C.pz1 + 0.4 });
   seaBlocks.push(
     { x0: C.px0 - 0.6, x1: C.px1 + 0.6, z0: 0, z1: C.pz1 + 0.8 },
     { x0: C.sx - 14.5, x1: C.sx + 14.5, z0: C.z0 - 0.5, z1: C.z1 + 0.5 },
   );
-  colliders.push({ x0: C.sx - 14, x1: C.sx + 14, z0: C.z0, z1: C.z1 - 12, h: 99 });
-  colliders.push({ x0: C.sx - 7, x1: C.sx + 7, z0: C.z1 - 12, z1: C.z1 - 2, h: 99 });
+  colliders.push({ x0: C.sx - 14, x1: C.sx + 14, z0: C.z0, z1: C.z1 - 14, h: 99, fl: -1 });
+  colliders.push({ x0: C.sx - 7, x1: C.sx + 7, z0: C.z1 - 14, z1: C.z1 - 2, h: 99, fl: -1 });
   mapLabels.push({ n: 'Quai des croisières', door: { x: qx, z: C.pz0 + 2 } });
-  mapLabels.push({ n: 'Bateau de croisière', door: { x: C.gx, z: C.gz } });
+  mapLabels.push({ n: 'Bateau de croisière', door: { x: C.px0 + 4.5, z: C.gz } });
   buildShipHull();
   buildCruiseDecks();
   buildCruiseTop();
   for (const i of C.decks) {
-    B[i].exitZ = 99;
-    B[i].door = { x: C.gx, z: C.gz, nx: 1, nz: 0 };
-    B[i].exit = [C.gx + 1.4, C.gz, PI / 2, PI / 2];
+    B[i].door = { x: C.px0 + 4.5, z: C.gz, nx: 1, nz: 0 };
+    B[i].exit = [C.px0 + 5, C.gz, PI / 2, PI / 2];
   }
   PV.curWhere = cw;
 }
 export function cruiseInfo() {
   panel(
     'Étoile Boréale · croisière',
-    '<p>Embarquement par la passerelle couverte. 4 ponts reliés par les ascenseurs :</p><div class="gbtns">' +
+    '<p>Embarquement par la tour bleue, au milieu du quai. 4 ponts reliés par les ascenseurs :</p><div class="gbtns">' +
       CR_DECKS.map(([n, d]) => `<button data-a="x"><b>${n}</b><br>${d}</button>`).join('') +
       '<button data-a="p"><b>Photo souvenir devant le navire</b></button></div>',
     a => {
@@ -458,7 +610,7 @@ export function cruiseInfo() {
     },
   );
 }
-/* coque, superstructure, piscines, glissade, cheminée : vus du quai et de la mer */
+/* coque (sous les ponts), pont avant, hublots, canots, nom */
 export function buildShipHull() {
   const C = CRUISE,
     zc = (C.z0 + C.z1) / 2,
@@ -477,7 +629,7 @@ export function buildShipHull() {
     return s;
   };
   const hull = (b, y0, y1, c, sc = 1) => {
-    const ge = new THREE.ExtrudeGeometry(plan(b * sc, hl * sc, 34), { depth: y1 - y0, bevelEnabled: false });
+    const ge = new THREE.ExtrudeGeometry(plan(b * sc, hl * sc, 28), { depth: y1 - y0, bevelEnabled: false });
     ge.rotateX(PI / 2);
     ge.translate(0, y1, 0);
     const m = new THREE.Mesh(ge, M(c, 0.6));
@@ -486,127 +638,70 @@ export function buildShipHull() {
     g.add(m);
     return m;
   };
-  hull(14, -3, 7, 0x0d1b3d);
+  hull(14, -3, 5.2, 0x0d1b3d);
   hull(14, -0.2, 0.6, 0xb71c1c, 1.004);
-  hull(14, 7, 13, 0xf5f5f5);
-  hull(14, 7, 7.5, 0xffc107, 1.003);
-  /* hublots */
+  hull(14, 5.2, 7, 0xf5f5f5);
+  hull(14, 5.2, 5.45, 0xffc107, 1.003);
+  {
+    const dk = new THREE.Mesh(new THREE.ShapeGeometry(plan(13.7, hl - 0.3, 27.5)), TM(T.wood(0x9c7a55), 'crdeck'));
+    dk.rotation.x = -PI / 2;
+    dk.position.y = 7.02;
+    dk.scale.set(1, -1, 1);
+    dk.receiveShadow = true;
+    g.add(dk);
+  }
   const port = tex((gg, S) => {
-    gg.fillStyle = '#f5f5f5';
+    gg.fillStyle = '#0d1b3d';
     gg.fillRect(0, 0, S, S);
-    gg.fillStyle = '#1a2f4a';
-    for (const y of [0.3, 0.72]) {
-      gg.beginPath();
-      gg.arc(S / 2, S * y, S * 0.12, 0, PI * 2);
-      gg.fill();
-    }
-  }, 64);
-  port.repeat.set(40, 1);
+    gg.fillStyle = '#9fb8d4';
+    gg.beginPath();
+    gg.arc(S / 2, S / 2, S * 0.22, 0, PI * 2);
+    gg.fill();
+  }, 32);
+  port.repeat.set(36, 1);
   for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(100, 4.2), new THREE.MeshStandardMaterial({ map: port }));
-    p.position.set(s * 14.03, 10.2, -10);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(72, 1.4), new THREE.MeshStandardMaterial({ map: port }));
+    p.position.set(s * 14.03, 3.4, -10);
     p.rotation.y = (s * PI) / 2;
     g.add(p);
-    const l = label('ÉTOILE BORÉALE', '#0d1b3d', '#ffffff', 18, 2.4, g);
-    l.position.set(s * 14.05, 4.2, 26);
+    const l = label('ÉTOILE BORÉALE', '#0d1b3d', '#ffffff', 20, 2.6, g);
+    l.position.set(s * 14.05, 1.4, 30);
     l.rotation.y = (s * PI) / 2;
-  }
-  /* superstructure : 4 ponts de balcons */
-  const balc = tex((gg, S) => {
-    gg.fillStyle = '#fafafa';
-    gg.fillRect(0, 0, S, S);
-    gg.fillStyle = '#5c8fb8';
-    gg.fillRect(S * 0.08, S * 0.12, S * 0.84, S * 0.62);
-    gg.fillStyle = 'rgba(255,255,255,.35)';
-    gg.fillRect(S * 0.08, S * 0.12, S * 0.2, S * 0.62);
-    gg.fillStyle = '#cfd8dc';
-    gg.fillRect(0, S * 0.74, S, S * 0.05);
-    gg.fillRect(0, S * 0.9, S, S * 0.04);
-  }, 64);
-  const bm = new THREE.MeshStandardMaterial({ map: balc, roughness: 0.5 });
-  for (let k = 0; k < 4; k++) {
-    const w = 27 - k * 1.2,
-      zb = -hl + 3 + k * 1.5,
-      zf = hl - 30 - k * 4;
-    const m = box(w, 3.2, zf - zb, 0, 0, 13 + k * 3.2, (zb + zf) / 2, { parent: g, mat: bm, ts: 3.2 });
-    m.castShadow = k === 3;
-    box(w + 0.4, 0.15, zf - zb + 0.4, 0xe0e0e0, 0, 13 + k * 3.2 + 3.1, (zb + zf) / 2, { parent: g, shadow: false });
-  }
-  /* passerelle de commandement (proue) */
-  const yT = 13 + 4 * 3.2;
-  box(26, 2.6, 6, 0xfafafa, 0, yT, hl - 46, { parent: g });
-  box(25.6, 1.2, 0.1, 0x1a2f4a, 0, yT + 1, hl - 42.95, { parent: g, shadow: false });
-  box(34, 0.3, 3, 0xfafafa, 0, yT + 1.1, hl - 44.5, { parent: g });
-  /* pont soleil : plancher, piscines, écran, glissade, cheminée */
-  box(24, 0.1, 60, 0xb08350, 0, yT, -12, { parent: g, shadow: false });
-  for (const x of [-6.5, 6.5]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(9, 14), M(0x29b6f6, 0.1));
-    p.rotation.x = -PI / 2;
-    p.position.set(x, yT + 0.13, 4);
-    g.add(p);
-    box(9.6, 0.3, 0.3, 0xffffff, x, yT, 11, { parent: g, shadow: false });
-    box(9.6, 0.3, 0.3, 0xffffff, x, yT, -3, { parent: g, shadow: false });
-  }
-  {
-    const sc = new THREE.Mesh(new THREE.PlaneGeometry(10, 5.6), cruiseScreenMat());
-    sc.position.set(0, yT + 5.6, 14.5);
-    sc.rotation.y = PI;
-    g.add(sc);
-    box(10.6, 6.2, 0.3, 0x212121, 0, yT + 2.5, 14.75, { parent: g });
-    const b2 = new THREE.Mesh(new THREE.PlaneGeometry(10, 5.6), cruiseScreenMat());
-    b2.position.set(0, yT + 5.6, 14.92);
-    g.add(b2);
-  }
-  {
-    const pts = [];
-    for (let k = 0; k <= 60; k++) {
-      const a = k * 0.32,
-        r = 2.4;
-      pts.push(new THREE.Vector3(-9 + Math.cos(a) * r, yT + 9 - k * 0.15, -22 + Math.sin(a) * r));
-    }
-    const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.55, 10, false),
-      new THREE.MeshStandardMaterial({ color: 0xffca28, roughness: 0.4, side: THREE.DoubleSide }),
-    );
-    g.add(tube);
-    box(2.4, 9, 2.4, 0x1e88e5, -9, yT, -22, { parent: g });
-  }
-  const fun = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 9, 20), M(0xc62828, 0.5));
-  fun.scale.set(1, 1, 1.6);
-  fun.position.set(0, yT + 4.5, -34);
-  g.add(fun);
-  const ft = new THREE.Mesh(new THREE.CylinderGeometry(2.65, 2.65, 1.4, 20), M(0x111111, 0.6));
-  ft.scale.set(1, 1, 1.6);
-  ft.position.set(0, yT + 9.4, -34);
-  g.add(ft);
-  /* canots de sauvetage */
-  for (const s of [-1, 1])
-    for (let k = 0; k < 6; k++) {
-      const c = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 4, 4, 10), M(0xff6d00, 0.6));
+    for (let k = 0; k < 4; k++) {
+      const c = new THREE.Mesh(new THREE.CapsuleGeometry(0.8, 3.6, 4, 10), M(0xff6d00, 0.6));
       c.rotation.x = PI / 2;
-      c.position.set(s * 14.4, 14.6, -40 + k * 11);
+      c.position.set(s * 14.6, 6, -30 + k * 14);
       g.add(c);
     }
-  /* mât et feux */
-  box(0.3, 6, 0.3, 0xeeeeee, 0, yT + 2.6, hl - 46, { parent: g });
+  }
+  /* pont avant : treuils, ancre, mât */
+  for (const x of [-4, 4]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.4, 14), M(0x37474f, 0.5, 0.4));
+    w.rotation.z = PI / 2;
+    w.position.set(x, 7.8, hl - 18);
+    g.add(w);
+  }
+  box(0.4, 9, 0.4, 0xeeeeee, 0, 7, hl - 10, { parent: g });
   const lt = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), emit(0xff5252));
-  lt.position.set(0, yT + 8.8, hl - 46);
+  lt.position.set(0, 16.2, hl - 10);
   g.add(lt);
 }
 export function updateCruise(dt) {
   const C = CRUISE;
+  updateDuel();
   if (!C.scr || !PV.player) return;
-  const onTop = PV.inside === C.top;
-  if (onTop && !C.sky) {
-    C.sky = true;
-    scene.background.set(SKY);
-    scene.fog.color.set(SKY);
-    sky.visible = true;
-  } else if (!onTop && C.sky) C.sky = false;
-  if (C.sea) C.sea.visible = onTop;
+  const onShip = C.decks.includes(PV.inside);
+  PV.deckY = onShip ? B[PV.inside].fy : 0;
+  C.amb.visible = onShip && !B[PV.inside].open;
   const p = PV.player.position,
-    near = PV.inside < 0 && Math.hypot(p.x - C.sx, p.z - (C.z0 + C.z1) / 2) < 170;
-  if ((onTop || near) && PV.t - C.scrT > 1 / 15) {
+    near = onShip || (PV.inside < 0 && Math.hypot(p.x - C.sx, p.z - C.cz) < 150);
+  /* détails : seulement le pont où on est (les planchers cachent les autres) ; dehors, tout près du navire */
+  const outNear = PV.inside < 0 && Math.abs(p.x - C.sx) < 40 && p.z > C.z0 - 30 && p.z < C.z1 + 30;
+  C.det.forEach((g, n) => {
+    const v = onShip ? C.decks[n] === PV.inside : outNear;
+    if (g.visible !== v) g.visible = v;
+  });
+  if (near && PV.t - C.scrT > 1 / 15) {
     C.scrT = PV.t;
     if (PV.t - C.vid0 > 15) {
       C.vid = (C.vid + 1) % CR_VIDS.length;

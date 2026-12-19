@@ -1,5 +1,5 @@
 import { PV } from './core/state.js';
-import { MASTER, ac, melody, stopMelody, tone } from './audio.js';
+import { MASTER, ac, melody, pianoNote, stopMelody, tone } from './audio.js';
 import { panel } from './places/casino.js';
 import { toast } from './ui/hud.js';
 import { closeMenu } from './ui/menus.js';
@@ -290,7 +290,8 @@ export function playSong(k, inst) {
       melody.push(
         tone(f, dur * 0.9, w, style === 'country' ? 'sawtooth' : 'square', style === 'country' ? 0.03 : 0.03),
       );
-    } else melody.push(tone(f, dur * 1.6, w, 'triangle', 0.15), tone(f * 2, dur * 0.6, w, 'sine', 0.03));
+    } else if (inst === 'piano') pianoNote(w, f, dur * 1.5, 0.14);
+    else melody.push(tone(f, dur * 1.6, w, 'triangle', 0.15), tone(f * 2, dur * 0.6, w, 'sine', 0.03));
     w += dur;
   }
   if (['juke', 'disco', 'dance', 'rap', 'popr', 'latino'].includes(inst)) {

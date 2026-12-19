@@ -119,6 +119,38 @@ export function stopMelody() {
   });
   melody = [];
 }
+/* note de piano : partiels légèrement inharmoniques, attaque franche, décroissance naturelle, petit coup de marteau */
+export function pianoNote(when, f, dur, v = 0.12, partials = 4) {
+  const a = ac();
+  if (!a) return null;
+  const t0 = a.currentTime + Math.max(0, when),
+    g = a.createGain(),
+    lp = a.createBiquadFilter(),
+    tau = Math.min(1.6, Math.max(0.25, 1.3 * Math.sqrt(262 / f)));
+  lp.type = 'lowpass';
+  lp.frequency.value = Math.min(9000, f * 6);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(v, t0 + 0.005);
+  g.gain.setTargetAtTime(v * 0.25, t0 + 0.005, tau * 0.35);
+  g.gain.setTargetAtTime(0.0001, t0 + Math.max(0.08, dur), 0.09);
+  lp.connect(g).connect(MASTER || a.destination);
+  let first = null;
+  for (let n = 1; n <= partials; n++) {
+    const o = a.createOscillator(),
+      pg = a.createGain();
+    o.type = 'sine';
+    o.frequency.value = f * n * (1 + 0.0004 * n * n);
+    pg.gain.value = [0, 1, 0.42, 0.18, 0.09, 0.05][n] || 0.03;
+    o.connect(pg).connect(lp);
+    o.start(t0);
+    o.stop(t0 + dur + 0.7);
+    if (!first) first = o;
+  }
+  first._g = g;
+  first._t0 = t0;
+  melody.push(first);
+  return first;
+}
 export function playMelody() {
   stopMelody();
   const N = { G3: 196, C: 261.6, D: 293.7, E: 329.6, F: 349.2, G: 392 };

@@ -53,10 +53,9 @@ export function placeBld(i, cx, cz, rot, w, d, build) {
   build(g, w, d);
   return g;
 }
-/* ox0 : position x de l'intérieur si on veut l'isoler des autres (ex. pont à ciel ouvert du navire) */
-export function shell(i, W, D, wallC, floorMat, h = 3, ox0) {
+export function shell(i, W, D, wallC, floorMat, h = 3) {
   PV.curWhere = i;
-  const ox = ox0 ?? 1000 + i * 50,
+  const ox = 1000 + i * 50,
     oz = 0,
     b = B[i];
   b.ox = ox;
