@@ -77,9 +77,12 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     restos Safari Grill et Resto de la Jungle).
   - Centre commercial « Galeries de la Plage » (`buildMall`) : 5 boutiques profondes, aire de restauration,
     arcade, cinéma. Plage avec volley, casino Royal (machines à sous, roulette, blackjack), mini-golf.
-  - Stade de la Baie (`places/stadium.js`, match simulé dans `places/baseball.js`) : à l'est du centre commercial,
-    champ droit sur la mer (circuits dans la baie, kayaks), place avec statues, estrades (spectateurs instanciés),
-    vendeurs ambulants (`seatMenu` quand on est assis, pose `extra:'stade'` + `CAMFN`), casse-croûte, tableau indicateur.
+  - Stade de la Baie (`places/stadium.js`, match dans `places/baseball.js`, écran géant dans `places/jumbotron.js`) :
+    à l'est du centre commercial, marbre au nord, champ extérieur face à la mer (circuits dans la baie, kayaks).
+    Repère local du terrain (u vers le champ centre, v vers le champ droit) → monde avec `L2W` ; éléments fixes dans
+    `STADE.grp`. Portes A/B (vrais passages), place avec statues et foule, estrades (spectateurs instanciés),
+    vendeurs (`seatMenu` assis, pose `extra:'stade'` + `CAMFN`), casse-croûte, tableau indicateur, jumbotron
+    (télé en direct rendue dans une texture, prochain frappeur avec stats, meilleurs jeux).
   - Parc d'attractions Fantasia (en face de l'école ; `buildFantasia`, `buildFantasia2`) : montagne russe avec loop,
     grande roue, carrousel, tours de chute, chaises volantes, simulateur 4D, bateau pirate, tasses tournantes,
     autos tamponneuses, Mission Galactique (manège intérieur où on tire sur des cibles), jeux de toutous,
