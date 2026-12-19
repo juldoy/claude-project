@@ -244,11 +244,10 @@ export function buildBaseball() {
     lb.position.set(0, 2.25, -s * 1.38);
     lb.rotation.y = s < 0 ? 0 : PI;
   }
-  /* ----- tableau indicateur (coin du champ gauche) ----- */
+  /* ----- tableau indicateur (champ centre, à gauche du jumbotron : visible depuis les estrades) ----- */
   {
-    const th = (-50 * PI) / 180,
-      u = Math.cos(th) * 60,
-      v = Math.sin(th) * 60;
+    const u = 59,
+      v = -15;
     const g = new THREE.Group();
     g.position.set(u, 0, v);
     g.rotation.y = Math.atan2(-u, -v);
@@ -1051,59 +1050,52 @@ export function drawScoreboard() {
   g.fillStyle = '#0b2e1f';
   g.fillRect(0, 0, 1024, 512);
   g.strokeStyle = '#ffd54f';
-  g.lineWidth = 8;
-  g.strokeRect(8, 8, 1008, 496);
-  g.fillStyle = '#ffd54f';
-  g.font = 'bold 44px sans-serif';
-  g.textAlign = 'center';
-  g.fillText('STADE DE LA BAIE', 512, 62);
-  g.font = 'bold 34px monospace';
-  const cols = Math.max(9, BSB.inning);
-  const x0 = 250,
-    cwd = (640 - 120) / cols;
-  g.fillStyle = '#ffffff';
-  for (let i = 0; i < cols; i++) g.fillText(String(i + 1), x0 + cwd * (i + 0.5), 118);
-  g.fillStyle = '#ffd54f';
-  g.fillText('P', x0 + 560, 118);
-  g.fillText('CS', x0 + 640, 118);
+  g.lineWidth = 10;
+  g.strokeRect(6, 6, 1012, 500);
+  /* gros pointage : une ligne par équipe */
   [1, 0].forEach((t, row) => {
-    const y = 175 + row * 62;
+    const y = 120 + row * 110,
+      bat = BSB.top === (t === 1) && BSB.phase !== 'final';
+    g.fillStyle = BSB.teams[t].css;
+    g.fillRect(30, y - 78, 560, 96);
     g.textAlign = 'left';
-    g.fillStyle = BSB.top === (t === 1) && BSB.phase !== 'final' ? '#ffd54f' : '#ffffff';
-    g.fillText(BSB.teams[t].n, 40, y);
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 78px sans-serif';
+    g.fillText((bat ? '▶ ' : '') + BSB.teams[t].n, 46, y);
     g.textAlign = 'center';
-    g.fillStyle = '#ffffff';
-    BSB.runs[t].forEach((r, i) => {
-      if (i < cols) g.fillText(String(r), x0 + cwd * (i + 0.5), y);
-    });
     g.fillStyle = '#ffd54f';
-    g.fillText(String(sum(t)), x0 + 560, y);
-    g.fillStyle = '#ffffff';
-    g.fillText(String(BSB.hits[t]), x0 + 640, y);
+    g.font = 'bold 110px monospace';
+    g.fillText(String(sum(t)), 680, y + 6);
   });
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 70px sans-serif';
+  g.fillText((BSB.top ? '▲' : '▼') + BSB.inning, 880, 110);
+  g.font = 'bold 30px sans-serif';
+  g.fillStyle = '#80cbc4';
+  g.fillText('MANCHE', 880, 150);
+  g.fillText('CS ' + BSB.hits[1] + '-' + BSB.hits[0], 880, 220);
   const dots = (lab, n, max, x, c) => {
     g.textAlign = 'left';
     g.fillStyle = '#ffffff';
-    g.font = 'bold 30px sans-serif';
-    g.fillText(lab, x, 312);
+    g.font = 'bold 44px sans-serif';
+    g.fillText(lab, x, 345);
     for (let i = 0; i < max; i++) {
       g.fillStyle = i < n ? c : '#24493a';
       g.beginPath();
-      g.arc(x + 20 + i * 40, 345, 14, 0, 7);
+      g.arc(x + 75 + i * 52, 330, 21, 0, 7);
       g.fill();
     }
   };
-  dots('BALLES', BSB.balls, 3, 60, '#66bb6a');
-  dots('PRISES', BSB.strikes, 2, 330, '#ef5350');
-  dots('RETRAITS', BSB.outs, 2, 580, '#ffca28');
-  g.textAlign = 'center';
-  g.fillStyle = '#ffffff';
-  g.font = 'bold 30px sans-serif';
-  g.fillText((BSB.top ? '▲ ' : '▼ ') + BSB.inning + 'e', 900, 340);
+  dots('B', BSB.balls, 3, 40, '#66bb6a');
+  dots('P', BSB.strikes, 2, 380, '#ef5350');
+  dots('R', BSB.outs, 2, 680, '#ffca28');
   const fresh = PV.t - BSB.msgT < 4,
     on = !fresh || Math.floor(PV.t * 3) % 2 === 0;
+  g.textAlign = 'center';
   g.fillStyle = fresh ? '#ffeb3b' : '#80cbc4';
-  g.font = 'bold 40px sans-serif';
-  if (on && BSB.msg) g.fillText(BSB.msg.slice(0, 42), 512, 450);
+  let f = 60;
+  g.font = 'bold ' + f + 'px sans-serif';
+  while (f > 30 && g.measureText(BSB.msg).width > 960) g.font = 'bold ' + (f -= 4) + 'px sans-serif';
+  if (on && BSB.msg) g.fillText(BSB.msg, 512, 460);
   S.t.needsUpdate = true;
 }
