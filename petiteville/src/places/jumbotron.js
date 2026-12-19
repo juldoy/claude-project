@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
-import { PI, renderer, scene } from '../core/engine.js';
+import { renderer, scene } from '../core/engine.js';
 import { box, colliders } from '../core/textures.js';
 import { BSB, W, avg, sum } from './baseball.js';
 
