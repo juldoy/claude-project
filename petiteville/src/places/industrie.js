@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
+import { FARM_DX } from './farm.js';
 import { kaching, noise, tone } from '../audio.js';
 import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
@@ -841,7 +842,7 @@ export function buildIndusInteriors() {
   {
     const i = B.length;
     B.push({ n: 'Silo à grains', k: 'silo' });
-    const sx = -303,
+    const sx = -303 + FARM_DX,
       sz = 24;
     B[i].door = { x: sx, z: sz - 2.45, nx: 0, nz: -1 };
     B[i].exit = [sx, sz - 4.2, PI, 0];

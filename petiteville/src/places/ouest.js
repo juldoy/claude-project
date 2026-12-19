@@ -20,6 +20,7 @@ import {
   fenceProps,
   makeBoard,
   tether,
+  FARM_DX,
   updateAnimals,
 } from './farm.js';
 import { buildHouse } from './houses.js';
@@ -43,14 +44,15 @@ export function buildOuest() {
   /* route de campagne */
   const am = TM(T.asphalt(), 'asph2', { roughness: 0.95 });
   am.map = am.map.clone();
-  am.map.repeat.set(40, 2);
+  am.map.repeat.set(100, 2);
   am.map.needsUpdate = true;
-  const rd = new THREE.Mesh(new THREE.PlaneGeometry(205, 7.5), am);
+  /* route de campagne jusqu'à la ferme (x -73.5 … -600) */
+  const rd = new THREE.Mesh(new THREE.PlaneGeometry(526.5, 7.5), am);
   rd.rotation.x = -PI / 2;
-  rd.position.set(-176, 0.02, 0);
+  rd.position.set(-336.75, 0.02, 0);
   rd.receiveShadow = true;
   scene.add(rd);
-  for (let x = -80; x > -274; x -= 8) box(2.6, 0.01, 0.2, 0xf2cc3a, x, 0.03, 0, { shadow: false });
+  for (let x = -80; x > -596; x -= 8) box(2.6, 0.01, 0.2, 0xf2cc3a, x, 0.03, 0, { shadow: false });
   {
     const l = label('FERME ← 2 km · ÉCOLE', '#2e7d32', '#ffffff', 5, 0.8);
     l.position.set(-74, 2.6, -6.5);
@@ -58,12 +60,14 @@ export function buildOuest() {
     box(0.12, 2.2, 0.12, 0x5d4037, -74, 0, -7.6);
     box(0.12, 2.2, 0.12, 0x5d4037, -74, 0, -5.4);
   }
-  fenceLine(-140, -4.6, -266, -4.6, 0x8d6e4a);
+  fenceLine(-140, -4.6, -212, -4.6, 0x8d6e4a);
   fenceLine(-140, 4.6, -266, 4.6, 0x8d6e4a);
+  fenceLine(-372, -4.6, -560, -4.6, 0x8d6e4a);
+  fenceLine(-372, 4.6, -560, 4.6, 0x8d6e4a);
   for (let k = 0; k < 34; k++) {
     const x = -118 - k * 4.6 - Math.random() * 2,
       z = (k % 2 ? 1 : -1) * (10 + Math.random() * 30);
-    if (x < -262 || (z < 0 && x > -216)) continue;
+    if (x < -262 || z < 0) continue;
     const tr = new THREE.Mesh(blob(1.4 + Math.random() * 0.6), M([0x3f7a33, 0x4f8a3a, 0x2f6a2b][k % 3], 0.9));
     tr.position.set(x, 3 + Math.random(), z);
     tr.castShadow = true;
@@ -558,14 +562,15 @@ export function buildOuest() {
     }
   }
   /* ferme */
-  const FX = -292;
+  const DX = FARM_DX,
+    FX = -292 + DX;
   box(42, 0.03, 46, 0xb8a27a, FX, 0, 0, { shadow: false });
   {
     const l = label("FERME LES CHAMPS D'OR", '#795548', '#fff8e1', 6, 1);
-    l.position.set(-268, 3, -6.2);
+    l.position.set(-268 + DX, 3, -6.2);
     l.rotation.y = PI / 2;
-    box(0.15, 2.6, 0.15, 0x5d4037, -268, 0, -8.8);
-    box(0.15, 2.6, 0.15, 0x5d4037, -268, 0, -3.6);
+    box(0.15, 2.6, 0.15, 0x5d4037, -268 + DX, 0, -8.8);
+    box(0.15, 2.6, 0.15, 0x5d4037, -268 + DX, 0, -3.6);
   }
   placeBld(IF, FX, -22, 0, 12, 10, (g, w, d) => {
     const P = { parent: g };
@@ -878,14 +883,14 @@ export function buildOuest() {
     }
   }
   /* pâturage : vaches et chevaux */
-  fenceProps(-308, -42, -308, -8);
-  fenceProps(-308, -8, -334, -8);
-  fenceProps(-334, -8, -334, -42);
-  fenceProps(-334, -42, -308, -42);
-  for (let k = 0; k < 4; k++) animal('cow', -318 - k * 3, -20 - k * 4, [-331, -311, -39, -11]);
-  for (let k = 0; k < 2; k++) animal('horse', -325 + k * 4, -34, [-331, -311, -39, -11]);
+  fenceProps(-308 + DX, -42, -308 + DX, -8);
+  fenceProps(-308 + DX, -8, -334 + DX, -8);
+  fenceProps(-334 + DX, -8, -334 + DX, -42);
+  fenceProps(-334 + DX, -42, -308 + DX, -42);
+  for (let k = 0; k < 4; k++) animal('cow', -318 + DX - k * 3, -20 - k * 4, [-331 + DX, -311 + DX, -39, -11]);
+  for (let k = 0; k < 2; k++) animal('horse', -325 + DX + k * 4, -34, [-331 + DX, -311 + DX, -39, -11]);
   spots.push({
-    x: -306.8,
+    x: -306.8 + DX,
     z: -22,
     r: 1.4,
     where: -1,
@@ -901,7 +906,7 @@ export function buildOuest() {
     },
   });
   spots.push({
-    x: -306.8,
+    x: -306.8 + DX,
     z: -34,
     r: 1.4,
     where: -1,
@@ -912,14 +917,14 @@ export function buildOuest() {
     },
   });
   /* porcherie */
-  fenceProps(-279, 14, -271, 14);
-  fenceProps(-271, 14, -271, 22);
-  fenceProps(-271, 22, -279, 22);
-  fenceProps(-279, 22, -279, 14);
-  box(6, 0.02, 6, 0x5d4037, -275, 0, 18, { shadow: false });
-  for (let k = 0; k < 3; k++) animal('pig', -276 + k, 17 + k, [-278, -272, 15, 21]);
+  fenceProps(-279 + DX, 14, -271 + DX, 14);
+  fenceProps(-271 + DX, 14, -271 + DX, 22);
+  fenceProps(-271 + DX, 22, -279 + DX, 22);
+  fenceProps(-279 + DX, 22, -279 + DX, 14);
+  box(6, 0.02, 6, 0x5d4037, -275 + DX, 0, 18, { shadow: false });
+  for (let k = 0; k < 3; k++) animal('pig', -276 + DX + k, 17 + k, [-278 + DX, -272 + DX, 15, 21]);
   spots.push({
-    x: -275,
+    x: -275 + DX,
     z: 12.8,
     r: 1.4,
     where: -1,
@@ -931,7 +936,7 @@ export function buildOuest() {
   });
   /* poulailler */
   {
-    const cx = -276,
+    const cx = -276 + DX,
       cz = -10;
     {
       const cg = new THREE.Group();
@@ -956,7 +961,7 @@ export function buildOuest() {
       addProp(cg, 0.35, { bounce: 0.2, snd: 300 });
     }
     for (let k = 0; k < 7; k++)
-      animal('chicken', cx - 3 + Math.random() * 6, cz + 2 + Math.random() * 4, [-284, -268, -8, 6]);
+      animal('chicken', cx - 3 + Math.random() * 6, cz + 2 + Math.random() * 4, [-284 + DX, -268 + DX, -8, 6]);
     spots.push({
       x: cx,
       z: cz + 1.6,
@@ -977,16 +982,16 @@ export function buildOuest() {
   /* champs */
   {
     buildCorn();
-    box(28, 0.02, 38, 0x6d4c2e, -332, 0, 19, { shadow: false });
+    box(28, 0.02, 38, 0x6d4c2e, -332 + DX, 0, 19, { shadow: false });
     {
       const l = label('MAÏS', '#33691e', '#fff', 2, 0.6);
-      l.position.set(-318, 1.6, 0.4);
-      box(0.1, 1.4, 0.1, 0x5d4037, -318, 0, 0.4);
+      l.position.set(-318 + DX, 1.6, 0.4);
+      box(0.1, 1.4, 0.1, 0x5d4037, -318 + DX, 0, 0.4);
     }
-    for (let k = 0; k < 10; k++) addLoose('pumpkin', -312 + (k % 5) * 1.2, 4 + Math.floor(k / 5) * 1.6);
-    box(7, 0.02, 4, 0x5d4037, -309.6, 0, 4.8, { shadow: false });
+    for (let k = 0; k < 10; k++) addLoose('pumpkin', -312 + DX + (k % 5) * 1.2, 4 + Math.floor(k / 5) * 1.6);
+    box(7, 0.02, 4, 0x5d4037, -309.6 + DX, 0, 4.8, { shadow: false });
     spots.push({
-      x: -309.6,
+      x: -309.6 + DX,
       z: 2.4,
       r: 1.6,
       where: -1,

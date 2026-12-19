@@ -37,6 +37,8 @@ export function landH(I, x, z) {
 }
 /* quais supplémentaires {x0,x1,z0,z1} (ex. quai des croisières) : dessus à y=0.55 */
 export const docks = [];
+/* zones d'eau supplémentaires (piscines, rivière lente) : fonctions (p) → {depth, surf} ou null */
+export const waterZones = [];
 export function waterState(p) {
   if (PV.inside >= 0 || PV.driving) return null;
   if (p.x > 53.8 && p.x < 56.6 && p.z > 55.5 && p.z < 74.2) return { dock: true, depth: 0 };
@@ -48,6 +50,10 @@ export function waterState(p) {
         (I.edge || (I.edge = I.R * Math.sqrt(Math.max(0, 1 - (I.cy / (0.07 * I.R)) ** 2)) - 0.35)),
     );
     if (I) return { dock: true, depth: 0, y: landH(I, p.x, p.z) };
+  }
+  for (const zf of waterZones) {
+    const w = zf(p);
+    if (w) return w;
   }
   if (p.z > 59.3) return { depth: Math.min(1.5, (p.z - 59.3) * 0.3), surf: waveY(p.x, p.z) };
   return null;

@@ -29,6 +29,7 @@ import { updateUsine } from './places/industrie.js';
 import { PIS, bpThrow, updateBeach, updatePartyIsland } from './places/islands.js';
 import { CAS, golf, golfShoot, updateGolf } from './places/minigolf.js';
 import { updateOuest } from './places/ouest.js';
+import { updateAquapark } from './places/aquapark.js';
 import { updatePlaces } from './places/park.js';
 import { updateZoo } from './places/zoo.js';
 import { armMouth, ease, fxs, updateEat, updateParts } from './player/eat.js';
@@ -330,6 +331,7 @@ export function update(dt) {
   updateZoo(dt);
   updatePark(dt);
   updateFantasia2(dt);
+  updateAquapark(dt);
   updateRide();
   updatePartyIsland(dt);
   updateKids(dt);

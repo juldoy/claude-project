@@ -71,7 +71,14 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     bibliothèque, gym Force, bar Le Tonneau, discothèque Le Néon, église et école Saint-Joseph, caserne de pompiers,
     poste de police (cellules), bijouterie, hôtel Petiteville (3 étages + 2 suites avec spa, `hotelLift`).
   - Cour d'école : ballon poire, marelle, balançoires, glissade, but de soccer, 16 enfants animés.
-  - Ferme : grange, maison de la ferme, silo, animaux, labyrinthe de maïs (`buildCorn`).
+  - Ferme : grange, maison de la ferme, silo, animaux, labyrinthe de maïs (`buildCorn`). Loin à l'ouest au bout de la
+    route de campagne (x≈-570..-650) : tout est décalé de `FARM_DX` (`farm.js`) ; sol et murs de limite prolongés jusqu'à x=-660.
+  - Parc aquatique Splash (`places/aquapark.js`, `AQ`) : à l'ouest de Fantasia (x -354..-218, z -162..-10, entrée au sud).
+    Piscine à vagues (cycle 30 s / 20 s, `waveH`), rivière lente autour de l'île (`riverBoard`, pose `aqriver`, grotte et cascade),
+    fort des jeux d'eau avec grand seau, jets, pataugeoire. Baignade : `waterZones` dans `swim.js` (`aqWater`).
+    Glissades (`aquaSlides.js` = moteur : trajectoire échantillonnée P/T/U/S, physique, pose `aqslide` + `CAMFN`, glisseurs PNJ ;
+    `aquaRides.js` = Kamikaze, Tourbillon, Le Bol, Aqua-Coaster (jets qui remontent), La Trappe (capsule + boucle),
+    La Tornade (entonnoir)). Vestiaires (maillot : `plook.swim`, douches, casiers), toilettes, 2 restos (`aquaBuildings.js`).
   - Zone industrielle : Boulangerie St-Méthode (usine de pain, chaîne de production), Chocolaterie Fantastique.
   - Zoo de Petiteville (savane, lions, tigres, ours, pandas, singes, pingouins, spectacle marin, aquarium, vivarium,
     restos Safari Grill et Resto de la Jungle).
