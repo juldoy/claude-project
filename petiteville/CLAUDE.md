@@ -83,8 +83,13 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     `STADE.grp`. Portes A/B (vrais passages), place avec statues et foule, estrades (spectateurs instanciés),
     vendeurs (`seatMenu` assis, pose `extra:'stade'` + `CAMFN`), casse-croûte, tableau indicateur, jumbotron
     (télé en direct rendue dans une texture, prochain frappeur avec stats, meilleurs jeux).
+    Match : 2 équipes tirées au hasard parmi `TEAMS` (12) à chaque partie (`pickTeams` : jamais une équipe de la partie
+    précédente ni un duel récent, historique `localStorage.pv_bsb_hist`), joueurs recréés (noms, numéros, stats au hasard) ;
+    la 1re partie de la session commence déjà en cours (manche et pointage au hasard).
   - Aréna Petiteville (`places/arena.js`, `ARENA`) : amphithéâtre rond au nord du stade (centre x=252, z=-124),
-    porte au sud. Concert pop de Stella Nova (chanteuse, danseurs, groupe, musique programmée sur l'horloge audio),
+    porte au sud. Concerts : 8 artistes (`ARTISTS` : chanteuses, chanteurs, groupes), 3 chansons chacun, ordre au hasard
+    par session (`ARENA.order`, dernier vu dans `localStorage.pv_arena_last`), `setArtist` recrée le chanteur (+ bassiste
+    et guitariste pour un groupe, danseurs pour un solo) ; musique programmée sur l'horloge audio (tonalité, timbre, accords par artiste),
     parterre debout (foule instanciée qui saute au refrain), estrades, loges vitrées, vendeurs de bière, 2 écrans
     latéraux + tableau central 4 faces (télé en direct). Places : `sitArena('stands'|'floor'|'loge')`, pose
     `extra:'arena'` + `CAMFN` (corps caché en vue « mes yeux »). Le soleil est baissé quand on est dedans.
