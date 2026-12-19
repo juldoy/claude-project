@@ -134,7 +134,7 @@ export function crDeck(n, W, D, floorMat, open = false) {
       f(0.95, 2.2, 0.04, 0xd4af37, x + 0.5, -D / 2 + 0.32, 0, false);
     }
     lab('ASCENSEURS · ' + CR_DECKS[n][0].toUpperCase(), '#0d1b3d', '#f2c27b', 4.2, 0.42, 0, 2.6, -D / 2 + 0.33);
-    spot(0, -D / 2 + 1.6, "Prendre l'ascenseur", cruiseLift, 1.4);
+    for (const x of [-1.6, 1.6]) spot(x, -D / 2 + 1.1, "Prendre l'ascenseur", cruiseLift, 0.9);
   }
   return {
     i,
@@ -195,10 +195,12 @@ export function crCam(i, want, tx, tz) {
     d = b.open ? 6.2 : 3.4,
     dx = -Math.sin(PV.camYaw) * d,
     dz = -Math.cos(PV.camYaw) * d;
+  /* segment testé 0,6 m plus long : la caméra s'arrête toujours à bonne distance d'un mur (sinon elle le traverse) */
+  const ex = (d + 0.6) / d;
   let t = 1;
   for (const c of CRUISE.cams[i] || [])
-    t = Math.min(t, segBox(tx, tz, dx, dz, c.x0 - 0.2, c.x1 + 0.2, c.z0 - 0.2, c.z1 + 0.2));
-  const k = Math.max(0.12, t - 0.04);
+    t = Math.min(t, segBox(tx, tz, dx * ex, dz * ex, c.x0 - 0.2, c.x1 + 0.2, c.z0 - 0.2, c.z1 + 0.2));
+  const k = Math.max(0.12, Math.min(1, t * ex) - (t < 1 ? 0.6 / d : 0));
   want.set(tx + dx * k, 0, tz + dz * k);
   if (!b.open) {
     want.x = Math.max(b.ox - b.W / 2 + 0.3, Math.min(b.ox + b.W / 2 - 0.3, want.x));
@@ -212,6 +214,13 @@ export function crCam(i, want, tx, tz) {
       b.fy + 2.95,
       b.oz + Math.max(R[2], Math.min(R[3], tz - b.oz + dz * 0.8)),
     );
+    return;
+  }
+  /* passerelle de commandement (pont 4, sous le toit z > 24) : caméra gardée sous le plafond */
+  if (b.open && tz - b.oz > 24.1) {
+    want.x = Math.max(b.ox - 10.4, Math.min(b.ox + 10.4, want.x));
+    want.z = Math.max(b.oz + 24.5, Math.min(b.oz + 35.4, want.z));
+    want.y = b.fy + 2.4;
     return;
   }
   const kk = Math.min(1, Math.hypot(want.x - tx, want.z - tz) / d);
@@ -277,7 +286,7 @@ export function leaveShip() {
 }
 export function boardShip() {
   shipHorn();
-  cruiseGo(1, 7, CRUISE.gz - CRUISE.cz - 1.5, PI); /* face aux boutiques et aux ascenseurs */
+  cruiseGo(1, 1.6, CRUISE.gz - CRUISE.cz - 0.6, PI); /* dos à la sortie, face à l'arche de la promenade */
   toast("Bienvenue à bord de l'Étoile Boréale!");
 }
 /* ---------- écran géant : une suite de vidéos dessinées dans un canvas ---------- */
@@ -889,14 +898,14 @@ export function updateCruise(dt) {
   const onShip = C.decks.includes(PV.inside);
   PV.deckY = onShip ? B[PV.inside].fy : 0;
   C.amb.visible = onShip && !B[PV.inside].open;
+  const p = PV.player.position,
+    near = onShip || (PV.inside < 0 && Math.hypot(p.x - C.sx, p.z - C.cz) < 150);
   /* la musique du piano duel s'arrête dès qu'on sort de la salle */
   if (DUEL.on) {
     const lx = p.x - C.sx,
       lz = p.z - C.cz;
     if (PV.inside !== C.decks[2] || lx > -1.1 || lz < -10 || lz > 8) stopDuel();
   }
-  const p = PV.player.position,
-    near = onShip || (PV.inside < 0 && Math.hypot(p.x - C.sx, p.z - C.cz) < 150);
   /* détails : seulement le pont où on est (les planchers cachent les autres) ; dehors, tout près du navire */
   const outNear = PV.inside < 0 && Math.abs(p.x - C.sx) < 40 && p.z > C.z0 - 30 && p.z < C.z1 + 30;
   C.det.forEach((g, n) => {

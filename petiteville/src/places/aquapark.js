@@ -10,6 +10,7 @@ import { addSlide, drawSlide, riderLimbs, slideSpot, tubeMesh, updateGhosts, upd
 import { panel } from './casino.js';
 import { npcs, spots } from './city.js';
 import { mergeGeos } from './farm.js';
+import { loungerCollider, loungerGeos, reclineOn, reclinePerson } from './lounger.js';
 import { mapLabels } from './zoo.js';
 import { hold } from '../player/eat.js';
 import { startEmote } from '../player/emotes.js';
@@ -699,34 +700,32 @@ export function buildLoungers() {
   for (let k = 0; k < 10; k++) L.push([-259 + k * 3.6, -67.5]);
   for (let k = 0; k < 5; k++) L.push([-341 + k * 3.2, -57]);
   for (let k = 0; k < 6; k++) L.push([-252 + k * 3.4, -60]);
-  const fr = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.12, 2), M(0xffffff, 0.5), L.length),
-    cu = new THREE.InstancedMesh(new THREE.BoxGeometry(0.66, 0.1, 1.9), M(0xffffff, 0.8), L.length),
-    bk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.66, 0.1, 0.8), M(0xffffff, 0.8), L.length),
+  const G = loungerGeos(),
+    fr = new THREE.InstancedMesh(G.frame, M(0xffffff, 0.5), L.length),
+    pd = new THREE.InstancedMesh(G.pad, M(0xffffff, 0.8), L.length),
     mt = new THREE.Matrix4(),
     q = new THREE.Quaternion(),
-    e = new THREE.Euler(),
     v = new THREE.Vector3(),
     one = new THREE.Vector3(1, 1, 1),
     col = new THREE.Color(),
     cc = [0x29b6f6, 0xff7043, 0xffca28, 0x66bb6a, 0xec407a];
   L.forEach(([x, z], k) => {
-    fr.setMatrixAt(k, mt.compose(v.set(x, 0.3, z), q.identity(), one));
-    cu.setMatrixAt(k, mt.compose(v.set(x, 0.41, z + 0.1), q.identity(), one));
-    bk.setMatrixAt(k, mt.compose(v.set(x, 0.62, z - 0.95), q.setFromEuler(e.set(-0.7, 0, 0)), one));
-    col.setHex(cc[k % 5]);
-    cu.setColorAt(k, col);
-    bk.setColorAt(k, col);
+    mt.compose(v.set(x, 0, z), q.identity(), one);
+    fr.setMatrixAt(k, mt);
+    pd.setMatrixAt(k, mt);
+    pd.setColorAt(k, col.setHex(cc[k % 5]));
+    loungerCollider(x, 0, z, 0);
     if (k % 3 === 0)
       spots.push({
         x: x + 0.9,
         z,
         r: 0.9,
         where: -1,
-        label: 'Se faire bronzer',
-        act: () => setPose('lie', x, z + 0.4, 0, 'tan', [x + 1, z], 0.5),
+        label: 'Chaise longue : se faire bronzer',
+        act: () => reclineOn(x, 0, z, 0, 'tan', [x + 0.9, z]),
       });
   });
-  for (const m of [fr, cu, bk]) {
+  for (const m of [fr, pd]) {
     m.castShadow = true;
     scene.add(m);
   }
@@ -828,9 +827,7 @@ export function buildSwimmers() {
     [-259 + 4 * 3.6, -67.5, 4],
     [-259 + 8 * 3.6, -67.5, 5],
   ]) {
-    const g = mk(k + 10, { shades: true });
-    g.rotation.set(-PI / 2, 0, 0);
-    g.position.set(x, 0.52, z + 0.4);
+    reclinePerson(mk(k + 10, { shades: true }), x, 0, z, 0);
   }
   /* sauveteurs sur leurs chaises hautes */
   for (const [x, z, ry] of [
