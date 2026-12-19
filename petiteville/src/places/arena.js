@@ -4,6 +4,7 @@ import { AC, noise, tone } from '../audio.js';
 import { SKINS, person, walkAnim } from '../characters.js';
 import { PI, renderer, scene, sun } from '../core/engine.js';
 import { M, box, colliders, emit, label } from '../core/textures.js';
+import { renderNear } from '../core/perf.js';
 import { panel } from './casino.js';
 import { spots } from './city.js';
 import { STADE } from './stadium.js';
@@ -1481,7 +1482,7 @@ export function updateArena(dt) {
   const old = renderer.getRenderTarget();
   ARENA.live.forEach(m => (m.visible = false));
   renderer.setRenderTarget(ARENA.rt);
-  renderer.render(scene, cam);
+  renderNear(cam, 90); /* la caméra filme la scène : rien de loin n'est visible */
   renderer.setRenderTarget(old);
   ARENA.live.forEach(m => (m.visible = true));
 }

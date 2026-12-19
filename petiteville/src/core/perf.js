@@ -1,0 +1,130 @@
+/* ---------- Performance : rendu limité à ce qui est visible ----------
+   Le brouillard cache tout au-delà de scene.fog.far, mais Three.js dessinait quand même toute la ville
+   (≈ 5 600 appels de dessin, 2,3 M triangles) et recalculait les matrices des 28 000 objets à chaque image.
+   On masque, le temps d'un rendu, les enfants directs de la scène entièrement au-delà du brouillard
+   (et on saute leurs matrices). Rien ne change pour la logique du jeu : `visible` est remis tout de suite. */
+import * as THREE from 'three';
+import { renderer, scene } from './engine.js';
+
+let tmpBox, tmpV, tmpQ;
+let bounds; /* WeakMap : objet → { lx, ly, lz (centre en repère local), r (rayon), s (échelle) } */
+let refreshI = 0;
+let hidden = [];
+
+/* boîte englobante d'un enfant de la scène, mémorisée en repère local (suit l'objet s'il bouge) */
+function measure(o) {
+  tmpBox.setFromObject(o);
+  if (tmpBox.isEmpty()) {
+    bounds.delete(o); /* lumière, groupe vide : jamais masqué */
+    return;
+  }
+  tmpBox.getCenter(tmpV);
+  const r = tmpBox.getSize(tmpBox.min).length() / 2;
+  const s = Math.max(o.scale.x, o.scale.y, o.scale.z) || 1;
+  tmpV.sub(o.position).applyQuaternion(tmpQ.copy(o.quaternion).invert()).divideScalar(s);
+  bounds.set(o, { lx: tmpV.x, ly: tmpV.y, lz: tmpV.z, r: r / s, s });
+}
+
+function hideFar(cam, dist) {
+  if (!tmpBox) {
+    tmpBox = new THREE.Box3();
+    tmpV = new THREE.Vector3();
+    tmpQ = new THREE.Quaternion();
+    bounds = new WeakMap();
+  }
+  const ch = scene.children,
+    n = ch.length;
+  /* on remesure ~60 objets par image, tour complet en ~3 s (les lieux qui changent restent justes) */
+  for (let k = 0; k < 60 && n; k++) {
+    refreshI = (refreshI + 1) % n;
+    measure(ch[refreshI]);
+  }
+  const cp = cam.position;
+  for (let i = 0; i < n; i++) {
+    const o = ch[i];
+    if (!o.visible) continue;
+    let b = bounds.get(o);
+    if (b === undefined) {
+      measure(o);
+      b = bounds.get(o);
+      if (!b) continue;
+    }
+    const s = Math.max(o.scale.x, o.scale.y, o.scale.z) || 1;
+    tmpV
+      .set(b.lx * s, b.ly * s, b.lz * s)
+      .applyQuaternion(o.quaternion)
+      .add(o.position);
+    const r = b.r * s,
+      d = tmpV.distanceTo(cp) - r;
+    /* petits objets (r < 2 m) : quelques pixels à plus de 60 % de la distance du brouillard */
+    if (d > dist || (r < 2 && d > dist * 0.6)) {
+      o.visible = false;
+      hidden.push(o);
+    }
+  }
+}
+
+/* matrices : on saute les objets masqués par hideFar (recalculées dès qu'ils redeviennent visibles) */
+function updateVisibleMatrices(force) {
+  if (this.matrixAutoUpdate) this.updateMatrix();
+  if (this.matrixWorldNeedsUpdate || force) {
+    this.matrixWorld.copy(this.matrix);
+    this.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  const ch = this.children;
+  for (let i = 0, n = ch.length; i < n; i++) {
+    const c = ch[i];
+    if (c.visible && (c.matrixWorldAutoUpdate === true || force === true)) c.updateMatrixWorld(force);
+  }
+}
+
+/* rendu de la scène depuis `cam` sans ce qui est au-delà de `dist` (par défaut : fin du brouillard) */
+export function renderNear(cam, dist) {
+  const D = dist ?? (scene.fog ? scene.fog.far : cam.far) + 4;
+  hideFar(cam, D);
+  const upd = scene.updateMatrixWorld;
+  scene.updateMatrixWorld = updateVisibleMatrices;
+  try {
+    renderer.render(scene, cam);
+  } finally {
+    scene.updateMatrixWorld = upd;
+    for (const o of hidden) o.visible = true;
+    hidden = [];
+  }
+}
+
+/* ---------- Résolution adaptative ----------
+   Si le jeu tourne sous ~45 images/s pendant 2 s, on baisse la résolution du rendu par paliers (jusqu'à 1×) ;
+   on la remonte quand il redevient fluide. Sur iPhone (écran 3×), le coût du rendu suit le nombre de pixels. */
+const PR = { max: 1.75, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0 };
+export function adaptRes() {
+  const now = performance.now();
+  if (!PR.cur) {
+    PR.max = Math.min(devicePixelRatio || 1, 1.75);
+    PR.cur = PR.max;
+    PR.t0 = now + 3000; /* on ignore le démarrage (compilation des shaders) */
+    PR.last = now;
+    return;
+  }
+  const f = now - PR.last;
+  PR.last = now;
+  if (now < PR.t0 || f > 100 || document.hidden) return; /* menus, onglet en arrière-plan */
+  PR.acc += f;
+  PR.n++;
+  if (PR.acc < 2000) return;
+  const avg = PR.acc / PR.n;
+  PR.acc = PR.n = 0;
+  let next = PR.cur;
+  if (avg > 22) {
+    next = Math.max(1, PR.cur - 0.25);
+    PR.good = 0;
+  } else if (avg < 18 && ++PR.good >= 3) {
+    next = Math.min(PR.max, PR.cur + 0.25);
+    PR.good = 0;
+  }
+  if (next !== PR.cur) {
+    PR.cur = next;
+    renderer.setPixelRatio(next);
+  }
+}

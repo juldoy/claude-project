@@ -6,6 +6,7 @@ import { walkAnim } from './characters.js';
 import { running, tackleT } from './combat.js';
 import { jx, jy, keys } from './controls.js';
 import { $, PI, camera, renderer, scene, sky, sun } from './core/engine.js';
+import { adaptRes, renderNear } from './core/perf.js';
 import { colliders, rnd } from './core/textures.js';
 import { songMenu } from './music.js';
 import { indoorAt, indoorShove, updateIndoorPeople } from './npcs/indoor.js';
@@ -1079,7 +1080,8 @@ export function loop() {
   if (performance.now() < hitStop) dt *= 0.08;
   PV.t += dt;
   update(dt);
-  renderer.render(scene, camera);
+  adaptRes();
+  renderNear(camera);
 }
 export function start(d) {
   buildCity();

@@ -140,6 +140,12 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   (plafond de voix). Déverrouillage iOS : `unlockAudio` (buffer silencieux + `navigator.audioSession.type='playback'`).
 - **Boucle** : `loop()` → `update(dt)` → nombreuses fonctions `updateXxx(dt)` ; caméra calculée à la fin
   (hauteur suit le sol via `CYS` dehors).
+- **Performance** (`core/perf.js`) : `renderNear(cam, dist?)` remplace `renderer.render(scene, cam)` : masque le temps
+  du rendu les enfants directs de la scène au-delà du brouillard (petits objets < 2 m dès 60 % de cette distance) et
+  saute leurs matrices. Utiliser `renderNear` pour tout nouveau rendu de la scène (écrans en direct, etc.).
+  Conséquence : la `matrixWorld` d'un objet lointain peut être périmée → `getWorldPosition` (qui recalcule) plutôt que
+  `localToWorld`/`matrixWorld` direct. Ajouter un gros lieu = idéalement un `Group` par zone, enfant direct de la scène.
+  `adaptRes()` baisse la résolution (jusqu'à 1×) si < 45 images/s pendant 2 s, la remonte quand c'est fluide.
 
 ## Standards de code (à respecter)
 
