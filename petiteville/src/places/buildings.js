@@ -16,6 +16,7 @@ import { buildIndusInteriors, buildIndustrie } from './industrie.js';
 import { buildMall } from './mall.js';
 import { buildStadium } from './stadium.js';
 import { buildArena } from './arena.js';
+import { buildAquapark } from './aquapark.js';
 import { buildCruise } from './cruise.js';
 import { buildOuest } from './ouest.js';
 import { buildPark } from './park.js';
@@ -885,6 +886,7 @@ export function buildPlaces() {
   buildFantasia();
   buildSimulator();
   buildFantasia2();
+  buildAquapark();
   for (const k in insideAnims) {
     try {
       (insideAnims[k] || []).forEach(fn => fn(0));

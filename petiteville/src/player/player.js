@@ -28,6 +28,8 @@ export function makePlayer() {
       belt: L.belt,
       bracelet: L.bracelet,
       uniform: L.uniform,
+      swim: !!L.swim,
+      bikini: !!L.swim && L.fem,
     });
   p.userData.skinC = new THREE.Color(L.skin);
   p.rotation.order = 'YXZ';

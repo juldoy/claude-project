@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
+import { FARM_DX } from './farm.js';
 import { SKINS, gc, person } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import {
@@ -269,9 +270,11 @@ export function buildBuilding(b, i) {
 }
 export function buildCity() {
   const gm = TM(T.grass(), 'grass', { roughness: 1 });
-  gm.map.repeat.set(360, 360);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), gm);
+  gm.map.repeat.set(520, 360);
+  /* sol prolongé vers l'ouest (route de la ferme, x jusqu'à -850) */
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1300, 900), gm);
   ground.rotation.x = -PI / 2;
+  ground.position.x = -200;
   ground.receiveShadow = true;
   scene.add(ground);
   const am = TM(T.asphalt(), 'asph', { roughness: 0.95 });
@@ -538,14 +541,14 @@ export function buildCity() {
   });
   clouds.castShadow = false;
   colliders.push(
-    { x0: -360, x1: 500, z0: -178, z1: -165 },
-    { x0: -500, x1: -360, z0: -178, z1: 59.5 },
-    { x0: -360, x1: -272, z0: 52, z1: 62 }, // (plage ouverte de x=-272 à -69 : quai des croisières)
+    { x0: -700, x1: 500, z0: -178, z1: -165 },
+    { x0: -720, x1: -660, z0: -178, z1: 62 }, // limite ouest (après la ferme, x≈-570..-650)
+    { x0: -660, x1: -272, z0: 52, z1: 62 }, // (plage ouverte de x=-272 à -69 : quai des croisières)
     { x0: 320, x1: 500, z0: -178, z1: 59.5 }, // limite est (après le Stade de la Baie)
     // (zone au nord du stade ouverte : Aréna Petiteville, x≈216-288, z≈-160..-88)
     { x0: 69, x1: 176.5, z0: -178, z1: -160.5 },
     { x0: -500, x1: 500, z0: 405, z1: 420 },
-    { x0: -420, x1: -400, z0: -80, z1: 420 },
+    { x0: -420, x1: -400, z0: 62, z1: 420 },
     { x0: 400, x1: 420, z0: -80, z1: 420 },
   );
   const cpos = [
@@ -709,10 +712,10 @@ export function buildCity() {
     [66.5, -60.5, 0, 0xf5f5f5, 'camion'],
     [-6.2, -40, PI, 0x111111, 'moto'],
     [32, -38, 0, 0xfdd835, 'velo'],
-    [-282, 6, -PI / 2, 0x2e7d32, 'tracteur'],
+    [-282 + FARM_DX, 6, -PI / 2, 0x2e7d32, 'tracteur'],
     [6.6, -86, PI, 0xc62828, 'pompier'],
     [-6.6, -82, 0, 0x15171a, 'police'],
-    [-286, -6, PI / 2, 0x6d4c41, 'pickup'],
+    [-286 + FARM_DX, -6, PI / 2, 0x6d4c41, 'pickup'],
   ]) {
     const k = makeCar(c, ty);
     k.position.set(x, 0, z);

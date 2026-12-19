@@ -12,6 +12,8 @@ import { angDiff } from '../player/player.js';
 import { toast } from '../ui/hud.js';
 import { addProp } from '../world/props.js';
 
+/* décalage de la ferme vers l'ouest (déc. 2026 : déplacée loin, le parc aquatique a pris sa place) */
+export const FARM_DX = -300;
 export let corn, _q, _q2, _up, _bx;
 
 export function buildCorn() {
@@ -32,7 +34,7 @@ export function buildCorn() {
   for (let r = 0; r < 12; r++)
     for (let k = 0; k < 14; k++) {
       const S = {
-        x: -344 + r * 2.2 + (Math.random() - 0.5) * 0.3,
+        x: -344 + FARM_DX + r * 2.2 + (Math.random() - 0.5) * 0.3,
         z: 2 + k * 2.6 + (Math.random() - 0.5) * 0.3,
         ry: Math.random() * 6,
         ang: 0,
@@ -554,7 +556,7 @@ export function fenceLine(x0, z0, x1, z1, c = 0xf4f1ea) {
 
 export function init() {
   /* ---------- maïs qui se couche + saut ---------- */
-  corn = { im: null, st: [], x0: -345, x1: -319, z0: 1, z1: 37, dm: new THREE.Object3D() };
+  corn = { im: null, st: [], x0: -345 + FARM_DX, x1: -319 + FARM_DX, z0: 1, z1: 37, dm: new THREE.Object3D() };
   _q = new THREE.Quaternion();
   _q2 = new THREE.Quaternion();
   _up = new THREE.Vector3(0, 1, 0);
