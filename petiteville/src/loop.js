@@ -1081,7 +1081,7 @@ export function loop() {
   PV.t += dt;
   update(dt);
   adaptRes();
-  renderNear(camera);
+  renderNear(camera, undefined, PV.inside < 0 ? 900 : Infinity);
 }
 export function start(d) {
   buildCity();

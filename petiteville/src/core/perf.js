@@ -25,7 +25,7 @@ function measure(o) {
   bounds.set(o, { lx: tmpV.x, ly: tmpV.y, lz: tmpV.z, r: r / s, s });
 }
 
-function hideFar(cam, dist) {
+function hideFar(cam, dist, xMax) {
   if (!tmpBox) {
     tmpBox = new THREE.Box3();
     tmpV = new THREE.Vector3();
@@ -57,7 +57,8 @@ function hideFar(cam, dist) {
     const r = b.r * s,
       d = tmpV.distanceTo(cp) - r;
     /* petits objets (r < 2 m) : quelques pixels à plus de 60 % de la distance du brouillard */
-    if (d > dist || (r < 2 && d > dist * 0.6)) {
+    /* intérieurs (construits à x ≥ 1000) : jamais dessinés quand on est dehors (visibles d'avion sinon) */
+    if (d > dist || (r < 2 && d > dist * 0.6) || tmpV.x - r > xMax) {
       o.visible = false;
       hidden.push(o);
     }
@@ -80,9 +81,9 @@ function updateVisibleMatrices(force) {
 }
 
 /* rendu de la scène depuis `cam` sans ce qui est au-delà de `dist` (par défaut : fin du brouillard) */
-export function renderNear(cam, dist) {
+export function renderNear(cam, dist, xMax = Infinity) {
   const D = dist ?? (scene.fog ? scene.fog.far : cam.far) + 4;
-  hideFar(cam, D);
+  hideFar(cam, D, xMax);
   const upd = scene.updateMatrixWorld;
   scene.updateMatrixWorld = updateVisibleMatrices;
   try {
@@ -97,7 +98,7 @@ export function renderNear(cam, dist) {
 /* ---------- Résolution adaptative ----------
    Si le jeu tourne sous ~45 images/s pendant 2 s, on baisse la résolution du rendu par paliers (jusqu'à 1×) ;
    on la remonte quand il redevient fluide. Sur iPhone (écran 3×), le coût du rendu suit le nombre de pixels. */
-const PR = { max: 1.75, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0 };
+const PR = { max: 1.75, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0, ups: 0 };
 export function adaptRes() {
   const now = performance.now();
   if (!PR.cur) {
@@ -119,7 +120,9 @@ export function adaptRes() {
   if (avg > 22) {
     next = Math.max(1, PR.cur - 0.25);
     PR.good = 0;
-  } else if (avg < 18 && ++PR.good >= 3) {
+  } else if (avg < 18 && ++PR.good >= 3 && PR.ups < 2) {
+    /* on remonte au plus 2 fois par partie : redimensionner le canvas en boucle fait fuir la mémoire sur iPhone */
+    PR.ups++;
     next = Math.min(PR.max, PR.cur + 0.25);
     PR.good = 0;
   }
