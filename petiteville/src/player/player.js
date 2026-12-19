@@ -71,6 +71,12 @@ export function setPose(kind, x, z, a, extra, back, seatH) {
     PV.player.rotation.set(0, a, 0);
     legs.forEach(l => (l.rotation.x = -PI / 2));
     arms.forEach(l => (l.rotation.x = -0.3));
+  } else if (kind === 'stand') {
+    /* debout sur place (parterre du concert) */
+    p.y = seatH || 0;
+    PV.player.rotation.set(0, a, 0);
+    legs.forEach(l => (l.rotation.x = 0));
+    arms.forEach(l => (l.rotation.x = 0));
   } else {
     p.y = seatH != null ? seatH : 0.72;
     PV.player.rotation.set(-PI / 2, 0, 0);
@@ -99,7 +105,7 @@ export function standUp() {
   if (P.scr) P.scr.emissive.set(0);
   if (P.extra === 'gymbench' && gymFx.bar) gymFx.bar.position.set(P.back[0], 1.4, P.back[1] - 2.4);
   if (P.extra === 'swing') PV.player.rotation.x = 0;
-  if (P.extra === 'stade') {
+  if (P.extra === 'stade' || P.extra === 'arena') {
     PV.CAMFN = null;
     PV.camYaw = PV.face;
   }

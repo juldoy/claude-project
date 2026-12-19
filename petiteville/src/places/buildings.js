@@ -15,6 +15,7 @@ import { buildHotelFloors } from './hotel.js';
 import { buildIndusInteriors, buildIndustrie } from './industrie.js';
 import { buildMall } from './mall.js';
 import { buildStadium } from './stadium.js';
+import { buildArena } from './arena.js';
 import { buildOuest } from './ouest.js';
 import { buildPark } from './park.js';
 import { buildServices } from './services.js';
@@ -877,6 +878,7 @@ export function buildPlaces() {
   buildChoco();
   buildMall();
   buildStadium();
+  buildArena();
   buildHotelFloors();
   buildFantasia();
   buildSimulator();

@@ -83,6 +83,11 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     `STADE.grp`. Portes A/B (vrais passages), place avec statues et foule, estrades (spectateurs instanciés),
     vendeurs (`seatMenu` assis, pose `extra:'stade'` + `CAMFN`), casse-croûte, tableau indicateur, jumbotron
     (télé en direct rendue dans une texture, prochain frappeur avec stats, meilleurs jeux).
+  - Aréna Petiteville (`places/arena.js`, `ARENA`) : amphithéâtre rond au nord du stade (centre x=252, z=-124),
+    porte au sud. Concert pop de Stella Nova (chanteuse, danseurs, groupe, musique programmée sur l'horloge audio),
+    parterre debout (foule instanciée qui saute au refrain), estrades, loges vitrées, vendeurs de bière, 2 écrans
+    latéraux + tableau central 4 faces (télé en direct). Places : `sitArena('stands'|'floor'|'loge')`, pose
+    `extra:'arena'` + `CAMFN` (corps caché en vue « mes yeux »). Le soleil est baissé quand on est dedans.
   - Parc d'attractions Fantasia (en face de l'école ; `buildFantasia`, `buildFantasia2`) : montagne russe avec loop,
     grande roue, carrousel, tours de chute, chaises volantes, simulateur 4D, bateau pirate, tasses tournantes,
     autos tamponneuses, Mission Galactique (manège intérieur où on tire sur des cibles), jeux de toutous,
