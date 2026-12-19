@@ -129,7 +129,12 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
 - Collision de noms de fonctions (ex. deux `buildPark`) : vérifier avec `grep -rn` dans `src/` avant d'en créer une.
 - Réassigner une variable importée d'un autre module plante (`TypeError`) : passer par `PV` (voir Architecture).
 - Objets animés créés à l'origine (0,0,0) tant qu'ils ne sont pas mis à jour : les positionner dès la construction
-  (ex. `updateKids(0,true)`, `insideAnims` exécutés une fois au build).
+  (ex. `updateKids(0,true)`, `insideAnims` exécutés une fois au build). Sinon ils apparaissent **au milieu de la rue
+  principale** (bug signalé plusieurs fois en ajoutant des personnages/animaux ; ex. vendeurs du stade, déc. 2026).
+  Attention aux `updateXxx` qui sortent tôt quand le joueur est loin : appeler le placement au build.
+  Le smoke échoue si un personnage reste à l'origine.
+- **Limites de la carte** : murs invisibles en dur dans `buildCity` (`places/city.js`, `colliders.push` des bords).
+  Un nouveau lieu au-delà doit **repousser ces murs**, sinon le joueur est bloqué avant d'y arriver (bug du stade).
 - Ne jamais accumuler une position dans la variable de base (bug des enfants au soccer qui dérivaient dans la rue).
 - `label(...)` exige un parent (passer un `Group` ajouté à la scène, jamais `null`).
 - Les PNJ projetés doivent rebondir sur les murs (sinon ils « disparaissent » dans les bâtiments).
