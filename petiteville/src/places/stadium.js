@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { noise, tone } from '../audio.js';
 import { SKINS, person, walkAnim } from '../characters.js';
-import { PI, scene } from '../core/engine.js';
+import { PI, camera, scene } from '../core/engine.js';
 import { M, T, TM, box, colliders, emit, label, tex } from '../core/textures.js';
 import { panel } from './casino.js';
 import { spots } from './city.js';
-import { buildBaseball, updateBaseball } from './baseball.js';
+import { BSB, buildBaseball, updateBaseball } from './baseball.js';
 import { mapLabels } from './zoo.js';
 import { setPose, standUp } from '../player/player.js';
 import { waveY } from '../player/swim.js';
@@ -45,6 +45,7 @@ export const STADE = {
   waveT: -9,
   vendors: [],
   seat: null, // siège du joueur {th,row,seg}
+  view: 0, // vue assis : index dans VIEWS
   call: null, // vendeur appelé
   shoutT: 0,
   kayaks: [],
@@ -631,18 +632,50 @@ export function sitStade(th, row, back) {
   const [x, z] = stPos(th, STADE.r0 + row + 0.6);
   setPose('sit', x, z, faceHome(th), 'stade', back, rowY(row) + 0.45);
   STADE.seat = { th, row, seg };
-  const [fx, fz] = L2W(16, 0);
-  PV.CAMFN = () => {
-    const p = PV.player.position,
-      dx = fx - p.x,
-      dz = fz - p.z,
-      d = Math.hypot(dx, dz);
-    return {
-      p: new THREE.Vector3(p.x - (dx / d) * 2.2, rowY(row) + 4.6, p.z - (dz / d) * 2.2),
-      l: new THREE.Vector3(fx, 0, fz),
-    };
-  };
+  STADE.view = 0;
+  PV.CAMFN = seatCam;
   toast('Bonne partie! Le vendeur passe dans les estrades.');
+}
+/* vues assis : yeux du spectateur, caméra télé, gros plan sur le tableau ou le jumbotron */
+const VIEWS = ['Estrades', 'Télé', 'Tableau indicateur', 'Jumbotron'];
+const V3 = (u, y, v) => {
+  const [x, z] = L2W(u, v);
+  return new THREE.Vector3(x, y, z);
+};
+/* caméra face à un écran du champ centre (local u,v ; centre à la hauteur y, demi-largeur hw), assez loin pour le voir en entier */
+function boardCam(u, v, y, hw) {
+  const t = Math.tan((29 * PI) / 180),
+    d = Math.max(hw / (t * Math.min(camera.aspect, 1.6)), (hw * 0.6) / t) + 3,
+    n = Math.hypot(u, v);
+  return { p: V3(u - (u / n) * d, y - 1.5, v - (v / n) * d), l: V3(u, y, v) };
+}
+function seatCam() {
+  const p = PV.player.position,
+    row = STADE.seat ? STADE.seat.row : 4;
+  const k = STADE.view;
+  if (k === 1) {
+    const bl = BSB.ball;
+    const l = BSB.phase === 'play' && bl && bl.visible ? bl.position.clone() : V3(10, 0.5, 0);
+    l.y = Math.max(1, l.y);
+    return { p: V3(-15, 11, 0), l };
+  }
+  if (k === 2) return boardCam(59, -15, 16.5, 12);
+  if (k === 3) return boardCam(60, 12, 20, 13);
+  /* yeux du spectateur : juste devant sa tête, regard vers les écrans du champ centre, un peu plongeant pour voir le jeu */
+  const t = V3(60, 0, -1.5),
+    dx = t.x - p.x,
+    dz = t.z - p.z,
+    d = Math.hypot(dx, dz),
+    y = rowY(row) + 1.75;
+  return {
+    p: new THREE.Vector3(p.x + (dx / d) * 0.5, y, p.z + (dz / d) * 0.5),
+    l: new THREE.Vector3(p.x + (dx / d) * 40, y + 2, p.z + (dz / d) * 40),
+  };
+}
+export function nextSeatView() {
+  STADE.view = (STADE.view + 1) % VIEWS.length;
+  PV.snap = true;
+  toast('Vue : ' + VIEWS[STADE.view]);
 }
 export function leaveSeat() {
   STADE.seat = null;
@@ -653,11 +686,14 @@ export function leaveSeat() {
 export function seatMenu() {
   panel(
     'Dans les estrades',
-    '<div class="gbtns"><button data-a="v"><b>Appeler le vendeur</b></button>' +
+    '<div class="gbtns"><button data-a="c"><b>Changer de vue</b><br>' +
+      VIEWS[(STADE.view + 1) % VIEWS.length] +
+      '</button><button data-a="v"><b>Appeler le vendeur</b></button>' +
       '<button data-a="w"><b>Partir la vague</b></button><button data-a="s"><b>Se lever</b></button></div>',
     a => {
       closeMenu();
-      if (a === 'v') {
+      if (a === 'c') nextSeatView();
+      else if (a === 'v') {
         const seg = STADE.seat ? STADE.seat.seg : 1,
           th = STADE.seat ? STADE.seat.th : PI;
         const v = STADE.vendors.filter(v => v.seg === seg).sort((p, q) => Math.abs(p.th - th) - Math.abs(q.th - th))[0];

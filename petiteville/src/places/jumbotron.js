@@ -18,9 +18,9 @@ const mk = (w, h) => {
   return { cv, t };
 };
 export function buildJumbo(G) {
-  const th = (50 * PI) / 180,
-    u = Math.cos(th) * 60,
-    v = Math.sin(th) * 60;
+  /* champ centre, à droite du tableau indicateur, sur la promenade : face aux estrades */
+  const u = 60,
+    v = 12;
   const g = new THREE.Group();
   g.position.set(u, 0, v);
   g.rotation.y = Math.atan2(-u, -v);
