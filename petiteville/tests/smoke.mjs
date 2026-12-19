@@ -34,6 +34,7 @@ try {
   if (arg('--json')) fs.writeFileSync(arg('--json'), JSON.stringify({ log: r.log, errors: r.errors }, null, 1));
   console.log(`Étapes testées : ${r.log.length} (démarrage, marche, carte, chaque action du jeu)`);
   console.log('Capture : /tmp/pv_smoke.png');
+  console.log('Durées (ms) :', JSON.stringify(r.timings));
   console.log('Erreurs JS :', r.errors.length ? '\n' + r.errors.join('\n---\n') : 'aucune');
   process.exitCode = r.errors.length || !r.log.length ? 1 : 0;
 } finally {
