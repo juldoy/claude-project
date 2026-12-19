@@ -6,6 +6,8 @@ import { M, T, TM, checker, emit } from '../core/textures.js';
 import { panel } from './casino.js';
 import { CRUISE, CR_DECKS, crDeck, crDeckDone, crPlan, leaveShip } from './cruise.js';
 import { duelMenu, DUEL } from './cruisePiano.js';
+import { lounger, reclineOn } from './lounger.js';
+import { buildCruiseShops } from './cruiseShops.js';
 import { hold, setFx } from '../player/eat.js';
 import { startEmote } from '../player/emotes.js';
 import { lookPanel } from '../player/look.js';
@@ -129,7 +131,7 @@ export function crLook(kind, tab, face, d = 2) {
   lookPanel(kind, tab);
   PV.menuPos = [PV.player.position.x, PV.player.position.z];
 }
-export const CRB = { drops: null, mirror: null, wood: null, frost: null };
+export const CRB = { drops: null, mirror: null, wood: null, frost: null, sink: null, stream: null, brush: null };
 /* ---------- équipements (coordonnées locales, rot = direction vers laquelle l'objet fait face) ---------- */
 export function crToilet(S, x, z, rot) {
   const fx = Math.round(Math.sin(rot)),
@@ -187,35 +189,101 @@ export function crSink(S, x, z, rot, wide = 0.9) {
   );
   void lt;
   S.f(0.08, 0.16, 0.08, 0xec407a, x + fz * (wide / 2 - 0.12), z - fx * (wide / 2 - 0.12), 0.85, false); /* savon */
-  S.spot(x + fx * 0.7, z + fz * 0.7, 'Lavabo et miroir', crSinkMenu, 0.7);
+  S.spot(
+    x + fx * 0.7,
+    z + fz * 0.7,
+    'Lavabo et miroir',
+    () => {
+      CRB.sink = { x: S.X + x, z: S.Z + z, fx, fz, rot, fy: S.fy };
+      crSinkMenu();
+    },
+    0.7,
+  );
+}
+/* gestes au lavabo : le joueur se place devant, bouge les bras ~4 s (eau qui coule pour les mains et les dents) */
+export const CR_SINK = {
+  hands: ['Se laver les mains', 'Mains propres! Ça sent le savon à la lavande.', 3000],
+  face: ["S'asperger le visage", 'Splash! Bien réveillé.', 2600],
+  teeth: ['Se brosser les dents', 'Sourire étincelant! ✨', 5000],
+  flex: ['Prendre la pose devant le miroir', 'Tu es superbe aujourd’hui!', 0],
+};
+export function crSinkGo(mode) {
+  const K = CRB.sink;
+  if (!K) return;
+  standUp();
+  PV.pose = {
+    kind: 'stand',
+    extra: 'crsink',
+    mode,
+    t: 0,
+    wx: K.x - K.fx * 0.12,
+    wz: K.z - K.fz * 0.12,
+    wy: K.fy + 0.94,
+    back: [K.x + K.fx * 0.7, K.z + K.fz * 0.7],
+  };
+  PV.face = K.rot + PI;
+  PV.player.position.set(K.x + K.fx * 0.55, K.fy, K.z + K.fz * 0.55);
+  PV.player.rotation.set(0, PV.face, 0);
+  if (CR_SINK[mode][2]) noise(1.6, CR_SINK[mode][2], 0.06);
 }
 export function crSinkMenu() {
   crPick('Lavabo et miroir', [
-    [
-      'Se laver les mains',
-      () => {
-        noise(1.2, 3000, 0.07);
-        toast('Mains propres!');
-      },
-    ],
-    [
-      'Se brosser les dents',
-      () => {
-        noise(0.9, 5000, 0.05);
-        toast('Sourire étincelant!');
-      },
-    ],
+    ...Object.keys(CR_SINK).map(k => [CR_SINK[k][0], () => crSinkGo(k)]),
     ['Se recoiffer devant le miroir', () => crLook('salon', undefined, PV.face + PI, 1.5)],
-    [
-      'Se regarder dans le miroir',
-      () =>
-        toast(
-          ['Tu es superbe aujourd’hui!', 'Prêt pour la croisière!', 'Un petit clin d’œil au miroir…'][
-            Math.floor(Math.random() * 3)
-          ],
-        ),
-    ],
   ]);
+}
+export function crSinkAnim() {
+  const P = PV.pose,
+    on = P && P.extra === 'crsink',
+    water = on && P.mode !== 'flex' && P.t < 3.2;
+  if (!CRB.stream) {
+    if (!on) return;
+    CRB.stream = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.02, 0.16, 6),
+      new THREE.MeshStandardMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.7 }),
+    );
+    CRB.brush = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.2), M(0x29b6f6, 0.5));
+    scene.add(CRB.stream, CRB.brush);
+  }
+  CRB.stream.visible = water;
+  CRB.brush.visible = on && P.mode === 'teeth';
+  if (!on) return;
+  if (water) {
+    CRB.stream.position.set(P.wx, P.wy, P.wz);
+    CRB.stream.scale.x = CRB.stream.scale.z = 1 + Math.sin(PV.t * 30) * 0.2;
+  }
+  const A = PV.player.userData.arms,
+    t = P.t,
+    pp = PV.player.position;
+  if (P.mode === 'hands') {
+    A[0].rotation.x = -1.0 + Math.sin(t * 14) * 0.18;
+    A[1].rotation.x = -1.0 - Math.sin(t * 14) * 0.18;
+  } else if (P.mode === 'face') {
+    const up = Math.sin(Math.min(1, (t % 1.2) / 1.2) * PI);
+    A[0].rotation.x = A[1].rotation.x = -0.9 - up * 1.4;
+    if (t % 1.2 < 0.05 && t > 0.5) noise(0.25, 2500, 0.06);
+  } else if (P.mode === 'teeth') {
+    A[0].rotation.x = -2.25 + Math.sin(t * 22) * 0.12;
+    A[1].rotation.x = 0;
+    const f = PV.face;
+    CRB.brush.position.set(
+      pp.x + Math.sin(f) * 0.3 + Math.cos(f) * Math.sin(t * 22) * 0.05,
+      pp.y + 1.42,
+      pp.z + Math.cos(f) * 0.3 - Math.sin(f) * Math.sin(t * 22) * 0.05,
+    );
+    CRB.brush.rotation.y = f + PI / 2;
+  } else {
+    /* pose : bras levés, puis clin d'œil */
+    const k = Math.min(1, t * 2);
+    A[0].rotation.x = A[1].rotation.x = -2.6 * k;
+    PV.player.rotation.y = PV.face + Math.sin(t * 3) * 0.25;
+  }
+  if (t > 4) {
+    const msg = CR_SINK[P.mode][1];
+    standUp();
+    if (P.mode === 'teeth') setFx(1.1, 15, 'Haleine fraîche');
+    toast(msg);
+  }
 }
 export function crShower(S, x, z, rot) {
   const fx = Math.round(Math.sin(rot)),
@@ -265,6 +333,7 @@ export function crShower(S, x, z, rot) {
   if (!S.shw) {
     S.shw = true;
     S.anim(crShowerAnim);
+    S.anim(crSinkAnim);
   }
 }
 export function crShowerAnim(dt) {
@@ -356,7 +425,7 @@ export function crLamp(S, x, y, z) {
 export function crChair(S, x, z, rot, c = 0x8d6e63, hh = 0.45) {
   const fx = Math.round(Math.sin(rot)),
     fz = Math.round(Math.cos(rot));
-  S.f(0.45, hh, 0.45, c, x, z, 0, false);
+  S.f(0.45, hh, 0.45, c, x, z, 0, true);
   S.f(fz ? 0.45 : 0.08, 0.5, fx ? 0.45 : 0.08, c, x - fx * 0.2, z - fz * 0.2, hh, false);
 }
 export function crTable(S, x, z, cloth = 0xffffff, r = 0.55) {
@@ -443,6 +512,78 @@ export function crOuter(S, balc, bowGlass, door) {
     f(0.15, 0.6, 72, W, s * 11.05, 0, 2.6, false);
   }
 }
+/* porte ouverte avec chambranle : ouverture de 1,1 m (along = le long de z, sinon le long de x) centrée en (x, z) */
+export function crDoor(S, x, z, alongZ, s = 1) {
+  const fr = 0x8d6e63;
+  for (const o of [-0.58, 0.58]) {
+    if (alongZ) S.f(0.16, 2.2, 0.07, fr, x, z + o, 0, false);
+    else S.f(0.07, 2.2, 0.16, fr, x + o, z, 0, false);
+  }
+  if (alongZ) S.f(0.16, 0.08, 1.24, fr, x, z, 2.16, false);
+  else S.f(1.24, 0.08, 0.16, fr, x, z, 2.16, false);
+  /* battant ouvert à 90°, plaqué contre le mur intérieur */
+  if (alongZ) S.f(1.0, 2.1, 0.05, 0xa1887f, x + s * 0.56, z + 0.52, 0, false);
+  else S.f(0.05, 2.1, 1.0, 0xffffff, x + s * 0.53, z - 0.56, 0, false);
+}
+/* baignoire de la suite (comme à l'hôtel) : le long de z, centrée en (X, Z), mousse animée */
+export function crSuiteBath(S, X, Z) {
+  const { f } = S;
+  f(1.1, 0.12, 2.6, 0xffffff, X, Z, 0, false);
+  for (const s2 of [-1, 1]) {
+    f(0.1, 0.62, 2.6, 0xffffff, X + s2 * 0.5, Z, 0, false);
+    f(1.1, 0.62, 0.1, 0xffffff, X, Z + s2 * 1.25, 0, false);
+  }
+  f(1.1, 0.62, 2.6, 0, X, Z, 0, true).visible = false;
+  const bw = S.mesh(
+    new THREE.PlaneGeometry(0.9, 2.4),
+    new THREE.MeshStandardMaterial({ color: 0x80deea, roughness: 0.05, transparent: true, opacity: 0.55 }),
+    X,
+    0.46,
+    Z,
+  );
+  bw.rotation.x = -PI / 2;
+  const foam = [],
+    fg = new THREE.SphereGeometry(1, 8, 6),
+    fm = M(0xffffff, 0.6);
+  for (let k = 0; k < 26; k++) {
+    const m = S.mesh(fg, fm, X + (Math.random() - 0.5) * 0.75, 0.47, Z + (Math.random() - 0.5) * 2.2);
+    m.userData.r = 0.05 + Math.random() * 0.05;
+    foam.push(m);
+  }
+  const fa = S.mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 8), M(0xcfd8dc, 0.2, 0.8), X, 0.8, Z - 1.2);
+  void fa;
+  /* bougies, serviettes roulées, canard */
+  for (const o of [-0.8, 0, 0.8]) {
+    S.f(0.07, 0.12, 0.07, 0xfff8e1, X + 0.62, Z + o, 0.62, false);
+    S.mesh(new THREE.SphereGeometry(0.025, 6, 4), emit(0xffb74d), X + 0.62, 0.77, Z + o);
+  }
+  S.f(0.5, 0.5, 0.4, 0xd7ccc8, X - 1.1, Z + 1.0, 0, true);
+  for (let k = 0; k < 3; k++) S.f(0.4, 0.1, 0.3, 0xffffff, X - 1.1, Z + 1.0, 0.5 + k * 0.11, false);
+  const duck = S.mesh(new THREE.SphereGeometry(0.07, 8, 6), M(0xffeb3b, 0.5), X + 0.2, 0.5, Z + 0.4);
+  S.anim(() => {
+    const on = PV.pose && PV.pose.extra === 'bath';
+    bw.position.y = S.fy + 0.46 + Math.sin(PV.t * 3) * 0.005;
+    duck.position.y = S.fy + 0.5 + Math.sin(PV.t * 2.2) * 0.012;
+    foam.forEach((m, k) => m.scale.setScalar(m.userData.r * (on ? 1.2 + Math.sin(PV.t * 2 + k) * 0.15 : 0.8)));
+    if (on && Math.random() < 0.01) noise(0.4, 1800, 0.04);
+  });
+  foam.forEach(m => m.scale.setScalar(m.userData.r * 0.8));
+  S.spot(
+    X - 1.0,
+    Z - 0.3,
+    'Prendre un bain moussant',
+    () => {
+      setPose('lie', S.X + X, S.Z + Z + 1.05, 0, 'bath', [S.X + X - 1.0, S.Z + Z - 0.3], S.fy + 0.2);
+      setFx(1.25, 40, 'Bain de luxe');
+      noise(2, 3000, 0.12);
+      toast('Tu te glisses dans le bain moussant… avec vue sur la mer!');
+      setTimeout(() => {
+        if (PV.pose && PV.pose.extra === 'bath') toast('Blub blub… tu fais des bulles avec la mousse!');
+      }, 5000);
+    },
+    0.9,
+  );
+}
 /* ======================= PONT 1 : CABINES ======================= */
 /* une cabine de 5 m × 8 m côté s (±1) centrée en zc : entrée, salle de bain complète, chambre, balcon */
 export function crCabin(S, s, zc, num) {
@@ -452,31 +593,28 @@ export function crCabin(S, s, zc, num) {
     wc = 0xf6f0e4,
     cc = 0xe6d8c0,
     pal = [0x1e3a5f, 0x00695c, 0x6a1b9a, 0xad1457, 0x37474f][Math.abs(num) % 5];
-  /* murs : séparation (côté +z), couloir avec porte, salle de bain */
+  /* murs : séparation (côté +z), couloir avec porte (z+1 … z+2.2), salle de bain (porte u1 … u2) */
   f(8.1, 3.2, 0.12, wc, u(4.9), zc + 2.5, 0, true);
   f(0.12, 3.2, 3.5, cc, u(0.9), zc - 0.75, 0, true);
   f(0.12, 3.2, 0.3, cc, u(0.9), zc + 2.35, 0, true);
   f(0.12, 1.0, 1.2, cc, u(0.9), zc + 1.6, 2.2, false);
-  f(0.14, 2.2, 0.08, 0x8d6e63, u(0.9), zc + 1.0, 0, false);
-  f(0.14, 2.2, 0.08, 0x8d6e63, u(0.9), zc + 2.2, 0, false);
-  lab(String(num), '#0d1b3d', '#f2c27b', 0.42, 0.2, u(0.83), 1.65, zc + 0.6, -R);
+  crDoor(S, u(0.9), zc + 1.6, true, s);
+  lab(String(num), '#0d1b3d', '#f2c27b', 0.42, 0.2, u(0.83), 2.45, zc + 1.6, -R);
   f(0.1, 3.2, 3.0, wc, u(3.4), zc - 1.0, 0, true);
-  f(1.15, 3.2, 0.1, wc, u(1.475), zc + 0.5, 0, true);
-  f(1.3, 1.0, 0.1, wc, u(2.75), zc + 0.5, 2.2, false);
-  /* salle de bain : carrelage, douche, toilette, lavabo avec miroir */
+  f(1.4, 3.2, 0.1, wc, u(2.7), zc + 0.5, 0, true);
+  f(1.1, 1.0, 0.1, wc, u(1.45), zc + 0.5, 2.2, false);
+  crDoor(S, u(1.45), zc + 0.5, false, s);
+  /* salle de bain : carrelage, douche (fond), lavabo (fond), toilette contre le mur de la chambre */
   f(2.5, 0.02, 3, 0, u(2.15), zc - 1, 0.006, false, { mat: checker('#ffffff', '#dfe6ea'), ts: 1 });
   crShower(S, u(1.4), zc - 1.98, 0);
-  crToilet(S, u(2.85), zc - 2.2, 0);
-  crSink(S, u(3.1), zc - 0.45, -R, 0.8);
-  f(0.05, 0.05, 0.5, 0xcfd8dc, u(1.0), zc - 0.4, 1.2, false);
-  f(0.06, 0.5, 0.45, 0xffffff, u(0.98), zc - 0.4, 0.75, false); /* serviette */
-  /* entrée : garde-robe, minibar */
-  f(1.3, 2.3, 0.5, 0x8d6e63, u(2.0), zc + 2.2, 0, true);
-  f(0.02, 2.1, 0.02, 0xd4af37, u(2.0), zc + 1.94, 0.1, false);
-  spot(u(2.0), zc + 1.35, 'Garde-robe : changer de tenue', () => crLook('ward', 'tenues', R), 0.7);
-  f(0.5, 0.75, 0.5, 0x4e342e, u(3.9), zc + 2.2, 0, true);
-  f(0.5, 0.02, 0.5, 0x212121, u(3.9), zc + 2.2, 0.75, false);
-  spot(u(3.9), zc + 1.5, 'Minibar', () => crMenu('Minibar de la cabine ' + num, 'minibar'), 0.7);
+  crSink(S, u(2.55), zc - 2.22, 0, 0.8);
+  crToilet(S, u(3.0), zc - 0.75, -R);
+  f(0.05, 0.05, 0.5, 0xcfd8dc, u(1.0), zc - 0.6, 1.2, false);
+  f(0.06, 0.5, 0.45, 0xffffff, u(0.98), zc - 0.6, 0.75, false); /* serviette */
+  /* garde-robe contre le mur de la salle de bain (côté chambre) : l'entrée reste dégagée */
+  f(0.5, 2.3, 1.3, 0x8d6e63, u(3.7), zc - 1.35, 0, true);
+  f(0.02, 2.1, 0.02, 0xd4af37, u(3.96), zc - 1.35, 0.1, false);
+  spot(u(4.4), zc - 1.35, 'Garde-robe : changer de tenue', () => crLook('ward', 'tenues', R), 0.7);
   /* chambre : moquette, lit double, tables de chevet, télé, commode, fauteuil */
   f(5.5, 0.02, 5, 0, u(6.15), zc, 0.006, false, { mat: TM(T.tile('#cdbfa8', '#c6b79f'), 'crcarpet'), ts: 1 });
   crBed(S, u(6.0), zc - 2.44, 1.7, pal, u(7.6), zc - 0.9);
@@ -485,14 +623,25 @@ export function crCabin(S, s, zc, num) {
     crLamp(S, u(6.0 + o), 0.5, zc - 2.25);
   }
   f(0.12, 0.05, 0.2, 0x263238, u(4.85), zc - 2.1, 0.5, false); /* téléphone */
-  spot(u(4.5), zc - 0.9, 'Téléphone : service aux chambres', () => crMenu('Service aux chambres', 'room'), 0.7);
   f(1.6, 0.75, 0.45, 0x6d4c41, u(6.0), zc + 2.2, 0, true);
+  f(0.5, 0.6, 0.42, 0x4e342e, u(4.75), zc + 2.25, 0, true); /* minibar */
+  f(0.02, 0.4, 0.3, 0xb0bec5, u(4.75), zc + 2.03, 0.1, false);
+  spot(
+    u(4.75),
+    zc + 1.5,
+    'Minibar et service aux chambres',
+    () =>
+      crPick('Cabine ' + num, [
+        ['Ouvrir le minibar', () => crMenu('Minibar de la cabine ' + num, 'minibar')],
+        ['Téléphoner au service aux chambres', () => crMenu('Service aux chambres', 'room')],
+      ]),
+    0.7,
+  );
   const TV = crTv(S, u(6.0), 1.55, zc + 2.43, PI);
   crTvSeat(S, u(6.0), zc - 0.2, 0, 0.62, TV, [u(6.0), zc + 0.5], 'Regarder la télé (au pied du lit)');
   f(0.7, 0.42, 0.7, pal, u(8.2), zc + 1.75, 0, true);
   f(0.7, 0.45, 0.15, pal, u(8.2), zc + 2.05, 0.42, false);
   seat(u(8.2), zc + 1.7, PI, 0.45, [u(8.0), zc + 0.9], 'Fauteuil');
-  f(0.02, 0.6, 0.9, 0x90a4ae, u(3.46), zc - 1.6, 1.3, false); /* cadre : phare */
   /* façade vitrée avec porte-fenêtre, balcon */
   for (const o of [-1.55, 1.55]) {
     f(0.06, 2.55, 1.9, 0, u(8.9), zc + o, 0.05, true, { mat: CRUISE.glass });
@@ -573,9 +722,24 @@ export function buildCruiseCabins() {
   for (const x of [-4.6, -3.5, -2.4]) f(0.5, 0.35, 0.15, 0xd4af37, x, 21.35, 0.55, false);
   f(1.2, 0.4, 0.6, 0x3e2723, -3.5, 23.4, 0, true);
   f(0.3, 0.12, 0.2, 0xffffff, -3.3, 23.4, 0.4, false);
-  const TVs = crTv(S, -3.5, 1.6, 28.43, PI, 2.2, 1.24);
+  /* meuble télé au milieu du salon, face au sofa */
+  f(2.6, 0.55, 0.5, 0x3e2723, -3.5, 25.6, 0, true);
+  f(0.12, 0.35, 0.12, 0x111111, -3.5, 25.6, 0.55, false);
+  const TVs = crTv(S, -3.5, 1.45, 25.55, PI, 2.2, 1.24);
+  for (const x of [-4.6, -2.4]) f(0.25, 0.9, 0.25, 0x212121, x, 25.6, 0.55, false); /* haut-parleurs */
   f(2.6, 0.5, 0.45, 0x3e2723, -3.5, 28.2, 0, true);
   crTvSeat(S, -3.5, 21.7, 0, 0.42, TVs, [-3.5, 22.6], 'Sofa : regarder la grande télé');
+  spot(
+    -3.5,
+    24.9,
+    'Allumer la grande télé',
+    () => {
+      setPose('sit', S.X - 3.5, S.Z + 21.7, 0, 'tv', [S.X - 3.5, S.Z + 22.6], S.fy + 0.42);
+      PV.tvOn = TVs;
+      toast('Installe-toi sur le sofa… la télé s’allume!');
+    },
+    0.7,
+  );
   crTable(S, 4.2, 22.8, 0xffffff, 0.75);
   for (const [dx, dz, r] of [
     [-1, 0, PI / 2],
@@ -632,13 +796,7 @@ export function buildCruiseCabins() {
   spot(-7.6, 34.2, 'Coiffeuse : se recoiffer', () => crLook('salon', undefined, PI), 0.8);
   /* salle de bain de la suite : baignoire, double lavabo, douche, toilette */
   f(8.8, 0.02, 7.4, 0, 4.45, 32.25, 0.016, false, { mat: checker('#ffffff', '#e0e0e0'), ts: 1 });
-  f(1.8, 0.55, 0.9, 0xffffff, 6.8, 35.4, 0, true);
-  f(1.6, 0.02, 0.7, 0x81d4fa, 6.8, 35.4, 0.5, false);
-  spot(6.8, 34.4, 'Prendre un bain moussant', () => {
-    setPose('sit', S.X + 6.8, S.Z + 35.4, PI, 'bath', [S.X + 6.8, S.Z + 34.3], S.fy + 0.3);
-    noise(1.5, 2200, 0.08);
-    toast('Un bain moussant avec vue sur la mer… le luxe!');
-  });
+  crSuiteBath(S, 7.55, 34.2);
   crSink(S, 4.0, 28.85, 0, 1.6);
   crShower(S, 1.0, 35.3, PI);
   crToilet(S, 8.4, 30.0, -PI / 2);
@@ -664,15 +822,12 @@ export function buildCruiseCabins() {
       toast('Les bulles et la mer… la vie de capitaine!');
     });
   }
-  for (const z of [24, 30]) {
-    f(0.75, 0.35, 1.8, 0xffffff, -10, z, 0, true);
-    f(0.7, 0.06, 0.6, 0x0d47a1, -10, z - 0.7, 0.6, false).rotation.x = 0.6;
-  }
+  for (const z of [24, 30]) lounger(S.det, S.X - 10, S.fy, S.Z + z, 0, M(0x0d47a1, 0.8), M(0x8d6e63, 0.6));
   spot(
-    -9.3,
+    -9.0,
     24,
-    'Transat : se faire bronzer',
-    () => setPose('lie', S.X - 10, S.Z + 24.85, 0, 'tan', [S.X - 9.2, S.Z + 24], S.fy + 0.4),
+    'Chaise longue : se faire bronzer',
+    () => reclineOn(S.X - 10, S.fy, S.Z + 24, 0, 'tan', [S.X - 9.0, S.Z + 24]),
     0.8,
   );
   crOuter(S, true, true);
@@ -680,39 +835,6 @@ export function buildCruiseCabins() {
   crDeckDone(S);
 }
 /* ======================= PONT 2 : PROMENADE ======================= */
-export const CR_SHOPS = {
-  mode: [
-    ['Maillot de bain', 30, 'Prêt pour la piscine!'],
-    ['Lunettes de soleil', 25, 'Style capitaine!'],
-    ['Chapeau de paille', 18, 'Très chic au soleil!'],
-    ['Sandales', 18, 'Confortables!'],
-    ['Serviette de plage', 12, 'Toute douce!'],
-  ],
-  bijoux: [
-    ['Collier de perles', 95, 'Magnifique!'],
-    ['Bracelet ancre', 40, 'Très marin!'],
-    ['Bague étoile de mer', 60, 'Elle brille!'],
-    ['Montre de plongée', 120, 'Étanche à 200 m!'],
-    ['Parfum Brise marine', 45, 'Ça sent la mer!'],
-  ],
-  souvenirs: [
-    ['Toutou panda du navire', 15, 'Trop mignon!', 'toutou_panda'],
-    ['Toutou ourson capitaine', 15, 'Il a une petite casquette!', 'toutou_ours'],
-    ['Toutou licorne des mers', 15, 'Magique!', 'toutou_licorne'],
-    ['Bande dessinée de pirates', 6, 'Bonne lecture!', 'comic'],
-    ['Maquette de l’Étoile Boréale', 35, 'Une belle maquette!'],
-    ['Carte postale', 2, 'À envoyer à grand-maman!'],
-    ['Boule à neige du navire', 8, 'Secoue-la!'],
-  ],
-  bonbons: [
-    ['Tablette de chocolat suisse', 5, 'Fondant!', 'choco'],
-    ['Sac de bonbons au choix', 4, 'Plein de jujubes!'],
-    ['Sucette géante', 3, 'Elle est énorme!'],
-    ['Chips au ketchup', 3, 'Croustillant!', 'chips'],
-    ['Liqueur', 3, 'Rafraîchissant!', 'soda'],
-  ],
-};
-export const CR_PERFUMES = ['Brise marine', 'Vanille des îles', 'Fleur de sel', 'Bois de cèdre', 'Agrumes du Sud'];
 export function crReception() {
   crPick('Réception · Étoile Boréale', [
     ...CR_DECKS.map(([n, d]) => [
@@ -724,26 +846,6 @@ export function crReception() {
     ['Demander une carte de cabine', () => toast('Ta carte : cabine 104, pont 1, côté tribord.')],
     ['Plan du navire', () => crPlan()],
   ]);
-}
-/* une boutique entre z0 et z0+10, côté s ; murs, vitrine sur l'allée, comptoir et caisse */
-export function crShopShell(S, s, z0, name, bg, fg, clerk) {
-  const { f, lab, npc } = S,
-    u = v => s * v,
-    zc = z0 + 5;
-  f(9.4, 3.2, 0.12, 0xfafafa, u(6.3), z0 + 10, 0, true);
-  /* vitrine sur l'allée avec porte (z0+6 … z0+8) */
-  f(0.08, 2.6, 5.6, 0, u(1.6), z0 + 3.0, 0.1, true, { mat: CRUISE.glass });
-  f(0.08, 2.6, 1.6, 0, u(1.6), z0 + 9.0, 0.1, true, { mat: CRUISE.glass });
-  f(0.14, 0.1, 10, 0xd4af37, u(1.6), zc, 0, false);
-  f(0.14, 0.5, 10, bg, u(1.6), zc, 2.7, false);
-  lab(name, '#' + bg.toString(16).padStart(6, '0'), fg, 3.6, 0.42, u(1.52), 2.95, zc, -s * (PI / 2));
-  f(9.4, 0.02, 10, 0, u(6.3), zc, 0.008, false, { mat: checker('#fafafa', '#eeeeee'), ts: 2 });
-  /* comptoir-caisse au fond (côté hublots) */
-  f(0.7, 1.0, 2.6, 0xfafafa, u(9.2), z0 + 7.4, 0, true);
-  f(0.75, 0.05, 2.65, bg, u(9.2), z0 + 7.4, 1.0, false);
-  f(0.35, 0.25, 0.3, 0x263238, u(9.2), z0 + 6.8, 1.05, false);
-  npc(u(10.1), z0 + 7.4, -crR(s), { top: 'long' }, clerk, bg, 0x263238);
-  return { u, zc };
 }
 export function crR(s) {
   return (s * PI) / 2;
@@ -829,187 +931,7 @@ export function buildCruisePromenade() {
   }
   seat(0, -4, PI / 2, 0.42, [0.9, -4], 'Banc de la promenade');
   sit(0, 3, -PI / 2, {}, true, 0x29b6f6, 0x37474f, 0.42);
-  /* 1. Mode Marine (bâbord, z -8 … 2) : vêtements, cabine d'essayage, chapeaux */
-  {
-    const z0 = -8,
-      { u } = crShopShell(S, -1, z0, 'MODE MARINE', 0x0277bd, '#ffffff', true);
-    for (const [x, z] of [
-      [3.6, z0 + 2],
-      [6.2, z0 + 2],
-      [3.6, z0 + 5],
-    ]) {
-      f(0.05, 1.5, 1.8, 0x9e9e9e, u(x), z, 0, false);
-      f(0.06, 0.04, 1.8, 0x9e9e9e, u(x), z, 1.5, false);
-      for (let k = 0; k < 7; k++)
-        f(
-          0.4,
-          0.75,
-          0.06,
-          [0xe53935, 0x1e88e5, 0xffffff, 0xffeb3b, 0x43a047, 0xff7043, 0x7e57c2][(k + x) % 7],
-          u(x),
-          z - 0.75 + k * 0.25,
-          0.72,
-          false,
-        );
-    }
-    const mq = [
-      [8.6, z0 + 1.2, 0xff4081, true],
-      [8.6, z0 + 3.0, 0x00897b, false],
-    ];
-    for (const [x, z, c, fe] of mq) {
-      const p = npc(u(x), z, PI / 2, { swim: true, bikini: fe }, fe, c, c);
-      p.traverse(o => o.material && o.isMesh && (o.material = M(0xe0e0e0, 0.4)));
-      f(0.5, 0.06, 0.5, 0x212121, u(x), z, 0, false);
-    }
-    /* cabine d'essayage avec rideau */
-    f(1.6, 2.3, 0.08, 0xfafafa, u(3.4), z0 + 8.6, 0, true);
-    f(0.08, 2.3, 1.4, 0xfafafa, u(2.6), z0 + 9.3, 0, true);
-    f(0.06, 2.1, 1.0, 0xc2185b, u(4.2), z0 + 9.5, 0.15, false);
-    f(0.04, 1.4, 0.6, 0, u(3.4), z0 + 9.92, 0.6, false, { mat: CRB.mirror });
-    spot(u(3.4), z0 + 9.2, "Cabine d'essayage : essayer des vêtements", () => crLook('ward', 'top', PI), 0.7);
-    f(0.1, 1.8, 2.4, 0xefebe9, u(10.9), z0 + 3.0, 0.3, false);
-    for (let k = 0; k < 5; k++) {
-      const h = S.mesh(
-        new THREE.CylinderGeometry(0.22, 0.24, 0.12, 12),
-        M([0xf9a825, 0x5d4037, 0xffffff, 0x1565c0, 0xe53935][k], 0.7),
-        u(10.7),
-        0.9 + (k % 2) * 0.6,
-        z0 + 2.0 + k * 0.5,
-      );
-      h.rotation.z = PI / 2;
-    }
-    spot(u(9.9), z0 + 3.0, 'Mur des chapeaux : en essayer', () => crLook('ward', 'hat', PI / 2), 0.8);
-    spot(
-      u(8.3),
-      z0 + 7.4,
-      'Caisse · Mode Marine',
-      () => crShopMenu('Mode Marine', CR_SHOPS.mode, [['Essayer des souliers', () => crLook('ward', 'shoe', PI / 2)]]),
-      0.9,
-    );
-  }
-  /* 2. Bijouterie Perle & parfums (bâbord, z 2 … 12) */
-  {
-    const z0 = 2,
-      { u } = crShopShell(S, -1, z0, 'PERLE · BIJOUX & PARFUMS', 0xad1457, '#ffffff', true);
-    for (const [x, z] of [
-      [4, z0 + 2.5],
-      [6.6, z0 + 2.5],
-    ]) {
-      f(1.8, 0.9, 0.7, 0x3e2723, u(x), z, 0, true);
-      f(1.8, 0.3, 0.7, 0, u(x), z, 0.9, false, { mat: CRUISE.glass });
-      for (let k = 0; k < 6; k++)
-        S.mesh(
-          new THREE.TorusGeometry(0.06, 0.015, 6, 12),
-          emit([0xffd54f, 0xe0e0e0, 0xf48fb1][k % 3]),
-          u(x) - 0.7 + k * 0.28,
-          0.95,
-          z,
-        );
-    }
-    spot(u(5.3), z0 + 3.6, 'Vitrine : essayer des bijoux', () => crLook('ward', 'acc', 0), 0.9);
-    /* présentoir de parfums */
-    f(0.5, 1.1, 2.4, 0xfce4ec, u(3.2), z0 + 6.4, 0, true);
-    for (let k = 0; k < 6; k++)
-      S.mesh(
-        new THREE.CylinderGeometry(0.06, 0.07, 0.2, 8),
-        M([0xf06292, 0x81d4fa, 0xfff176, 0xce93d8, 0xa5d6a7][k % 5], 0.2),
-        u(3.2),
-        1.2,
-        z0 + 5.4 + k * 0.4,
-      );
-    spot(
-      u(4.1),
-      z0 + 6.4,
-      'Tester un parfum',
-      () => {
-        noise(0.25, 6000, 0.08);
-        toast('Pschitt! Parfum « ' + CR_PERFUMES[Math.floor(Math.random() * CR_PERFUMES.length)] + ' »… ça sent bon!');
-      },
-      0.8,
-    );
-    spot(u(8.3), z0 + 7.4, 'Caisse · Perle', () => crShopMenu('Perle · bijoux & parfums', CR_SHOPS.bijoux), 0.9);
-  }
-  /* 3. Souvenirs & jouets (tribord, z -8 … 2) */
-  {
-    const z0 = -8,
-      { u } = crShopShell(S, 1, z0, 'SOUVENIRS DU LARGE', 0x00838f, '#ffffff', false);
-    crShelf(S, u(10.7), z0 + 3, 3.6, true, [0xe53935, 0x1e88e5, 0xffeb3b, 0x43a047, 0xffffff]);
-    crShelf(S, u(5.6), z0 + 9.7, 4.6, false, [0x8d6e63, 0xf8bbd0, 0xffffff, 0x90caf9]);
-    /* toutous en pile */
-    for (let k = 0; k < 9; k++) {
-      const t = S.mesh(
-        new THREE.SphereGeometry(0.17, 10, 8),
-        M([0xffffff, 0x8d6e63, 0xf8bbd0][k % 3], 0.9),
-        u(4 + (k % 3) * 0.35),
-        0.95 + Math.floor(k / 3) * 0.28,
-        z0 + 3 + ((k * 0.3) % 0.6),
-      );
-      void t;
-    }
-    f(1.4, 0.8, 1.0, 0x00838f, u(4.3), z0 + 3.2, 0, true);
-    /* tourniquet de cartes postales, maquette du navire */
-    S.mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.5, 6), M(0xeeeeee, 0.6), u(6.6), 0.75, z0 + 5.2);
-    f(1.6, 0.9, 0.6, 0x3e2723, u(6.6), z0 + 1.2, 0, true);
-    f(1.2, 0.25, 0.3, 0xffffff, u(6.6), z0 + 1.2, 0.9, false);
-    f(1.0, 0.18, 0.28, 0x0d1b3d, u(6.6), z0 + 1.2, 0.82, false);
-    spot(
-      u(4.3),
-      z0 + 4.4,
-      'Toutous du navire',
-      () => crShopMenu('Souvenirs du large · toutous', CR_SHOPS.souvenirs.slice(0, 3)),
-      0.8,
-    );
-    spot(u(8.3), z0 + 7.4, 'Caisse · Souvenirs', () =>
-      crShopMenu('Souvenirs du large', CR_SHOPS.souvenirs, [
-        [
-          'Photo souvenir avec la mascotte',
-          () => {
-            noise(0.12, 5000, 0.12);
-            toast('Clic! Photo avec Capitaine Moustache.');
-          },
-        ],
-      ]),
-    );
-    const mas = npc(u(4.5), z0 + 6.5, PI / 2, { hat: 'cap', beard: true }, false, 0xffffff, 0x0d47a1);
-    mas.scale.setScalar(1.15);
-  }
-  /* 4. Bonbons & chocolats (tribord, z 2 … 12) */
-  {
-    const z0 = 2,
-      { u } = crShopShell(S, 1, z0, 'BONBONS & CHOCOLATS', 0xf06292, '#ffffff', true);
-    for (let r = 0; r < 2; r++)
-      for (let k = 0; k < 6; k++) {
-        const x = 3.4 + k * 0.62,
-          z = z0 + 2.2 + r * 1.8;
-        f(0.55, 0.8, 0.55, 0xfafafa, u(x), z, 0, true);
-        S.mesh(
-          new THREE.SphereGeometry(0.22, 10, 6, 0, PI * 2, 0, PI / 2),
-          M([0xe53935, 0xffeb3b, 0x43a047, 0x1e88e5, 0xff9800, 0xab47bc][(k + r) % 6], 0.5),
-          u(x),
-          0.8,
-          z,
-        );
-      }
-    spot(
-      u(5),
-      z0 + 3.1,
-      'Bar à bonbons : remplir un sac',
-      () => buy(4, 'Un gros sac de jujubes et de réglisses!'),
-      0.9,
-    );
-    crShelf(S, u(10.7), z0 + 3, 3.6, true, [0x5d4037, 0x795548, 0xd7ccc8, 0xffd54f]);
-    spot(
-      u(9.8),
-      z0 + 3,
-      'Goûter un échantillon de chocolat',
-      () => {
-        setFx(1.3, 10, 'Sucre!');
-        toast('Mmm! Chocolat noir à la fleur de sel.');
-      },
-      0.8,
-    );
-    spot(u(8.3), z0 + 7.4, 'Caisse · Bonbons', () => crShopMenu('Bonbons & chocolats', CR_SHOPS.bonbons), 0.9);
-  }
+  buildCruiseShops(S);
   /* ---- atrium (z 14 … 36) : réception, fontaine, escalier décoratif, sortie vers le quai ---- */
   f(21.8, 0.02, 22, 0, 0, 25, 0.01, false, { mat: checker('#f5f0e6', '#d9c9a8'), ts: 3 });
   for (const s of [-1, 1]) f(8, 3.2, 0.12, wc, s * 7, 14, 0, true);
@@ -1096,7 +1018,7 @@ export function crShowSeat(S, x, z) {
       if (!CR_SHOW.on) crStartShow();
       else toast('Le spectacle est commencé : ' + CR_ACTS[CR_SHOW.k]);
     },
-    0.7,
+    1.0,
   );
 }
 export function crStartShow() {
@@ -1324,7 +1246,7 @@ export function buildCruiseFun() {
       y = r * 0.18;
     for (const s of [-1, 1]) {
       f(8.4, y + 0.02, 1.3, 0x3e2a5c, s * 5.6, z - 0.2, 0, true);
-      f(8.4, 0.45, 0.55, 0xb71c1c, s * 5.6, z, y, false);
+      f(8.4, 0.45, 0.55, 0xb71c1c, s * 5.6, z, y, true);
       f(8.4, 0.6, 0.12, 0x8b0000, s * 5.6, z - 0.32, y + 0.45, false);
     }
   }

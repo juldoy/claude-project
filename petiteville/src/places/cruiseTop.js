@@ -13,6 +13,7 @@ import {
   nextCruiseVideo,
   shipHorn,
 } from './cruise.js';
+import { lounger, reclineOn, reclinePerson } from './lounger.js';
 import { crChair, crMenu, crPick, crPlant, crTable } from './cruiseDecks.js';
 import { buildPuttHoles, rectP, startGolf } from './minigolf.js';
 import { startEmote } from '../player/emotes.js';
@@ -324,7 +325,7 @@ export function buildCruiseTop() {
   npc(6.5, -14.6, 0, { uniform: 'waiter' }, false);
   lab('BAR DE LA PISCINE', '#00897b', '#ffffff', 2.8, 0.45, 6.5, 2.5, -13.08, 0);
   spot(6.5, -12.4, 'Bar de la piscine', () => crMenu('Bar de la piscine', 'bar'), 1.1);
-  for (const x of [4, 5.5, 7.5, 9]) f(0.4, 0.75, 0.4, 0x9e9e9e, x, -12.7, 0, false);
+  for (const x of [4, 5.5, 7.5, 9]) f(0.4, 0.75, 0.4, 0x9e9e9e, x, -12.7, 0, true);
   seat(4, -12.7, PI, 0.75, [4, -11.8], 'Tabouret du bar');
   sit(7.5, -12.7, PI, { swim: true, bikini: true }, true, 0xff7043, 0xff7043, 0.75);
   /* ---- piscines et jacuzzi (z -7 … 7) ---- */
@@ -367,25 +368,22 @@ export function buildCruiseTop() {
     const p = npc(x, z, (x * 7) % 6, { swim: true, bikini: fe }, fe, c, c);
     p.position.y = fy - (x === 0.6 ? 0.25 : 0.75);
   }
-  /* transats le long des piscines (bronzage) */
+  /* chaises longues le long des piscines (bronzage) */
+  const lgF = M(0xeceff1, 0.4);
   for (const s of [-1, 1])
-    for (const z of [-4.5, -1.5, 1.5, 4.5]) {
-      f(0.7, 0.32, 1.8, 0xffffff, s * 9.9, z, 0, true);
-      f(0.66, 0.05, 0.6, s > 0 ? 0x1e88e5 : 0xff7043, s * 9.9, z - 0.7, 0.55, false).rotation.x = 0.6;
-      f(0.6, 0.03, 1.1, s > 0 ? 0x1e88e5 : 0xff7043, s * 9.9, z + 0.25, 0.33, false);
-    }
+    for (const z of [-4.5, -1.5, 1.5, 4.5])
+      lounger(S.det, X + s * 9.9, fy, Z + z, 0, M(s > 0 ? 0x1e88e5 : 0xff7043, 0.8), lgF);
   for (const s of [-1, 1])
     spot(
       s * 9.0,
       -1.5,
-      'Transat : se faire bronzer',
-      () => setPose('lie', X + s * 9.9, Z - 0.65, 0, 'tan', [X + s * 9.0, Z - 1.5], fy + 0.36),
+      'Chaise longue : se faire bronzer',
+      () => reclineOn(X + s * 9.9, fy, Z - 1.5, 0, 'tan', [X + s * 9.0, Z - 1.5]),
       0.8,
     );
   {
-    const p = npc(9.9, 4.5 + 0.85, 0, { swim: true, bikini: true }, true, 0xffeb3b, 0xffeb3b);
-    p.rotation.set(-PI / 2, 0, 0);
-    p.position.y = fy + 0.36;
+    const p = npc(9.9, 4.5, 0, { swim: true, bikini: true }, true, 0xffeb3b, 0xffeb3b);
+    reclinePerson(p, X + 9.9, fy, Z + 4.5, 0);
   }
   for (const x of [-9.9, 9.9]) {
     const pa = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.5, 10), M(0xffffff, 0.7));
@@ -433,16 +431,13 @@ export function buildCruiseTop() {
     sc.rotation.y = PI;
     CRUISE.shellG.add(sc);
     spot(0, 16.4, "Changer de vidéo sur l'écran géant", nextCruiseVideo, 1.1);
-    for (const x of [-7.5, -3, 3]) {
-      f(0.75, 0.35, 1.8, 0xffffff, x, 11, 0, true);
-      f(0.7, 0.06, 0.7, 0x0d47a1, x, 11.8, 0.45, false).rotation.x = -0.7;
-    }
+    for (const x of [-7.5, -3, 3]) lounger(S.det, X + x, fy, Z + 11, 0, M(0x0d47a1, 0.8), lgF);
     spot(
       -3,
-      9.8,
-      "Transat : regarder l'écran géant",
+      9.6,
+      "Chaise longue : regarder l'écran géant",
       () => {
-        setPose('sit', X - 3, Z + 11.3, 0, 'transat', [X - 3, Z + 9.8], fy + 0.45);
+        reclineOn(X - 3, fy, Z + 11, 0, 'transat', [X - 3, Z + 9.6]);
         PV.pose.cam = true;
         PV.CAMFN = () => ({
           p: new THREE.Vector3(X - 2.6, fy + 2.2, Z + 8.6),
@@ -451,7 +446,7 @@ export function buildCruiseTop() {
       },
       0.8,
     );
-    sit(-7.5, 11, 0, { swim: true }, true, 0x8e24aa, 0x8e24aa, 0.45);
+    reclinePerson(npc(-7.5, 11, 0, { swim: true }, true, 0x8e24aa, 0x8e24aa), X - 7.5, fy, Z + 11, 0);
   }
   /* ---- terrasse panoramique (z 19 … 24) ---- */
   for (const [x, z] of [

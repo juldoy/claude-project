@@ -47,7 +47,14 @@ export function rebuildPlayer() {
       const nl = np.userData[k][j];
       nl.rotation.copy(l.rotation);
       nl.position.copy(l.position);
-      [...l.children].slice(1).forEach(c => nl.add(c));
+      /* objets tenus seulement : l'avant-bras (fore) a son équivalent neuf, sinon on aurait un 3e bras */
+      const of = l.userData.fore,
+        nf = nl.userData.fore;
+      [...l.children].slice(1).forEach(c => c !== of && nl.add(c));
+      if (of && nf) {
+        nf.rotation.copy(of.rotation);
+        [...of.children].slice(1).forEach(c => nf.add(c));
+      }
     }),
   );
   [...old.children].slice(5).forEach(c => np.add(c));
@@ -79,6 +86,14 @@ export function setPose(kind, x, z, a, extra, back, seatH) {
     PV.player.rotation.set(0, a, 0);
     legs.forEach(l => (l.rotation.x = 0));
     arms.forEach(l => (l.rotation.x = 0));
+  } else if (kind === 'recline') {
+    /* chaise longue : (x, z, seatH) = hanches ; dos incliné vers l'arrière, jambes à plat, mains derrière la tête */
+    const th = 0.82,
+      hh = 0.8;
+    PV.player.quaternion.setFromEuler(new THREE.Euler(-th, a, 0, 'YXZ'));
+    p.set(x + Math.sin(a) * hh * Math.sin(th), seatH - hh * Math.cos(th), z + Math.cos(a) * hh * Math.sin(th));
+    legs.forEach(l => (l.rotation.x = -PI / 2 + th));
+    arms.forEach(l => (l.rotation.x = -2.7));
   } else {
     p.y = seatH != null ? seatH : 0.72;
     PV.player.rotation.set(-PI / 2, 0, 0);

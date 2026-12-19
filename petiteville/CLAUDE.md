@@ -110,10 +110,13 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     `CRUISE.det[n]` (seul le pont courant est affiché). `places/cruiseDecks.js` : pont 1 cabines (`crCabin` : salle de bain
     douche/lavabo-miroir/toilette, balcon vitré) + suite royale ; pont 2 boutiques (`crShopMenu`, essayage `crLook` →
     `lookPanel` sur place), salle à manger, atrium ; pont 3 restos, piano duel (`cruisePiano.js`, son `pianoNote`),
-    bar, spectacle (`crShowSeat` : `CAMFN` vers la scène). `places/cruiseTop.js` : pont 4 ouvert, mini-putt 6 trous avec
+    bar, spectacle (`crShowSeat` : `CAMFN` vers la scène). Boutiques du pont 2 dans `cruiseShops.js`. Lavabo : gestes animés
+    (`crSinkGo(mode)`, pose `extra:'crsink'`, aussi pour les grands miroirs `crMirror`). `places/cruiseTop.js` : pont 4 ouvert, mini-putt 6 trous avec
     le vrai moteur (`buildPuttHoles(holes, y)`, `startGolf({holes,y,fee,end})`), surf au joystick (`crSurf`,
     `PV.pose.joy` = le joystick ne fait pas lever, `PV.pose.btn` = bouton d'action), glissade (`cslide` + `CAMFN`),
     piscines, écran géant, passerelle.
+  - Chaises longues (`places/lounger.js`) : modèle partagé (navire, parc aquatique), `lounger()` / `loungerGeos()`
+    (instanciable), collision basse, pose `setPose('recline', …)` via `reclineOn()` (dos sur le dossier) et `reclinePerson()` pour un PNJ.
   - Aéroport de Petiteville (`places/airport.js`, `AIR`) : loin au nord (route x=0 depuis la zone industrielle,
     z -150 → -338), aérogare visitable (enregistrement, sécurité, carrousel, café, boutique, porte 3 = monter direct
     dans un avion : `gateBoard`), tour de contrôle (radar qui liste les avions), hangar ouvert, piste 09-27
