@@ -50,7 +50,7 @@ export function buildPartyIsland(sandT, still) {
   let ci = 0;
   const P = fem => {
     const i = ci++;
-    return person(cols[i % 9], cols[(i + 4) % 9], SKINS[i % 5], hairs[i % 6], fem, { swim: true });
+    return person(cols[i % 9], cols[(i + 4) % 9], SKINS[i % 5], hairs[i % 6], fem, { swim: true, bikini: i % 3 !== 2 });
   };
   const bottle = g => {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.22, 8), M(0x6d4c1a, 0.3));

@@ -83,7 +83,8 @@ export function update(dt) {
     PV.JOYY = iy;
     if (PV.pose) {
       updatePose(dt);
-      if (PV.pose && mag > 0.35 && PV.pose.extra !== 'ride') standUp();
+      /* assis au stade : le joystick sert à regarder autour (se lever via le menu des estrades) */
+      if (PV.pose && mag > 0.35 && PV.pose.extra !== 'ride' && PV.pose.extra !== 'stade') standUp();
       PV.mvx = PV.mvz = 0;
     }
     if (PV.emote) {
