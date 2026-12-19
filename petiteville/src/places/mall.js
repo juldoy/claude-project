@@ -8,6 +8,7 @@ import { insideAnims, placeBld, shell } from './buildings.js';
 import { panel } from './casino.js';
 import { B, cars, npcs } from './city.js';
 import { stripeTex } from './industrie.js';
+import { drawHeroFilm } from './herofilm.js';
 import { mapLabels, zEll } from './zoo.js';
 import { hold, setFx } from '../player/eat.js';
 import { hud, toast } from '../ui/hud.js';
@@ -1100,8 +1101,8 @@ export function buildMall() {
   f(11.8, 0.02, 12.6, 0, 23, 10.6, 0.01, false, { mat: M(0x4a1010, 0.9), shadow: false });
   {
     const cv = document.createElement('canvas');
-    cv.width = 256;
-    cv.height = 144;
+    cv.width = 400;
+    cv.height = 160;
     const cg = cv.getContext('2d'),
       ctx2 = new THREE.CanvasTexture(cv);
     const scrn = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.2), new THREE.MeshBasicMaterial({ map: ctx2 }));
@@ -1116,32 +1117,15 @@ export function buildMall() {
         f(0.8, 0.8, 0.15, 0xb71c1c, x, z - 0.42, 0, true);
         seat(x, z, 0, 0.45, [x, z - 1.2], "S'asseoir au cinéma");
       }
-    let fx = 0;
+    /* film de super-héros « Capitaine Éclair » (~4 min en boucle), redessiné ~20 fois par seconde */
+    let fx = 0,
+      nx = 0;
+    drawHeroFilm(cg, 0);
     anim(dt => {
       fx += dt;
-      const g2 = cg;
-      g2.fillStyle = '#87ceeb';
-      g2.fillRect(0, 0, 256, 144);
-      g2.fillStyle = '#4caf50';
-      g2.fillRect(0, 100, 256, 44);
-      const bx = ((fx * 40) % 300) - 30;
-      g2.fillStyle = '#ffeb3b';
-      g2.beginPath();
-      g2.arc(220, 25, 14, 0, 7);
-      g2.fill();
-      g2.fillStyle = '#ff7043';
-      g2.fillRect(bx, 78, 40, 22);
-      g2.fillStyle = '#212121';
-      g2.beginPath();
-      g2.arc(bx + 8, 102, 6, 0, 7);
-      g2.arc(bx + 32, 102, 6, 0, 7);
-      g2.fill();
-      g2.fillStyle = '#795548';
-      const jx = 300 - ((fx * 25) % 300);
-      g2.fillRect(jx, 70 - Math.abs(Math.sin(fx * 5)) * 20, 16, 30);
-      g2.fillStyle = '#fff';
-      g2.font = 'bold 14px sans-serif';
-      g2.fillText('LA GRANDE COURSE', 70, 20);
+      if (fx < nx) return;
+      nx = fx + 0.05;
+      drawHeroFilm(cg, fx);
       ctx2.needsUpdate = true;
     });
     f(1.4, 1, 0.8, 0xffeb3b, 26.6, 5.6, 0, true);

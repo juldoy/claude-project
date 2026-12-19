@@ -46,6 +46,9 @@ export const STADE = {
   vendors: [],
   seat: null, // siège du joueur {th,row,seg}
   view: 0, // vue assis : index dans VIEWS
+  lookYaw: 0, // regard assis (joystick / glisser) : décalage horizontal et vertical
+  lookPitch: 0,
+  lastYaw: 0,
   call: null, // vendeur appelé
   shoutT: 0,
   kayaks: [],
@@ -633,8 +636,10 @@ export function sitStade(th, row, back) {
   setPose('sit', x, z, faceHome(th), 'stade', back, rowY(row) + 0.45);
   STADE.seat = { th, row, seg };
   STADE.view = 0;
+  STADE.lookYaw = STADE.lookPitch = 0;
+  STADE.lastYaw = PV.camYaw;
   PV.CAMFN = seatCam;
-  toast('Bonne partie! Le vendeur passe dans les estrades.');
+  toast('Bonne partie! Joystick ou glisser : regarder autour. Menu des estrades : se lever.');
 }
 /* vues assis : yeux du spectateur, caméra télé, gros plan sur le tableau ou le jumbotron */
 const VIEWS = ['Estrades', 'Télé', 'Tableau indicateur', 'Jumbotron'];
@@ -665,13 +670,17 @@ function seatCam() {
   const t = V3(60, 0, -1.5),
     dx = t.x - p.x,
     dz = t.z - p.z,
-    d = Math.hypot(dx, dz),
     y = rowY(row) + 1.75;
+  const a = Math.atan2(dx, dz) + STADE.lookYaw,
+    ux = Math.sin(a),
+    uz = Math.cos(a),
+    ch = Math.cos(STADE.lookPitch) * 40;
   return {
-    p: new THREE.Vector3(p.x + (dx / d) * 0.5, y, p.z + (dz / d) * 0.5),
-    l: new THREE.Vector3(p.x + (dx / d) * 40, y + 2, p.z + (dz / d) * 40),
+    p: new THREE.Vector3(p.x + ux * 0.5, y, p.z + uz * 0.5),
+    l: new THREE.Vector3(p.x + ux * ch, y + 2 + Math.sin(STADE.lookPitch) * 40, p.z + uz * ch),
   };
 }
+const angDiffS = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 export function nextSeatView() {
   STADE.view = (STADE.view + 1) % VIEWS.length;
   PV.snap = true;
@@ -710,6 +719,14 @@ export function seatMenu() {
 export function updateStadium(dt) {
   updateBaseball(dt);
   if (STADE.seat && !(PV.pose && PV.pose.extra === 'stade')) leaveSeat();
+  if (STADE.seat) {
+    /* regarder autour sans se lever : joystick (gauche/droite, haut/bas) et glisser à droite de l'écran */
+    STADE.lookYaw += angDiffS(STADE.lastYaw, PV.camYaw) - (PV.JOYX || 0) * dt * 1.5;
+    STADE.lookPitch -= (PV.JOYY || 0) * dt * 0.9;
+    STADE.lastYaw = PV.camYaw;
+    STADE.lookYaw = Math.max(-2.4, Math.min(2.4, STADE.lookYaw));
+    STADE.lookPitch = Math.max(-0.45, Math.min(0.7, STADE.lookPitch));
+  }
   const p = PV.player.position,
     [cx, cz] = L2W(10, 0);
   if (Math.hypot(p.x - cx, p.z - cz) > 220 || PV.inside >= 0) return;

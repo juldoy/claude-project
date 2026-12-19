@@ -525,7 +525,10 @@ export function buildBeach(still) {
   const hairs = [0x2a1a10, 0x111111, 0x8a5a2b, 0xc9a55a, 0x5a3a1a];
   let ci = 0;
   const P = (fem, pants) =>
-    person(cols[ci % 7], pants || cols[(ci + 3) % 7], SKINS[ci++ % 5], hairs[ci % 5], fem, { swim: true });
+    person(cols[ci % 7], pants || cols[(ci + 3) % 7], SKINS[ci++ % 5], hairs[ci % 5], fem, {
+      swim: true,
+      bikini: ci % 2 === 0,
+    });
   [
     [21.3, 51.3],
     [35.4, 53.3],
@@ -586,7 +589,14 @@ export function buildParty(still) {
   let pi = 0;
   const P = (fem, o = {}) => {
     const i = pi++;
-    return person(cols[i % 8], cols[(i + 3) % 8], SKINS[i % 5], hairs[i % 6], fem, o);
+    return person(
+      cols[i % 8],
+      cols[(i + 3) % 8],
+      SKINS[i % 5],
+      hairs[i % 6],
+      fem,
+      o.swim ? { bikini: i % 2 === 0, ...o } : o,
+    );
   };
   /* palmiers */
   const parts = [],

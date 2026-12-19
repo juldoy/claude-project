@@ -70,7 +70,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
   }
   const build =
     o.build || (fem ? pick(['fit', 'avg', 'thin']) : pick(['fit', 'avg', 'big', 'thin', 'muscle', 'muscle']));
-  const swim = !!o.swim;
+  const swim = !!o.swim,
+    bikini = swim && fem && !!o.bikini;
   const top = o.greek
     ? 'dress'
     : swim
@@ -275,8 +276,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         [0, 1.45],
       ]),
       m: mx(0, 0, 0, 1, 1, 0.7),
-      c: top === 'shirtless' ? skin : shirt,
-      role: top === 'shirtless' ? 'skin' : 'shirt',
+      c: top === 'shirtless' || bikini ? skin : shirt,
+      role: top === 'shirtless' || bikini ? 'skin' : 'shirt',
     },
     {
       g: gc('neck3', () => new THREE.CylinderGeometry(0.053, 0.062, 0.13, 12)),
@@ -324,6 +325,19 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       'mouth',
     ),
   ];
+  /* bikini : haut deux-pièces (bande sur la poitrine), ventre à découvert */
+  if (bikini)
+    body.push({
+      g: lathe('bik3' + tk, [
+        [(wa + ch) / 2 + 0.012, 1.12],
+        [ch + 0.012, 1.2],
+        [ch + 0.008, 1.24],
+        [(ch + sh) / 2 + 0.006, 1.27],
+      ]),
+      m: mx(0, 0, 0, 1, 1, 0.72),
+      c: shirt,
+      role: 'shirt',
+    });
   {
     const capK = { buzz: 0.5, mohawk: 0.45, spiky: 0.5 }[style] || 0.56;
     if (style !== 'bald' && style !== 'afro')
