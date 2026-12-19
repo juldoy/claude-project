@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
-import { renderer, scene } from '../core/engine.js';
+import { renderer } from '../core/engine.js';
+import { renderNear } from '../core/perf.js';
 import { box, colliders } from '../core/textures.js';
 import { BSB, W, avg, sum } from './baseball.js';
 
@@ -199,7 +200,7 @@ export function updateJumbo(dt, far) {
   const old = renderer.getRenderTarget();
   JUMBO.live.visible = JUMBO.barM.visible = false;
   renderer.setRenderTarget(JUMBO.rt);
-  renderer.render(scene, JUMBO.cam);
+  renderNear(JUMBO.cam);
   renderer.setRenderTarget(old);
   JUMBO.live.visible = JUMBO.barM.visible = true;
 }
