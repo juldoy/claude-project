@@ -88,6 +88,13 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     parterre debout (foule instanciée qui saute au refrain), estrades, loges vitrées, vendeurs de bière, 2 écrans
     latéraux + tableau central 4 faces (télé en direct). Places : `sitArena('stands'|'floor'|'loge')`, pose
     `extra:'arena'` + `CAMFN` (corps caché en vue « mes yeux »). Le soleil est baissé quand on est dedans.
+  - Quai des croisières (`places/cruise.js`, `CRUISE`) : plage prolongée vers l'ouest (mur de limite raccourci à x<-272),
+    grande jetée x -218..-198, z 57..172 (`docks` dans `swim.js`, `seaBlocks` dans `boats.js`), navire « Étoile Boréale »
+    amarré à l'ouest (coque `buildShipHull`). 4 ponts = intérieurs reliés par `cruiseLift` (`crDeck`) :
+    1 Cabines (12 cabines `crCabin` + suite royale), 2 Promenade (réception, passerelle, boutiques, salle à manger),
+    3 Divertissement (spectacle, piano duel, bar, 3 restos) dans `places/cruiseDecks.js` ; 4 Pont soleil à ciel ouvert
+    (`places/cruiseTop.js`, `shell(..., ox0=9000)` pour l'isoler des autres intérieurs) : 2 piscines, jacuzzi, glissade
+    (pose `cslide` + `CAMFN`, `PV.pose.cam`), écran géant (vidéos dessinées, `drawCruiseVideo`), surf, mini-putt, passerelle.
   - Parc d'attractions Fantasia (en face de l'école ; `buildFantasia`, `buildFantasia2`) : montagne russe avec loop,
     grande roue, carrousel, tours de chute, chaises volantes, simulateur 4D, bateau pirate, tasses tournantes,
     autos tamponneuses, Mission Galactique (manège intérieur où on tire sur des cibles), jeux de toutous,

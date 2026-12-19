@@ -16,6 +16,7 @@ import { buildIndusInteriors, buildIndustrie } from './industrie.js';
 import { buildMall } from './mall.js';
 import { buildStadium } from './stadium.js';
 import { buildArena } from './arena.js';
+import { buildCruise } from './cruise.js';
 import { buildOuest } from './ouest.js';
 import { buildPark } from './park.js';
 import { buildServices } from './services.js';
@@ -52,9 +53,10 @@ export function placeBld(i, cx, cz, rot, w, d, build) {
   build(g, w, d);
   return g;
 }
-export function shell(i, W, D, wallC, floorMat, h = 3) {
+/* ox0 : position x de l'intérieur si on veut l'isoler des autres (ex. pont à ciel ouvert du navire) */
+export function shell(i, W, D, wallC, floorMat, h = 3, ox0) {
   PV.curWhere = i;
-  const ox = 1000 + i * 50,
+  const ox = ox0 ?? 1000 + i * 50,
     oz = 0,
     b = B[i];
   b.ox = ox;
@@ -879,6 +881,7 @@ export function buildPlaces() {
   buildMall();
   buildStadium();
   buildArena();
+  buildCruise();
   buildHotelFloors();
   buildFantasia();
   buildSimulator();

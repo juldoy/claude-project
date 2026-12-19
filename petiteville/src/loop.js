@@ -18,6 +18,7 @@ import { plook } from './places/buildings.js';
 import { updateCasino } from './places/casino.js';
 import { seatMenu, updateStadium } from './places/stadium.js';
 import { arenaCamClamp, arenaSeatMenu, crowdAt, updateArena } from './places/arena.js';
+import { updateCruise } from './places/cruise.js';
 import { updateChocoOut } from './places/chocolaterie.js';
 import { B, buildCity, cars, coins, npcs, spots } from './places/city.js';
 import { enter, exitTo, setIndoor } from './places/doors.js';
@@ -310,6 +311,7 @@ export function update(dt) {
   updateCasino(dt);
   updateStadium(dt);
   updateArena(dt);
+  updateCruise(dt);
   updatePlaces(dt);
   updateGolf(dt);
   updateMg(dt);

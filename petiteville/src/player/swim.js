@@ -35,9 +35,12 @@ export function landH(I, x, z) {
   const d = Math.hypot(x - I.x, z - I.z);
   return Math.max(0.35, I.cy + 0.07 * I.R * Math.sqrt(Math.max(0, 1 - (d / I.R) ** 2)));
 }
+/* quais supplémentaires {x0,x1,z0,z1} (ex. quai des croisières) : dessus à y=0.55 */
+export const docks = [];
 export function waterState(p) {
   if (PV.inside >= 0 || PV.driving) return null;
   if (p.x > 53.8 && p.x < 56.6 && p.z > 55.5 && p.z < 74.2) return { dock: true, depth: 0 };
+  for (const d of docks) if (p.x > d.x0 && p.x < d.x1 && p.z > d.z0 && p.z < d.z1) return { dock: true, depth: 0 };
   {
     const I = ISLES.find(
       I =>

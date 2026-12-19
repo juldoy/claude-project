@@ -184,6 +184,8 @@ export function floatBoat(b) {
     Math.atan2(yl - yr, u.W) - u.st * Math.min(1, spd / 8) * (u.type === 'jet' ? 0.38 : 0.14),
   );
 }
+/* obstacles en mer {x0,x1,z0,z1} (quai des croisières, navire) */
+export const seaBlocks = [];
 export function boatBlocked(x, z, b) {
   const u = b.userData,
     fx = Math.sin(u.h),
@@ -195,6 +197,7 @@ export function boatBlocked(x, z, b) {
     for (const I of ISLES) if (Math.hypot(px - I.x, pz - I.z) < (I.edge ? I.edge - 1.2 : I.r - 3.6)) return true;
     for (const R of ROCKS) if (Math.hypot(px - R.x, pz - R.z) < R.r) return true;
     if (px > 53.3 && px < 57.1 && pz < 74.8) return true;
+    for (const r of seaBlocks) if (px > r.x0 && px < r.x1 && pz > r.z0 && pz < r.z1) return true;
   }
   for (const o of boats)
     if (o !== b && Math.hypot(o.position.x - x, o.position.z - z) < (u.L + o.userData.L) * 0.38) return true;
