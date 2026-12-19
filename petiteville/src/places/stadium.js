@@ -557,7 +557,19 @@ export function updateCrowd(dt) {
       crowdTarget(c);
       continue;
     }
-    const st = Math.min(d, c.sp * dt);
+    const st = Math.min(d, c.sp * dt),
+      pp = PV.player ? PV.player.position : null;
+    /* ne marche pas à travers le joueur : attend qu'il se tasse */
+    if (pp && PV.inside < 0 && Math.hypot(c.x + (dx / d) * 0.6 - pp.x, c.z + (dz / d) * 0.6 - pp.z) < 0.75) {
+      g.rotation.y = Math.atan2(pp.x - c.x, pp.z - c.z);
+      g.userData.legs[0].rotation.x = g.userData.legs[1].rotation.x = 0;
+      c.block = (c.block || 0) + dt;
+      if (c.block > 2.5) {
+        c.block = 0;
+        crowdTarget(c);
+      }
+      continue;
+    }
     c.x += (dx / d) * st;
     c.z += (dz / d) * st;
     g.position.set(c.x, 0, c.z);

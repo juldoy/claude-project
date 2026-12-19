@@ -11,6 +11,7 @@ import { hud, toast } from './ui/hud.js';
 import { hydrantHit, updateHydrants } from './world/hydrants.js';
 import { propHit } from './world/props.js';
 import { wtCollapse } from './world/waterTower.js';
+import { arenaBlocked } from './places/arena.js';
 
 export function blocked(x, z, r, skip, py) {
   for (const c of colliders) {
@@ -22,6 +23,7 @@ export function blocked(x, z, r, skip, py) {
       dz = z - cz;
     if (dx * dx + dz * dz < r * r) return true;
   }
+  if (PV.inside < 0 && arenaBlocked(x, z, r)) return true;
   if (PV.inside < 0)
     for (const k of cars) {
       if (k === skip) continue;
