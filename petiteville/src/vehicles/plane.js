@@ -247,7 +247,7 @@ export function boardPlane(P) {
   FLY.cf = new THREE.Vector3(0, 0, 1).applyQuaternion(F.q);
   PV.CAMFN = planeCam;
   PV.snap = true;
-  camera.far = 3000;
+  camera.far = 1500;
   camera.updateProjectionMatrix();
   $('fly').hidden = false;
   $('ewave').style.display = $('edance').style.display = 'none';
@@ -322,7 +322,7 @@ export function planeCam() {
     _p.set(0.3, 0.55, 0.5).applyQuaternion(F.q).add(F.pos);
     _l.set(0, 0.06, 1).applyQuaternion(F.q).multiplyScalar(30).add(_p);
     camera.up.set(0, 1, 0).applyQuaternion(F.q);
-    return { p: _p.clone(), l: _l.clone() };
+    return { p: _p, l: _l };
   }
   camera.up.set(0, 1, 0);
   const far = FLY.view === 2,
@@ -338,7 +338,7 @@ export function planeCam() {
   if (_p.y < floor) _p.y = floor;
   _l.copy(F.pos).addScaledVector(_v, 8);
   _l.y += 1.4;
-  return { p: _p.clone(), l: _l.clone() };
+  return { p: _p, l: _l };
 }
 
 /* ---------- panneau de bord (#fly) ---------- */
@@ -474,7 +474,9 @@ export function planeSound(F) {
       s.n.stop(t + 0.5);
     } catch (e) {}
   }
-  if (F && FLY.snd) {
+  /* paramètres mis à jour 8 fois par seconde (moins d'événements d'automatisation audio, plus léger pour Safari) */
+  if (F && FLY.snd && PV.t - (FLY.sndT || -9) > 0.125) {
+    FLY.sndT = PV.t;
     const s = FLY.snd,
       t = s.a.currentTime,
       rpm = FLY.crashT > 0 ? 0 : 0.3 + F.thr * 0.7 + Math.min(0.15, F.ias / 400);
@@ -553,6 +555,11 @@ export function updatePlanes(dt) {
   let ev = null;
   FLY.airT0 = FLY.airT || 0;
   for (let k = 0; k < n && !ev; k++) ev = flightStep(F, h, inp, planeSurf);
+  /* garde-fou : un état de vol invalide (NaN) remet l'avion à sa place au lieu de tout briser */
+  if (!Number.isFinite(F.pos.x + F.pos.y + F.pos.z + F.vel.x + F.vel.y + F.vel.z + F.q.w)) {
+    resetPlane(P);
+    return;
+  }
   FLY.airT = F.onGround ? 0 : (FLY.airT || 0) + dt;
   if (ev && ev.crash) planeCrash(ev.crash);
   else if (ev && ev.touch != null && FLY.airT0 > 2) {
@@ -618,8 +625,9 @@ export function updatePlanes(dt) {
   seatPlayer(P);
   /* brouillard et distance de vue selon l'altitude */
   const alt = Math.max(0, F.pos.y);
-  scene.fog.near = 90 + Math.min(400, alt * 1.2);
-  scene.fog.far = 520 + Math.min(1500, alt * 3);
+  /* (plafonné : tout redessiner jusqu'à l'horizon fait planter Safari sur iPhone) */
+  scene.fog.near = 90 + Math.min(300, alt);
+  scene.fog.far = 450 + Math.min(450, alt * 2.5);
   planeSound(F);
   flyHud();
 }
