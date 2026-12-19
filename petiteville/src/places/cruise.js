@@ -8,7 +8,7 @@ import { insideAnims } from './buildings.js';
 import { panel } from './casino.js';
 import { B, npcs, poles, spots } from './city.js';
 import { buildCruiseDecks } from './cruiseDecks.js';
-import { updateDuel } from './cruisePiano.js';
+import { DUEL, stopDuel, updateDuel } from './cruisePiano.js';
 import { buildCruiseTop } from './cruiseTop.js';
 import { exitTo, fade, setIndoor } from './doors.js';
 import { mapLabels } from './zoo.js';
@@ -125,7 +125,7 @@ export function crDeck(n, W, D, floorMat, open = false) {
     return l;
   };
   insideAnims[i] = [];
-  box(W, 0.2, D, 0, X, fy - 0.17, Z, { mat: floorMat, parent: C.shellG, shadow: false, ts: 2 });
+  box(W, 0.2, D, 0, X, fy - 0.2, Z, { mat: floorMat, parent: C.shellG, shadow: false, ts: 2 });
   /* ascenseurs (mur arrière, z = -D/2) */
   if (!open) {
     for (const x of [-1.6, 1.6]) {
@@ -192,8 +192,7 @@ export function segBox(x0, z0, dx, dz, bx0, bx1, bz0, bz1) {
 /* caméra des ponts : derrière l'épaule, sous le plafond, raccourcie devant un mur */
 export function crCam(i, want, tx, tz) {
   const b = B[i],
-    d = b.open ? 6.2 : 3.7,
-    h = b.open ? 3.3 : 2.15,
+    d = b.open ? 6.2 : 3.4,
     dx = -Math.sin(PV.camYaw) * d,
     dz = -Math.cos(PV.camYaw) * d;
   let t = 1;
@@ -205,9 +204,31 @@ export function crCam(i, want, tx, tz) {
     want.x = Math.max(b.ox - b.W / 2 + 0.3, Math.min(b.ox + b.W / 2 - 0.3, want.x));
     want.z = Math.max(b.oz - b.D / 2 + 0.3, Math.min(b.oz + b.D / 2 - 0.3, want.z));
   }
-  /* plus la caméra est près, plus elle descend vers la hauteur des yeux (pas de vue plongeante) */
-  const kk = Math.hypot(want.x - tx, want.z - tz) / d;
-  want.y = b.fy + 1.45 + (h - 1.45) * Math.min(1, kk * 1.2);
+  /* dans une cabine du pont 1 : caméra au plafond, gardée dans la pièce (vue de haut, pas de murs devant) */
+  const R = i === CRUISE.decks[0] ? crRoom(tx - b.ox, tz - b.oz) : null;
+  if (R) {
+    want.set(
+      b.ox + Math.max(R[0], Math.min(R[1], tx - b.ox + dx * 0.8)),
+      b.fy + 2.95,
+      b.oz + Math.max(R[2], Math.min(R[3], tz - b.oz + dz * 0.8)),
+    );
+    return;
+  }
+  const kk = Math.min(1, Math.hypot(want.x - tx, want.z - tz) / d);
+  /* pont ouvert : à hauteur d'épaule ; ponts fermés : plus on est à l'étroit (cabine), plus la caméra monte
+     sous le plafond et regarde de haut, au lieu de coller à la nuque */
+  want.y = b.open ? b.fy + 1.45 + 1.85 * Math.min(1, kk * 1.2) : b.fy + Math.min(2.95, 2.05 + (1 - kk) * 1.1);
+}
+/* pièce d'une cabine (coordonnées locales) : [x0, x1, z0, z1] ou null (corridor, suite) */
+export function crRoom(lx, lz) {
+  const u = Math.abs(lx),
+    s = Math.sign(lx) || 1;
+  if (u < 0.95 || lz < -31 || lz > 19) return null;
+  const zc = -28.5 + Math.round((lz + 28.5) / 5) * 5,
+    box = (a, b, z0, z1) => (s > 0 ? [a, b, zc + z0, zc + z1] : [-b, -a, zc + z0, zc + z1]);
+  if (u < 3.4 && lz < zc + 0.5) return box(1.05, 3.25, -2.35, 0.35); /* salle de bain */
+  if (u > 8.9) return box(9.1, 10.8, -2.3, 2.3); /* balcon */
+  return box(1.05, 8.7, -2.3, 2.3);
 }
 /* aller à un pont (n = 0..3), position locale (dx, dz) */
 export function cruiseGo(n, dx = 0, dz, yaw = 0) {
@@ -256,7 +277,7 @@ export function leaveShip() {
 }
 export function boardShip() {
   shipHorn();
-  cruiseGo(1, 8, CRUISE.gz - CRUISE.cz, -PI / 2);
+  cruiseGo(1, 7, CRUISE.gz - CRUISE.cz - 1.5, PI); /* face aux boutiques et aux ascenseurs */
   toast("Bienvenue à bord de l'Étoile Boréale!");
 }
 /* ---------- écran géant : une suite de vidéos dessinées dans un canvas ---------- */
@@ -693,6 +714,83 @@ export function crBeachPeople() {
   put(P(false, { top: 'tank' }), 'idle', -142, 46.5, PI / 3);
   put(P(true, { top: 't' }), 'idle', -141, 47.6, -PI / 1.5);
 }
+/* ---------- plan du navire : une vraie carte de chaque pont (poupe à gauche, proue à droite) ---------- */
+export const CR_PLAN = [
+  [
+    ['Ascenseurs', -11, 11, -36, -31, '#90a4ae'],
+    ['Cabines 101 à 119', -11, -0.9, -31, 19, '#ffe0b2'],
+    ['Cabines 102 à 120', 0.9, 11, -31, 19, '#ffe0b2'],
+    ['Corridor', -0.9, 0.9, -31, 19, '#3f51b5'],
+    ['Suite royale', -11, 11, 19, 36, '#ffd54f'],
+  ],
+  [
+    ['Ascenseurs', -11, 11, -36, -31, '#90a4ae'],
+    ['Salle à manger', -11, 11, -31, -8, '#ef9a9a'],
+    ['Mode Marine', -11, -1.6, -8, 2, '#81d4fa'],
+    ['Perle', -11, -1.6, 2, 12, '#f48fb1'],
+    ['Souvenirs', 1.6, 11, -8, 2, '#80cbc4'],
+    ['Bonbons', 1.6, 11, 2, 12, '#f8bbd0'],
+    ['Atrium · réception', -11, 11, 14, 36, '#fff59d'],
+    ['Sortie quai', 9, 11, 16, 20, '#66bb6a'],
+  ],
+  [
+    ['Ascenseurs', -11, 11, -36, -31, '#90a4ae'],
+    ['Grill', -11, -1.1, -31, -20.5, '#ffab91'],
+    ['Pizzeria', -11, -1.1, -20.5, -10, '#a5d6a7'],
+    ['Crèmerie', 1.1, 11, -31, -20.5, '#f8bbd0'],
+    ['Café', 1.1, 11, -20.5, -10, '#bcaaa4'],
+    ['Piano duel', -11, -1.1, -10, 8, '#b39ddb'],
+    ['Bar Le Corail', 1.1, 11, -10, 8, '#80cbc4'],
+    ['Salle Aurora (spectacle)', -11, 11, 8, 36, '#9575cd'],
+  ],
+  [
+    ['Ascenseurs', -3, 3, -36, -31.4, '#90a4ae'],
+    ['Mini-putt', -11, -1, -30, -10, '#81c784'],
+    ['Surf', 1.5, 10.5, -28.6, -19.5, '#4fc3f7'],
+    ['Bar', 3, 10, -16, -12, '#4db6ac'],
+    ['Piscine', -8.5, -2.5, -6, 6, '#29b6f6'],
+    ['Piscine', 2.5, 8.5, -6, 6, '#29b6f6'],
+    ['Glissade', 5.8, 9.8, 9.5, 13.5, '#ffca28'],
+    ['Écran géant', -4.4, 4.4, 17, 18.6, '#424242'],
+    ['Terrasse', -11, 11, 19, 24, '#d7ccc8'],
+    ['Passerelle', -11, 11, 24, 36, '#0d1b3d'],
+  ],
+];
+export function crPlan(n) {
+  const C = CRUISE,
+    here = C.decks.indexOf(PV.inside);
+  if (n === undefined) n = Math.max(0, here);
+  const sc = 4.1,
+    W = 72 * sc,
+    H = 22 * sc,
+    p = PV.player.position;
+  let h =
+    '<div class="tabs">' +
+    CR_DECKS.map(
+      ([nm], k) => `<button data-a="d${k}" class="${k === n ? 'on' : ''}">${nm.split(' · ')[0]}</button>`,
+    ).join('') +
+    '</div><p style="margin:4px 0"><b>' +
+    CR_DECKS[n][0] +
+    '</b> · poupe ◀ · ▶ proue</p>' +
+    `<div style="position:relative;width:${W}px;height:${H}px;margin:0 auto;background:#eceff1;border:2px solid #0d1b3d;border-radius:4px 40px 40px 4px">`;
+  for (const [lb, x0, x1, z0, z1, c] of CR_PLAN[n]) {
+    const dark = c === '#0d1b3d' || c === '#424242' || c === '#3f51b5';
+    h += `<div style="position:absolute;left:${(z0 + 36) * sc}px;top:${(x0 + 11) * sc}px;width:${(z1 - z0) * sc}px;height:${(x1 - x0) * sc}px;background:${c};border:1px solid #fff;box-sizing:border-box;font-size:9px;line-height:1;color:${dark ? '#fff' : '#222'};display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden">${lb === 'Corridor' ? '' : lb}</div>`;
+  }
+  if (here === n)
+    h += `<div style="position:absolute;left:${(p.z - C.cz + 36) * sc - 5}px;top:${(p.x - C.sx + 11) * sc - 5}px;width:10px;height:10px;border-radius:5px;background:#e53935;border:2px solid #fff"></div>`;
+  h += '</div>' + (here === n ? '<p style="margin:4px 0;font-size:12px">● Tu es ici</p>' : '');
+  h += `<div class="gbtns"><button data-a="go"><b>Y aller par l'ascenseur</b></button></div>`;
+  panel('Plan du navire', h, a => {
+    if (a[0] === 'd') return crPlan(+a.slice(1));
+    if (a === 'go') {
+      closeMenu();
+      if (here === n) return toast('Tu es déjà sur ce pont.');
+      cruiseGo(n);
+      toast(CR_DECKS[n][0]);
+    }
+  });
+}
 export function cruiseInfo() {
   panel(
     'Étoile Boréale · croisière',
@@ -743,7 +841,7 @@ export function buildShipHull() {
   {
     const dk = new THREE.Mesh(new THREE.ShapeGeometry(plan(13.7, hl - 0.3, 27.5)), TM(T.wood(0x9c7a55), 'crdeck'));
     dk.rotation.x = -PI / 2;
-    dk.position.y = 7.02;
+    dk.position.y = 6.97; /* sous le plancher du pont 1 (évite le scintillement) */
     dk.scale.set(1, -1, 1);
     dk.receiveShadow = true;
     g.add(dk);
@@ -791,6 +889,12 @@ export function updateCruise(dt) {
   const onShip = C.decks.includes(PV.inside);
   PV.deckY = onShip ? B[PV.inside].fy : 0;
   C.amb.visible = onShip && !B[PV.inside].open;
+  /* la musique du piano duel s'arrête dès qu'on sort de la salle */
+  if (DUEL.on) {
+    const lx = p.x - C.sx,
+      lz = p.z - C.cz;
+    if (PV.inside !== C.decks[2] || lx > -1.1 || lz < -10 || lz > 8) stopDuel();
+  }
   const p = PV.player.position,
     near = onShip || (PV.inside < 0 && Math.hypot(p.x - C.sx, p.z - C.cz) < 150);
   /* détails : seulement le pont où on est (les planchers cachent les autres) ; dehors, tout près du navire */
