@@ -17,8 +17,9 @@ import { propPole } from '../world/props.js';
    Immense amphithéâtre rond au nord du Stade de la Baie, inspiré du Madison Square Garden.
    Porte principale au sud (face à la place du stade), scène au nord. On y entre à pied (vrai passage) :
    promenade intérieure (casse-croûte, ascenseur des loges), tunnel vers le parterre, estrades tout autour,
-   loges vitrées en haut. La chanteuse Stella Nova chante avec ses danseurs et son groupe ; deux écrans de
-   chaque côté de la scène et le tableau indicateur central (4 faces, suspendu) la montrent en direct.
+   loges vitrées en haut. Plusieurs artistes se succèdent (ARTISTS : chanteuses, chanteurs ou groupes, 3 chansons
+   chacun, ordre tiré au hasard à chaque session) ; deux écrans de chaque côté de la scène et le tableau indicateur
+   central (4 faces, suspendu) montrent le chanteur en direct.
    Repère : angle a mesuré depuis +z monde (a=0 : porte sud, a=π : scène), ap(a,r) → monde. */
 export const ARENA = {
   cx: 252,
@@ -50,6 +51,9 @@ export const ARENA = {
   vendors: [],
   singer: null,
   mic: null,
+  front: [], // musiciens à l'avant-scène (groupes seulement)
+  order: [], // ordre des artistes de la session
+  artI: -1, // artiste sur scène (index dans ARTISTS)
   dancers: [],
   band: [],
   cones: [],
@@ -82,8 +86,172 @@ const hsh = i => {
 };
 const COUNTERS = [-24, 24, -100, 100];
 const CROWD = { crowd: true };
-const SONGS3 = ['Étoile filante', 'Danse sous la pluie', 'Petiteville la nuit'];
+/* artistes : solo (chanteuse/chanteur avec danseurs) ou groupe (chanteur + bassiste + guitariste à l'avant).
+   key : tonalité, oct : octave de la voix, lead : timbre de la mélodie, mel/prog : variante de mélodie et d'accords,
+   rock : batterie plus lourde */
+export const ARTISTS = [
+  {
+    n: 'Stella Nova',
+    kind: 'chanteuse pop',
+    solo: true,
+    fem: true,
+    c: 0xff2fa8,
+    e: 0x7a0f55,
+    hair: 0xffe27a,
+    skin: 1,
+    top: 'dress',
+    css: '#ff4fd8',
+    tour: 'TOURNÉE ÉTOILE 2026',
+    key: 0,
+    oct: 0,
+    lead: 'square',
+    mel: 0,
+    prog: 0,
+    songs: ['Étoile filante', 'Danse sous la pluie', 'Petiteville la nuit'],
+  },
+  {
+    n: 'Max Rivard',
+    kind: 'chanteur',
+    solo: true,
+    fem: false,
+    c: 0x1e88e5,
+    e: 0x0d2f6b,
+    hair: 0x2b1b10,
+    skin: 0,
+    top: 'jacket',
+    css: '#40a8ff',
+    tour: 'TOURNÉE HORIZON',
+    key: 3,
+    oct: -12,
+    lead: 'triangle',
+    mel: 1,
+    prog: 1,
+    songs: ['Route 117', 'Mon cœur en hiver', 'Toute la nuit'],
+  },
+  {
+    n: 'Les Ratons Laveurs',
+    kind: 'groupe rock',
+    solo: false,
+    fem: false,
+    c: 0x212121,
+    e: 0x220000,
+    hair: 0x111111,
+    skin: 2,
+    top: 't',
+    css: '#ff3d00',
+    tour: 'TOURNÉE BRUIT DE POUBELLE',
+    key: 4,
+    oct: -12,
+    lead: 'sawtooth',
+    mel: 2,
+    prog: 2,
+    rock: true,
+    songs: ['Ruelle à minuit', 'Poubelle royale', 'On lâche pas'],
+  },
+  {
+    n: 'Luna Belle',
+    kind: 'chanteuse',
+    solo: true,
+    fem: true,
+    c: 0xffc107,
+    e: 0x6b4a00,
+    hair: 0x3b2a1a,
+    skin: 3,
+    top: 'dress',
+    css: '#ffd740',
+    tour: 'TOURNÉE LUNE DORÉE',
+    key: 7,
+    oct: 0,
+    lead: 'sine',
+    mel: 3,
+    prog: 3,
+    songs: ['Lune de miel', 'Danse avec moi', 'Ciel de juillet'],
+  },
+  {
+    n: 'Nordik',
+    kind: 'groupe électro',
+    solo: false,
+    fem: true,
+    c: 0x00e5ff,
+    e: 0x004d57,
+    hair: 0xeeeeee,
+    skin: 0,
+    top: 'jacket',
+    css: '#18ffff',
+    tour: 'TOURNÉE AURORE',
+    key: 2,
+    oct: 0,
+    lead: 'sawtooth',
+    mel: 1,
+    prog: 3,
+    rock: true,
+    songs: ['Aurore boréale', 'Néon', 'Froid polaire'],
+  },
+  {
+    n: 'Jo Tremblay',
+    kind: 'chanteur country',
+    solo: true,
+    fem: false,
+    c: 0x8d6e63,
+    e: 0x3e2723,
+    hair: 0x8a5a2b,
+    skin: 0,
+    top: 'long',
+    css: '#ffab40',
+    tour: 'TOURNÉE GRAND CHEMIN',
+    key: 5,
+    oct: -12,
+    lead: 'triangle',
+    mel: 2,
+    prog: 0,
+    songs: ['Mon vieux pick-up', 'La belle de Beauce', 'Feu de camp'],
+  },
+  {
+    n: 'Les Sœurs Lamarre',
+    kind: 'groupe pop',
+    solo: false,
+    fem: true,
+    c: 0xab47bc,
+    e: 0x4a148c,
+    hair: 0x6d4c41,
+    skin: 4,
+    top: 'dress',
+    css: '#e040fb',
+    tour: 'TOURNÉE EN FAMILLE',
+    key: 9,
+    oct: 0,
+    lead: 'square',
+    mel: 3,
+    prog: 1,
+    songs: ['Trois sœurs', 'Bonbon acidulé', 'Été indien'],
+  },
+  {
+    n: 'Capitaine Tonnerre',
+    kind: 'groupe rock',
+    solo: false,
+    fem: false,
+    c: 0xb71c1c,
+    e: 0x4a0000,
+    hair: 0x3b2a1a,
+    skin: 1,
+    top: 'jacket',
+    css: '#ff5252',
+    tour: 'TOURNÉE ORAGE',
+    key: 0,
+    oct: -12,
+    lead: 'sawtooth',
+    mel: 0,
+    prog: 2,
+    rock: true,
+    songs: ['Éclair', 'Plein gaz', 'Tonnerre sur la baie'],
+  },
+];
 const KEYS = [0, 2, 5];
+const SET_BARS = 54; // 3 chansons de 18 mesures par artiste
+function artAt(bar) {
+  const n = ARENA.order.length;
+  return ARTISTS[ARENA.order[((Math.floor(bar / SET_BARS) % n) + n) % n] || 0];
+}
 /* mélodies originales (temps dans la mesure, demi-tons au-dessus de la tonique, durée en temps) */
 const VERSE = [
   [
@@ -144,12 +312,32 @@ const CHORUS = [
     [3, 7, 1],
   ],
 ];
-const PROG = [
-  [0, 4, 7],
-  [7, 11, 14],
-  [9, 12, 16],
-  [5, 9, 12],
-]; // do sol lam fa
+const PROGS = [
+  [
+    [0, 4, 7],
+    [7, 11, 14],
+    [9, 12, 16],
+    [5, 9, 12],
+  ], // do sol lam fa
+  [
+    [9, 12, 16],
+    [5, 9, 12],
+    [0, 4, 7],
+    [7, 11, 14],
+  ], // lam fa do sol
+  [
+    [0, 4, 7],
+    [5, 9, 12],
+    [7, 11, 14],
+    [5, 9, 12],
+  ], // do fa sol fa (rock)
+  [
+    [0, 4, 7],
+    [9, 12, 16],
+    [2, 5, 9],
+    [7, 11, 14],
+  ], // do lam rém sol
+];
 const nf = s => 261.63 * Math.pow(2, s / 12);
 /* secteur d'anneau (angles a0..a1 du repère de l'aréna) extrudé vers le haut sur h, posé à y */
 function ringSec(ra, rb, a0, a1, h, y, mat, parent) {
@@ -387,32 +575,18 @@ export function buildArena() {
   }
   /* ----- chanteuse, danseurs et groupe ----- */
   {
-    const sg = person(0xff2fa8, 0xff2fa8, SKINS[1], 0xffe27a, true, {
-      top: 'dress',
-      style: 'long',
-      build: 'thin',
-      plain: true,
-    });
-    sg.traverse(o => {
-      if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0xff2fa8) {
-        o.material = new THREE.MeshStandardMaterial({
-          color: 0xff2fa8,
-          emissive: 0x7a0f55,
-          roughness: 0.25,
-          metalness: 0.5,
-        });
-      }
-    });
-    const mic = new THREE.Group();
-    const mb = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.018, 0.22, 8), M(0x222222, 0.4, 0.6));
-    const mh = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), M(0x9e9e9e, 0.3, 0.8));
-    mh.position.y = 0.13;
-    mic.add(mb, mh);
-    mic.position.set(0, -0.32, 0.06);
-    mic.rotation.x = -0.6;
-    (sg.userData.arms[1].userData.fore || sg.userData.arms[1]).add(mic);
-    ARENA.singer = sg;
-    ARENA.mic = mic;
+    /* ordre des artistes : au hasard, sans recommencer par le dernier vu à la session précédente */
+    const n = ARTISTS.length,
+      ord = [];
+    for (let i = 0; i < n; i++) ord.splice(Math.floor(Math.random() * (ord.length + 1)), 0, i);
+    let last = -1;
+    try {
+      last = +(localStorage.getItem('pv_arena_last') ?? -1);
+    } catch (e) {
+      last = -1;
+    }
+    if (ord[0] === last) ord.push(ord.shift());
+    ARENA.order = ord;
     const dc = [0x212121, 0xffffff, 0x212121, 0xffffff];
     for (let k = 0; k < 4; k++) {
       const d = person(dc[k], 0x111111, SKINS[(k + 2) % 5], 0x1b1b1b, k % 2 === 0, {
@@ -553,7 +727,7 @@ export function buildArena() {
     const mq = new THREE.Group();
     mq.position.set(0, 7.6, R + 1.3);
     G.add(mq);
-    label('CE SOIR : STELLA NOVA', '#111111', '#ff4fd8', 9, 1.6, mq);
+    label('CE SOIR : EN SPECTACLE', '#111111', '#ff4fd8', 9, 1.6, mq);
     box(8.6, 0.4, 3, 0x263238, 0, 6, R + 1.2, P);
     for (const s of [-1, 1]) box(0.5, 6, 0.8, 0x263238, s * 3.9, 0, R + 0.5, P);
     for (const s of [-1, 1])
@@ -685,9 +859,67 @@ export function buildArena() {
   mapLabels.push({ n: 'Aréna Petiteville', door: { x: cx, z: cz + R + 3 } });
   PV.curWhere = cw;
 }
+/* met l'artiste k sur scène : chanteur (tenue brillante, micro), musiciens d'avant-scène pour un groupe,
+   danseurs pour un solo */
+function setArtist(k) {
+  const A = ARTISTS[k];
+  ARENA.artI = k;
+  try {
+    localStorage.setItem('pv_arena_last', String(k));
+  } catch (e) {
+    /* stockage indisponible */
+  }
+  const cw = PV.curWhere;
+  PV.curWhere = -1;
+  if (ARENA.singer) scene.remove(ARENA.singer);
+  for (const f of ARENA.front) scene.remove(f.g);
+  ARENA.front = [];
+  const glow = new THREE.MeshStandardMaterial({ color: A.c, emissive: A.e, roughness: 0.25, metalness: 0.5 });
+  const shine = g =>
+    g.traverse(o => {
+      if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === A.c) o.material = glow;
+    });
+  const sg = person(A.c, A.top === 'dress' ? A.c : 0x111111, SKINS[A.skin], A.hair, A.fem, {
+    top: A.top,
+    style: A.fem ? 'long' : 'short',
+    build: A.fem ? 'thin' : 'fit',
+    plain: true,
+  });
+  shine(sg);
+  const mic = new THREE.Group();
+  const mb = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.018, 0.22, 8), M(0x222222, 0.4, 0.6));
+  const mh = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), M(0x9e9e9e, 0.3, 0.8));
+  mh.position.y = 0.13;
+  mic.add(mb, mh);
+  mic.position.set(0, -0.32, 0.06);
+  mic.rotation.x = -0.6;
+  (sg.userData.arms[1].userData.fore || sg.userData.arms[1]).add(mic);
+  ARENA.singer = sg;
+  ARENA.mic = mic;
+  if (!A.solo)
+    for (const [x, gc] of [
+      [-3.4, 0x263238],
+      [3.4, 0xffb300],
+    ]) {
+      const fem = A.fem && x > 0;
+      const g = person(A.c, 0x111111, SKINS[(A.skin + (x > 0 ? 2 : 3)) % 5], x > 0 ? 0x111111 : A.hair, fem, {
+        plain: true,
+        top: A.top === 'dress' ? 'tank' : A.top,
+        style: fem ? 'long' : 'short',
+      });
+      shine(g);
+      const gtr = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, x < 0 ? 1.1 : 0.9), M(gc, 0.35, 0.2));
+      gtr.position.set(0, 0.95, 0.2);
+      gtr.rotation.set(0.2, 0, 1.1);
+      g.add(gtr);
+      ARENA.front.push({ g, x, k: ARENA.front.length });
+    }
+  for (const d of ARENA.dancers) d.g.visible = A.solo;
+  PV.curWhere = cw;
+}
 /* horloge du spectacle (s) : l'horloge audio quand la musique joue, pour danser en rythme */
 function showClock() {
-  return ARENA.aud && AC ? AC.currentTime - ARENA.t0 : PV.t;
+  return ARENA.aud && AC ? Math.max(0, AC.currentTime - ARENA.t0) : PV.t;
 }
 /* 18 mesures par chanson : couplet (0-7), refrain (8-15), applaudissements (16-17) */
 function showState() {
@@ -696,7 +928,8 @@ function showState() {
     sb = ((bar % 18) + 18) % 18;
   return {
     sc,
-    song: Math.floor(bar / 18) % 3,
+    song: ((Math.floor(bar / 18) % 3) + 3) % 3,
+    art: ARTISTS.indexOf(artAt(bar)),
     sb,
     chorus: sb >= 8 && sb < 16,
     pause: sb >= 16,
@@ -705,7 +938,7 @@ function showState() {
 }
 export function arenaMenu() {
   panel(
-    'Aréna Petiteville · Stella Nova',
+    'Aréna Petiteville · ' + ARTISTS[Math.max(0, ARENA.artI)].n,
     '<div class="gbtns"><button data-a="stands"><b>Estrades</b><br>assis, vendeurs de bière</button>' +
       '<button data-a="floor"><b>Parterre</b><br>debout près de la scène</button>' +
       '<button data-a="loge"><b>Loge</b><br>vitrée, service privé</button></div>',
@@ -957,7 +1190,8 @@ function placeArenaFans(k, ph, pause) {
 }
 /* mur DEL derrière la scène et bandeau du tableau central */
 function drawArenaLed(song, chorus) {
-  const L = ARENA.led;
+  const L = ARENA.led,
+    A = ARTISTS[Math.max(0, ARENA.artI)];
   if (!L) return;
   const g = L.cv.getContext('2d'),
     t = PV.t,
@@ -979,12 +1213,16 @@ function drawArenaLed(song, chorus) {
   g.textAlign = 'center';
   g.font = 'bold 64px "Lilita One", sans-serif';
   g.fillStyle = '#ffffff';
-  g.shadowColor = '#ff4fd8';
+  g.shadowColor = A.css;
   g.shadowBlur = 18;
-  g.fillText('STELLA NOVA', 256, 105);
+  {
+    const T = A.n.toUpperCase();
+    g.font = 'bold ' + Math.min(64, Math.floor(900 / T.length)) + 'px "Lilita One", sans-serif';
+    g.fillText(T, 256, 105);
+  }
   g.shadowBlur = 0;
   g.font = '28px sans-serif';
-  g.fillText('« ' + SONGS3[song] + ' »', 256, 150);
+  g.fillText('« ' + A.songs[song] + ' »', 256, 150);
   L.t.needsUpdate = true;
   const B = ARENA.ring;
   if (!B) return;
@@ -992,9 +1230,9 @@ function drawArenaLed(song, chorus) {
   b.fillStyle = '#05060a';
   b.fillRect(0, 0, 1024, 96);
   b.font = 'bold 56px sans-serif';
-  b.fillStyle = chorus ? '#ff4fd8' : '#40f0ff';
+  b.fillStyle = chorus ? A.css : '#ffffff';
   b.textBaseline = 'middle';
-  const msg = `♪ ${SONGS3[song].toUpperCase()} · STELLA NOVA · TOURNÉE ÉTOILE 2026 · ARÉNA PETITEVILLE · `,
+  const msg = `♪ ${A.songs[song].toUpperCase()} · ${A.n.toUpperCase()} · ${A.tour} · ARÉNA PETITEVILLE · `,
     w = b.measureText(msg).width,
     x0 = -((t * 120) % w);
   b.textAlign = 'left';
@@ -1008,6 +1246,23 @@ function updateArenaPeople(dt) {
     S = showState(),
     beat = S.ph,
     t = PV.t;
+  if (S.art !== ARENA.artI) setArtist(S.art);
+  /* musiciens d'avant-scène (groupes) : bougent la tête et grattent au rythme */
+  for (const f of ARENA.front) {
+    const g = f.g,
+      { arms, legs } = g.userData,
+      s = Math.sin(beat * 2 * PI + f.k * PI);
+    g.position.set(
+      cx + f.x + Math.sin(S.sc * 0.4 + f.k * 2) * 0.8,
+      1.5 + (S.chorus ? Math.abs(s) * 0.12 : 0),
+      cz + STG,
+    );
+    g.rotation.y = f.x < 0 ? 0.35 : -0.35;
+    arms[1].rotation.x = -0.8 + Math.sin(beat * 4 * PI) * 0.25;
+    arms[0].rotation.x = -1.2;
+    legs[0].rotation.x = s * 0.2;
+    legs[1].rotation.x = -s * 0.2;
+  }
   /* la chanteuse parcourt l'avant-scène et descend l'avancée au refrain */
   {
     const g = ARENA.singer,
@@ -1099,8 +1354,11 @@ function updateArenaPeople(dt) {
 /* musique du spectacle : programmée une mesure à l'avance sur l'horloge audio */
 function scheduleBar(bar, when, vol) {
   const sb = ((bar % 18) + 18) % 18,
-    song = Math.floor(bar / 18) % 3,
-    key = KEYS[song];
+    song = ((Math.floor(bar / 18) % 3) + 3) % 3,
+    A = artAt(bar),
+    key = A.key + KEYS[song] - (A.key > 6 ? 12 : 0),
+    P = PROGS[(A.prog + song) % PROGS.length],
+    mi = (sb + A.mel + song) % 4;
   if (sb >= 16) {
     if (sb === 16) {
       noise(3.4, 900, 0.16 * vol, when);
@@ -1111,11 +1369,12 @@ function scheduleBar(bar, when, vol) {
     return;
   }
   const ch = sb >= 8,
-    c = PROG[sb % 4];
+    c = P[sb % 4];
   for (let b = 0; b < 4; b++) {
     const w = when + b * 0.5;
     tone(58, 0.16, w, 'sine', 0.32 * vol);
-    if (b % 2) noise(0.14, 1800, 0.16 * vol, w);
+    if (b % 2) noise(0.14, 1800, (A.rock ? 0.22 : 0.16) * vol, w);
+    if (A.rock && b === 2) tone(58, 0.16, w + 0.25, 'sine', 0.25 * vol);
     noise(0.03, 8000, 0.035 * vol, w);
     noise(0.03, 8000, 0.025 * vol, w + 0.25);
     const bs = nf(key + c[0] - 24);
@@ -1123,8 +1382,8 @@ function scheduleBar(bar, when, vol) {
     if (ch) tone(bs, 0.2, w + 0.25, 'triangle', 0.1 * vol);
   }
   for (const s of c) tone(nf(key + s), 1.9, when, ch ? 'triangle' : 'sine', 0.03 * vol);
-  for (const [o, s, d] of (ch ? CHORUS : VERSE)[sb % 4]) {
-    tone(nf(key + s), d * 0.5 * 0.95, when + o * 0.5, 'square', 0.035 * vol);
+  for (const [o, s, d] of (ch ? CHORUS : VERSE)[mi]) {
+    tone(nf(key + s + A.oct), d * 0.5 * 0.95, when + o * 0.5, A.lead, (A.lead === 'sine' ? 0.05 : 0.035) * vol);
     if (ch) tone(nf(key + s + 12), d * 0.5 * 0.9, when + o * 0.5, 'sine', 0.02 * vol);
   }
 }
@@ -1170,8 +1429,16 @@ export function updateArena(dt) {
   }
   if (d > 110 && !ARENA.seat) return;
   const S = showState();
-  if (inA && S.song !== ARENA.lastSong && S.sb < 2) toast('♪ Stella Nova chante « ' + SONGS3[S.song] + ' »');
-  if (inA && S.sb === 16 && ARENA.lastSb !== 16) toast('Stella Nova : « Merci Petiteville! Je vous aime! »');
+  const A = ARTISTS[S.art];
+  if (inA && S.song !== ARENA.lastSong && S.sb < 2)
+    toast(
+      (S.song === 0 ? 'Sur scène : ' + A.n + ' (' + A.kind + ') · ' : '♪ ' + A.n + ' · ') +
+        '« ' +
+        A.songs[S.song] +
+        ' »',
+    );
+  if (inA && S.sb === 16 && ARENA.lastSb !== 16)
+    toast(A.n + (S.song === 2 ? ' : « Merci Petiteville! Bonne soirée! »' : ' : « Merci Petiteville! Je vous aime! »'));
   ARENA.lastSong = S.song;
   ARENA.lastSb = S.sb;
   updateArenaPeople(dt);

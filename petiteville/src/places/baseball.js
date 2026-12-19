@@ -14,12 +14,10 @@ import { toast } from '../ui/hud.js';
    Balle frappée : direction (angle θ), type (roulant, flèche, ballon, chandelle), distance et temps de vol ;
    chaque joueur calcule s'il peut l'atteindre (attrapé, relais au premier, double jeu), sinon coup sûr. */
 export const BSB = {
-  teams: [
-    { n: 'PÉLICANS', short: 'PTV', shirt: 0xf4f4f4, pants: 0xf4f4f4, cap: 0x0e6e74, bench: 1, css: '#0e6e74' },
-    { n: 'BISONS', short: 'BCE', shirt: 0x8e8e93, pants: 0x6d6d72, cap: 0x7b1e2b, bench: -1, css: '#7b1e2b' },
-  ],
+  teams: [], // [local, visiteur], tirées au hasard à chaque partie dans TEAMS (pickTeams)
+  dug: [], // abris : {g, lb, roof} par équipe (nom et couleur changent avec les équipes)
   inning: 1,
-  top: true, // haut de manche : les visiteurs (BISONS) frappent
+  top: true, // haut de manche : les visiteurs (teams[1]) frappent
   outs: 0,
   balls: 0,
   strikes: 0,
@@ -63,9 +61,83 @@ export const FIELD = [
   [42, 0],
   [36, 21],
 ];
-export const NAMES = [
-  ['Roy', 'Gagnon', 'Tremblay', 'Côté', 'Bouchard', 'Gauthier', 'Morin', 'Lavoie', 'Fortin'],
-  ['Pelletier', 'Bélanger', 'Lévesque', 'Bergeron', 'Leblanc', 'Paquette', 'Girard', 'Simard', 'Boucher'],
+/* ligue : chaque partie oppose deux équipes tirées au hasard (jamais les mêmes que la partie précédente,
+   ni un duel déjà vu récemment, même d'une session à l'autre : historique dans localStorage) */
+export const TEAMS = [
+  { n: 'PÉLICANS', short: 'PTV', shirt: 0xf4f4f4, pants: 0xf4f4f4, cap: 0x0e6e74, css: '#0e6e74' },
+  { n: 'BISONS', short: 'BCE', shirt: 0x8e8e93, pants: 0x6d6d72, cap: 0x7b1e2b, css: '#7b1e2b' },
+  { n: 'CARCAJOUS', short: 'SAG', shirt: 0x1b1b1b, pants: 0x9e9e9e, cap: 0xf9a825, css: '#c68400' },
+  { n: 'HARFANGS', short: 'QUE', shirt: 0xf4f4f4, pants: 0x1a237e, cap: 0x1565c0, css: '#1565c0' },
+  { n: 'ORIGNAUX', short: 'ABI', shirt: 0x5d4037, pants: 0xd7ccc8, cap: 0x3e2723, css: '#5d4037' },
+  { n: 'GOÉLANDS', short: 'GAS', shirt: 0x0277bd, pants: 0xf4f4f4, cap: 0x01579b, css: '#0277bd' },
+  { n: 'CASTORS', short: 'TRV', shirt: 0xbf360c, pants: 0xf4f4f4, cap: 0x4e342e, css: '#bf360c' },
+  { n: 'LOUPS', short: 'LAU', shirt: 0x37474f, pants: 0x263238, cap: 0x00897b, css: '#00796b' },
+  { n: 'FAUCONS', short: 'SHE', shirt: 0xc62828, pants: 0x212121, cap: 0x111111, css: '#c62828' },
+  { n: 'HUARDS', short: 'MEG', shirt: 0x2e7d32, pants: 0xf4f4f4, cap: 0x1b5e20, css: '#2e7d32' },
+  { n: 'ESTURGEONS', short: 'LEV', shirt: 0x6a1b9a, pants: 0xe0e0e0, cap: 0x4a148c, css: '#6a1b9a' },
+  { n: 'MARMOTTES', short: 'RIM', shirt: 0xff8f00, pants: 0x3e2723, cap: 0x3e2723, css: '#e65100' },
+];
+export const SURNAMES = [
+  'Roy',
+  'Gagnon',
+  'Tremblay',
+  'Côté',
+  'Bouchard',
+  'Gauthier',
+  'Morin',
+  'Lavoie',
+  'Fortin',
+  'Pelletier',
+  'Bélanger',
+  'Lévesque',
+  'Bergeron',
+  'Leblanc',
+  'Paquette',
+  'Girard',
+  'Simard',
+  'Boucher',
+  'Ouellet',
+  'Caron',
+  'Cloutier',
+  'Poirier',
+  'Beaulieu',
+  'Dubé',
+  'Fournier',
+  'Lapointe',
+  'Mercier',
+  'Nadeau',
+  'Gingras',
+  'Lemieux',
+  'Thibault',
+  'Martel',
+  'Vachon',
+  'Drouin',
+  'Bédard',
+  'Rousseau',
+  'Gosselin',
+  'Hébert',
+  'Picard',
+  'Boivin',
+  'Lessard',
+  'Turcotte',
+  'Plante',
+  'Brassard',
+  'Lacroix',
+  'Rioux',
+  'Savard',
+  'Ménard',
+  'Doyon',
+  'Laflamme',
+  'Gendron',
+  'Bilodeau',
+  'Charest',
+  'Vézina',
+  'Sirois',
+  'Labrecque',
+  'Pouliot',
+  'Proulx',
+  'Desjardins',
+  'Audet',
 ];
 export const POSN = ['L', 'R', '1B', '2B', 'AC', '3B', 'CG', 'CC', 'CD'];
 export const W = (u, v) => L2W(u, v);
@@ -104,8 +176,9 @@ function highlight(txt, w) {
   BSB.plays.length = Math.min(BSB.plays.length, 3);
   jumboShow('plays', 7);
 }
-function makeBallPlayer(team, i) {
-  const T = BSB.teams[team];
+function makeBallPlayer(team, i, name, num) {
+  const T = BSB.teams[team],
+    R = Math.random;
   const g = person(T.shirt, T.pants, SKINS[(i * 3 + team) % 5], [0x3b2a1a, 0x111111, 0x8a5a2b][i % 3], false, {
     hat: 'cap',
     hatC: T.cap,
@@ -114,7 +187,6 @@ function makeBallPlayer(team, i) {
     build: 'fit',
     shoe: 0x111111,
   });
-  const num = ((i * 7 + team * 3) % 40) + 2;
   const nl = label(String(num), team === 0 ? '#ffffff' : '#8e8e93', '#0e3550', 0.3, 0.16, g);
   nl.position.set(0, 1.28, -0.16);
   nl.rotation.y = PI;
@@ -132,13 +204,14 @@ function makeBallPlayer(team, i) {
   tilt.add(bat);
   pivot.visible = false;
   g.add(pivot);
-  const ab0 = 120 + ((i * 53 + team * 31) % 180);
+  const ab0 = 120 + Math.floor(R() * 180);
   const a = {
     g,
     team,
     i,
     num,
-    name: NAMES[team][i],
+    name,
+    nl,
     q: [],
     sp: 5,
     role: 'bench',
@@ -148,9 +221,9 @@ function makeBallPlayer(team, i) {
     base: 0,
     st: {
       ab0,
-      h0: Math.round(ab0 * (0.21 + ((i * 17 + team * 7) % 12) / 100)),
-      hr0: (i * 5 + team) % 19,
-      rbi0: 8 + ((i * 11 + team * 5) % 40),
+      h0: Math.round(ab0 * (0.2 + R() * 0.13)),
+      hr0: Math.floor(R() * 19),
+      rbi0: 8 + Math.floor(R() * 40),
       ab: 0,
       h: 0,
       hr: 0,
@@ -230,19 +303,17 @@ export function buildBaseball() {
   }
   /* ----- abris des joueurs ----- */
   for (const team of [0, 1]) {
-    const s = BSB.teams[team].bench;
+    const s = team === 0 ? 1 : -1;
     const g = new THREE.Group();
     g.position.set(7.6, 0, s * 18.6);
     g.rotation.y = (-s * PI) / 4;
     G.add(g);
     const P = { parent: g };
     box(10, 2.6, 0.25, 0x263238, 0, 0, s * 1.5, P);
-    box(10.4, 0.2, 3.2, BSB.teams[team].cap, 0, 2.6, s * 0.2, P);
+    const roof = box(10.4, 0.2, 3.2, 0x777777, 0, 2.6, s * 0.2, P);
     box(10, 0.45, 0.6, 0x5d4037, 0, 0, s * 0.95, P);
     box(10, 1, 0.12, 0x9e9e9e, 0, 0, -s * 1.3, P);
-    const lb = label(BSB.teams[team].n, BSB.teams[team].css, '#ffffff', 4, 0.6, g);
-    lb.position.set(0, 2.25, -s * 1.38);
-    lb.rotation.y = s < 0 ? 0 : PI;
+    BSB.dug[team] = { g, roof, lb: null, s };
   }
   /* ----- tableau indicateur (champ centre, à gauche du jumbotron : visible depuis les estrades) ----- */
   {
@@ -275,7 +346,6 @@ export function buildBaseball() {
   /* ----- équipes, arbitres, balle ----- */
   const cw = PV.curWhere;
   PV.curWhere = -1;
-  for (const team of [0, 1]) for (let i = 0; i < 9; i++) makeBallPlayer(team, i);
   for (let k = 0; k < 3; k++) {
     const g = person(0x1a237e, 0x212121, SKINS[(k + 2) % 5], 0x222222, false, {
       hat: 'cap',
@@ -298,7 +368,73 @@ export function buildBaseball() {
   BSB.ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), M(0xffffff, 0.4));
   BSB.ball.visible = false;
   scene.add(BSB.ball);
-  newGame();
+  newGame(true);
+}
+/* ---------- choix des équipes ---------- */
+const HIST_KEY = 'pv_bsb_hist';
+function pickTeams() {
+  let hist = [];
+  try {
+    hist = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+  } catch (e) {
+    hist = [];
+  }
+  const prev = BSB.teams.map(T => T.id);
+  const last = hist.length ? hist[hist.length - 1].split('-').map(Number) : [];
+  const key = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
+  let a = 0,
+    b = 1;
+  for (let k = 0; k < 200; k++) {
+    a = Math.floor(Math.random() * TEAMS.length);
+    b = Math.floor(Math.random() * TEAMS.length);
+    if (a === b || prev.includes(a) || prev.includes(b)) continue;
+    /* au début d'une session : pas les équipes du dernier match de la session précédente */
+    if (!prev.length && (last.includes(a) || last.includes(b)) && k < 150) continue;
+    if (hist.includes(key(a, b)) && k < 100) continue;
+    break;
+  }
+  hist.push(key(a, b));
+  try {
+    localStorage.setItem(HIST_KEY, JSON.stringify(hist.slice(-30)));
+  } catch (e) {
+    /* stockage indisponible (navigation privée) : tant pis */
+  }
+  BSB.teams = [
+    { ...TEAMS[a], id: a, bench: 1 },
+    { ...TEAMS[b], id: b, bench: -1 },
+  ];
+}
+/* nouvelles équipes : abris aux couleurs du jour et joueurs recréés (noms, numéros, stats au hasard) */
+function setupTeams() {
+  pickTeams();
+  for (const a of BSB.actors) {
+    scene.remove(a.g);
+    a.nl.material.map.dispose();
+  }
+  BSB.actors.length = 0;
+  for (const team of [0, 1]) {
+    const T = BSB.teams[team],
+      D = BSB.dug[team];
+    D.roof.material = M(T.cap);
+    if (D.lb) {
+      D.g.remove(D.lb);
+      D.lb.material.map.dispose();
+    }
+    D.lb = label(T.n, T.css, '#ffffff', 4, 0.6, D.g);
+    D.lb.position.set(0, 2.25, -D.s * 1.38);
+    D.lb.rotation.y = D.s < 0 ? 0 : PI;
+  }
+  const names = SURNAMES.slice(),
+    nums = [];
+  for (let n = 1; n < 60; n++) nums.push(n);
+  const take = arr => arr.splice(Math.floor(Math.random() * arr.length), 1)[0];
+  const cw = PV.curWhere;
+  PV.curWhere = -1;
+  for (const team of [0, 1]) {
+    const tn = nums.slice();
+    for (let i = 0; i < 9; i++) makeBallPlayer(team, i, take(names), take(tn));
+  }
+  PV.curWhere = cw;
 }
 /* ---------- déroulement ---------- */
 function goTo(a, pts, sp = 5, role) {
@@ -334,19 +470,26 @@ function placeTeams(instant) {
     }
   }
 }
-export function newGame() {
+export function newGame(first) {
   if (window.__PV_TEST) window.__bsb = BSB;
+  setupTeams();
   Object.assign(BSB, { inning: 1, top: true, outs: 0, balls: 0, strikes: 0, runs: [[], [0]], hits: [0, 0] });
   BSB.bases = [null, null, null, null];
   BSB.next = [0, 0];
   BSB.plays = [];
-  for (const a of BSB.actors) {
-    const s = a.st;
-    s.ab0 += s.ab;
-    s.h0 += s.h;
-    s.hr0 += s.hr;
-    s.rbi0 += s.rbi;
-    s.ab = s.h = s.hr = s.rbi = 0;
+  /* en arrivant dans le jeu, la partie est déjà commencée (manche et pointage au hasard) */
+  if (first) {
+    const inn = 1 + Math.floor(Math.random() * 5),
+      r = () => [0, 0, 0, 0, 1, 1, 1, 2, 2, 3][Math.floor(Math.random() * 10)];
+    BSB.runs = [[], []];
+    for (let k = 1; k < inn; k++) {
+      BSB.runs[1].push(r());
+      BSB.runs[0].push(r());
+    }
+    BSB.runs[1].push(0);
+    BSB.inning = inn;
+    BSB.hits = [0, 1].map(t => sum(t) + Math.floor(Math.random() * inn * 1.5));
+    BSB.next = [0, 1].map(() => Math.floor(Math.random() * 9));
   }
   placeTeams(true);
   BSB.batter = null;
@@ -455,7 +598,8 @@ function endAtBat() {
     BSB.bases = [null, null, null, null];
     if (!BSB.top && BSB.inning >= 9) {
       const [h, v] = [sum(0), sum(1)];
-      say('FIN · ' + (h > v ? 'Les PÉLICANS gagnent!' : h < v ? 'Les BISONS gagnent!' : 'Match nul!'), true);
+      const [nh, nv] = [BSB.teams[0].n, BSB.teams[1].n];
+      say('FIN · ' + (h > v ? 'Les ' + nh + ' gagnent!' : h < v ? 'Les ' + nv + ' gagnent!' : 'Match nul!'), true);
       BSB.phase = 'final';
       BSB.t = 30;
       jumboShow('plays', 25);
