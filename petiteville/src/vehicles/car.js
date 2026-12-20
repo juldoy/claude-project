@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
-import { M, chrome, emit, glassMat } from '../core/textures.js';
+import { M, chrome, emit, glassMat, label } from '../core/textures.js';
 import { makeBike } from './bikes.js';
 
 /* ---------- autos (carrosserie extrudée et arrondie) ---------- */
@@ -215,6 +215,7 @@ export function makeCar(color, type = 'berline') {
     bx(1.9, 0.06, 0.42, bodyMat, 0, 1.12, -2.05);
     for (const sx of [-0.7, 0.7]) bx(0.06, 0.22, 0.12, M(0x111111), sx, 0.98, -2.05);
   }
+  if (S.deco) S.deco(g, S, bodyMat, bx);
   const tg = gc('tire' + S.wr, () => {
     const q = new THREE.CylinderGeometry(S.wr, S.wr, 0.3, 22);
     q.rotateZ(PI / 2);
@@ -347,4 +348,121 @@ export function init() {
   };
   CARS.police.top = CARS.berline.top;
   CARS.police.cab = CARS.berline.cab;
+  /* nouveaux styles : taxi, fourgonnette, camion de crème glacée, autobus */
+  CARS.taxi = Object.assign({}, CARS.berline, { n: 'Taxi', max: 24, deco: decoTaxi });
+  const van = {
+    max: 19,
+    acc: 9,
+    L: 5.1,
+    W: 2.0,
+    wr: 0.4,
+    wz: 1.7,
+    rad: 1.06,
+    mass: 1.3,
+    top: [
+      [2.5, 0.55],
+      [2.55, 1.0],
+      [2.3, 1.2],
+      [1.75, 1.25],
+      [1.7, 2.2],
+      [-2.48, 2.25],
+      [-2.55, 0.55],
+    ],
+    cab: [
+      [2.3, 1.18],
+      [1.86, 2.1],
+      [1.62, 2.14],
+      [1.62, 1.18],
+    ],
+  };
+  CARS.fourgonnette = Object.assign({ n: 'Fourgonnette', deco: decoVan }, van);
+  CARS.creme = Object.assign({}, van, { n: 'Camion de crème glacée', max: 15, deco: decoCreme });
+  CARS.autobus = {
+    n: 'Autobus',
+    max: 16,
+    acc: 6,
+    L: 10,
+    W: 2.5,
+    wr: 0.5,
+    wz: 3.4,
+    rad: 1.3,
+    mass: 3,
+    top: [
+      [5.0, 0.62],
+      [5.05, 1.3],
+      [-5.0, 1.32],
+      [-5.05, 0.62],
+    ],
+    cab: [
+      [5.02, 1.28],
+      [4.98, 2.85],
+      [-4.98, 2.85],
+      [-5.02, 1.28],
+    ],
+    deco: decoBus,
+  };
+}
+/* enseigne lumineuse sur le toit + damier sur les flancs */
+function decoTaxi(g, S, bodyMat, bx) {
+  const top = Math.max(...S.cab.map(p => p[1]));
+  bx(0.7, 0.24, 0.28, emit(0xfff3b0), 0, top + 0.24, -0.5);
+  for (const r of [0, PI]) {
+    const l = label('TAXI', '#111', '#ffd400', 0.62, 0.16, g);
+    l.position.set(0, top + 0.24, -0.5 + (r ? -0.145 : 0.145));
+    l.rotation.y = r;
+  }
+  const dk = M(0x111111, 0.5),
+    wh = M(0xf5f5f5, 0.5);
+  for (const sx of [-1, 1])
+    for (let k = 0; k < 12; k++) bx(0.02, 0.1, 0.26, k % 2 ? wh : dk, sx * (S.W / 2 + 0.03), 0.8, -1.5 + k * 0.26);
+}
+/* vitres latérales et arrière de la fourgonnette */
+function decoVan(g, S, bodyMat, bx) {
+  for (const sx of [-1, 1]) bx(0.02, 0.55, 3.3, glassMat, sx * (S.W / 2 + 0.005), 1.72, -0.3);
+  bx(1.5, 0.55, 0.02, glassMat, 0, 1.72, -S.L / 2 - 0.01);
+  bx(S.W + 0.04, 0.12, 0.2, M(0x222222, 0.6), 0, 0.62, -S.L / 2);
+}
+function decoCreme(g, S, bodyMat, bx) {
+  const pink = M(0xf48fb1, 0.5),
+    choco = M(0x6d4c41, 0.7),
+    cone = M(0xd7a35b, 0.8);
+  for (const sx of [-1, 1]) {
+    bx(0.02, 0.22, 4.2, pink, sx * (S.W / 2 + 0.01), 1.0, -0.3);
+    const l = label('CRÈME GLACÉE', '#fce4ec', '#c2185b', 2.2, 0.45, g);
+    l.position.set(sx * (S.W / 2 + 0.025), 1.55, -1.05);
+    l.rotation.y = (sx * PI) / 2;
+  }
+  /* comptoir de service (côté droit) avec auvent */
+  bx(0.02, 0.6, 1.1, glassMat, -(S.W / 2 + 0.015), 1.6, 0.85);
+  bx(0.5, 0.05, 1.3, pink, -(S.W / 2 + 0.25), 2.05, 0.85);
+  /* grand cornet sur le toit */
+  const c = new THREE.Mesh(
+    gc('icecone', () => new THREE.ConeGeometry(0.32, 1.0, 14).rotateX(PI)),
+    cone,
+  );
+  c.position.set(0, 2.85, -0.8);
+  const ball = new THREE.Mesh(
+    gc('iceball', () => new THREE.SphereGeometry(0.38, 14, 10)),
+    pink,
+  );
+  ball.position.set(0, 3.45, -0.8);
+  const ball2 = new THREE.Mesh(gc('iceball'), choco);
+  ball2.scale.setScalar(0.8);
+  ball2.position.set(0, 3.85, -0.8);
+  g.add(c, ball, ball2);
+}
+/* autobus de ville : montants de fenêtres, toit épais, girouette, portes */
+function decoBus(g, S, bodyMat, bx) {
+  const dk = M(0x263238, 0.6);
+  for (let z = -4.6; z <= 4.7; z += 1.4)
+    for (const sx of [-1, 1]) bx(0.08, 1.56, 0.12, bodyMat, sx * (S.W / 2 - 0.15), 2.07, z);
+  bx(S.W, 0.24, S.L - 0.05, bodyMat, 0, 2.98, 0);
+  bx(S.W + 0.02, 0.1, S.L + 0.02, M(0xf5f5f5, 0.5), 0, 1.2, 0);
+  /* portes à droite : avant (devant la roue) et milieu (entre les roues) */
+  bx(0.03, 1.95, 0.8, dk, -(S.W / 2 + 0.01), 1.62, 4.4);
+  bx(0.03, 1.95, 1.2, dk, -(S.W / 2 + 0.01), 1.62, 0.4);
+  const sign = label('PETITEVILLE · 12', '#111', '#ffb300', 1.9, 0.26, g);
+  sign.position.set(0, 2.65, S.L / 2 + 0.06);
+  bx(S.W + 0.04, 0.16, 0.24, M(0x222222, 0.6), 0, 0.66, S.L / 2);
+  bx(S.W + 0.04, 0.16, 0.24, M(0x222222, 0.6), 0, 0.66, -S.L / 2);
 }

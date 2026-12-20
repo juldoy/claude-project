@@ -858,7 +858,9 @@ export function update(dt) {
         ? 'Descendre'
         : PV.car.userData.type === 'camion'
           ? 'Sortir du camion'
-          : "Sortir de l'auto",
+          : PV.car.userData.type === 'autobus'
+            ? "Sortir de l'autobus"
+            : "Sortir de l'auto",
       act: toggleCar,
     };
   else if (RIDE && RIDE.shoot) PV.cur = { label: 'TIRER! · ' + (RIDE.score || 0), act: RIDE.shoot };
@@ -971,7 +973,7 @@ export function update(dt) {
           : boating
             ? 11
             : PV.driving
-              ? 10
+              ? Math.max(10, PV.car.userData.len / 2 + 6)
               : big
                 ? 6
                 : PV.inside >= 0
