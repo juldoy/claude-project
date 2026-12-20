@@ -25,6 +25,7 @@ import { buildInterior } from './interiors.js';
 import { addCoin } from './islands.js';
 import { setPose } from '../player/player.js';
 import { makeCar } from '../vehicles/car.js';
+import { buildScatter } from '../world/scatter.js';
 
 /* ---------- La ville ---------- */
 export const B = [
@@ -724,6 +725,7 @@ export function buildCity() {
     cars.push(k);
   }
   PV.car = cars[0];
+  buildScatter();
 }
 
 export function init() {

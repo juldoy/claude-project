@@ -43,8 +43,15 @@ export function carCircles(k) {
   const u = k.userData,
     fx = Math.sin(u.h),
     fz = Math.cos(u.h),
-    o = u.len / 2 - u.rad;
-  return [-o, 0, o].map(q => [k.position.x + fx * q, k.position.z + fz * q, fx * q, fz * q]);
+    o = u.len / 2 - u.rad,
+    /* 3 cercles pour une auto ; plus pour un long véhicule (autobus) pour ne pas laisser de trous */
+    n = Math.max(3, Math.ceil((2 * o) / (u.rad * 1.2)) + 1);
+  return Array.from({ length: n }, (_, i) => -o + (2 * o * i) / (n - 1)).map(q => [
+    k.position.x + fx * q,
+    k.position.z + fz * q,
+    fx * q,
+    fz * q,
+  ]);
 }
 export function impact(sp) {
   if (sp < 3) return;
@@ -270,7 +277,10 @@ export function nearCar() {
     bd = 3.4;
   for (const k of cars) {
     if (k.userData.sink) continue;
-    const d = Math.hypot(PV.player.position.x - k.position.x, PV.player.position.z - k.position.z);
+    const d =
+      k.userData.len > 6
+        ? Math.min(...carCircles(k).map(c => Math.hypot(PV.player.position.x - c[0], PV.player.position.z - c[1])))
+        : Math.hypot(PV.player.position.x - k.position.x, PV.player.position.z - k.position.z);
     if (d < bd) {
       bd = d;
       b = k;
