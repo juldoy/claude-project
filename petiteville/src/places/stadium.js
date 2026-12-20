@@ -8,6 +8,7 @@ import { panel } from './casino.js';
 import { spots } from './city.js';
 import { BSB, buildBaseball, updateBaseball } from './baseball.js';
 import { mapLabels } from './zoo.js';
+import { carCircles } from '../physics.js';
 import { setPose, standUp } from '../player/player.js';
 import { waveY } from '../player/swim.js';
 import { buy, toast } from '../ui/hud.js';
@@ -585,9 +586,71 @@ function crowdPick(c) {
     c.tz = hz - r1 - 7 - Math.random() * 20;
   }
 }
+/* l'auto frappe un piéton de la place : il revole, tombe, puis se relève (comme les autres passants) */
+function crowdCar(c, dt) {
+  const g = c.g;
+  if (c.hit) {
+    if (c.v) {
+      g.position.addScaledVector(c.v, dt);
+      c.v.y -= 20 * dt;
+      g.rotation.x += (-PI / 2 - g.rotation.x) * Math.min(1, dt * 6);
+      g.rotation.y += c.spin * dt;
+      if (g.position.y <= 0.15 && c.v.y < 0) {
+        g.position.y = 0.15;
+        c.v = null;
+        g.rotation.x = -PI / 2;
+      }
+    } else if (PV.t - c.hit > 4.5) {
+      g.rotation.x *= 0.85;
+      g.position.y *= 0.85;
+      if (Math.abs(g.rotation.x) < 0.02) {
+        g.rotation.x = 0;
+        g.position.y = 0;
+        c.hit = 0;
+        c.x = g.position.x;
+        c.z = g.position.z;
+        if (statueNear(c.x, c.z, 1.9)) c.z -= 2.5;
+        if (!c.chat) crowdTarget(c);
+      }
+    }
+    return true;
+  }
+  if (!PV.driving || PV.inside >= 0 || !PV.car) return false;
+  const cu = PV.car.userData;
+  for (const [cx, cz] of carCircles(PV.car)) {
+    const dx = c.x - cx,
+      dz = c.z - cz,
+      d = Math.hypot(dx, dz);
+    if (d > cu.rad + 0.5) continue;
+    const sp = Math.abs(cu.vf);
+    if (sp > 3) {
+      const dir = Math.sign(cu.vf);
+      c.hit = PV.t;
+      c.spin = (Math.random() - 0.5) * 10;
+      c.v = new THREE.Vector3(
+        Math.sin(cu.h) * sp * 0.9 * dir + (Math.random() - 0.5) * 4,
+        5 + sp * 0.45,
+        Math.cos(cu.h) * sp * 0.9 * dir + (Math.random() - 0.5) * 4,
+      );
+      cu.vx *= 0.85;
+      cu.vz *= 0.85;
+      noise(0.16, 200, Math.min(1, 0.5 + sp * 0.04));
+      PV.shake = Math.max(PV.shake, 0.3);
+      toast(['Bang!', 'Oups…', 'Attention aux piétons!', 'Vole, vole!'][Math.floor(Math.random() * 4)]);
+      return true;
+    }
+    /* au pas : le piéton s'écarte de l'auto au lieu de se faire traverser */
+    const k = (cu.rad + 0.5 - d) / (d || 1);
+    c.x += dx * k;
+    c.z += dz * k;
+    g.position.set(c.x, 0, c.z);
+  }
+  return false;
+}
 export function updateCrowd(dt) {
   for (const c of STADE.crowd) {
     const g = c.g;
+    if (crowdCar(c, dt)) continue;
     if (c.chat) {
       g.position.set(c.x, 0, c.z);
       g.rotation.y = c.face;
