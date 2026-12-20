@@ -6,7 +6,7 @@ import { colliders } from './core/textures.js';
 import { carCol } from './places/beach.js';
 import { cars, poles } from './places/city.js';
 import { endEmote } from './player/emotes.js';
-import { ripple, splash, waveY } from './player/swim.js';
+import { dockY, ripple, splash, waveY } from './player/swim.js';
 import { hud, toast } from './ui/hud.js';
 import { hydrantHit, updateHydrants } from './world/hydrants.js';
 import { propHit } from './world/props.js';
@@ -104,7 +104,7 @@ export function physics(dt, ix, iy) {
         u.sink = null;
         toast('Une ' + u.n.toLowerCase() + ' a été remorquée à son stationnement');
       }
-    } else if (k.position.z > 60.6 && k.position.x > -400) {
+    } else if (k.position.z > 60.6 && k.position.x > -400 && dockY(k.position.x, k.position.z) < 0) {
       u.sink = { t0: PV.t };
       splash(new THREE.Vector3(k.position.x, 0, k.position.z), true);
       if (PV.driving && k === PV.car) toast("Ton auto prend l'eau!");
@@ -142,7 +142,8 @@ export function physics(dt, ix, iy) {
     u.h += u.w * dt;
     k.rotation.y = u.h;
     {
-      const gy = u.bike ? curbH(k.position.x, k.position.z) : 0;
+      const dy = dockY(k.position.x, k.position.z),
+        gy = dy >= 0 ? dy : u.bike ? curbH(k.position.x, k.position.z) : 0;
       if (!u.sink && k.position.y !== gy) {
         k.position.y = gy;
         k.rotation.x = 0;

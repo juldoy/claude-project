@@ -106,7 +106,7 @@ export function closeMenu() {
   $('menu').hidden = true;
   PV.menuK = null;
   PV.radioMenu = false;
-  $('menu').classList.remove('dress', 'wkm');
+  $('menu').classList.remove('dress', 'wkm', 'tvm');
 }
 
 export function init() {

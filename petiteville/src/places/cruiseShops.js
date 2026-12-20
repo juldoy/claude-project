@@ -90,6 +90,7 @@ export function buildCruiseShops(S) {
       [6.2, z0 + 2],
       [3.6, z0 + 5],
     ]) {
+      f(0.5, 1.5, 1.9, 0, u(x), z, 0, true).visible = false; /* portant : on ne passe plus au travers */
       f(0.05, 1.5, 1.8, 0x9e9e9e, u(x), z, 0, false);
       f(0.06, 0.04, 1.8, 0x9e9e9e, u(x), z, 1.5, false);
       for (let k = 0; k < 7; k++)
@@ -112,6 +113,7 @@ export function buildCruiseShops(S) {
       const p = npc(u(x), z, PI / 2, { swim: true, bikini: fe }, fe, c, c);
       p.traverse(o => o.material && o.isMesh && (o.material = M(0xe0e0e0, 0.4)));
       f(0.5, 0.06, 0.5, 0x212121, u(x), z, 0, false);
+      f(0.5, 1.8, 0.5, 0, u(x), z, 0, true).visible = false;
     }
     /* cabine d'essayage avec rideau */
     f(1.6, 2.3, 0.08, 0xfafafa, u(3.4), z0 + 8.6, 0, true);
@@ -119,7 +121,7 @@ export function buildCruiseShops(S) {
     f(0.06, 2.1, 1.0, 0xc2185b, u(4.2), z0 + 9.5, 0.15, false);
     f(0.04, 1.4, 0.6, 0, u(3.4), z0 + 9.92, 0.6, false, { mat: CRB.mirror });
     spot(u(3.4), z0 + 9.2, "Cabine d'essayage : essayer des vêtements", () => crLook('ward', 'top', PI), 0.7);
-    f(0.1, 1.8, 2.4, 0xefebe9, u(10.9), z0 + 3.0, 0.3, false);
+    f(0.3, 1.8, 2.4, 0xefebe9, u(10.8), z0 + 3.0, 0.3, true);
     for (let k = 0; k < 5; k++) {
       const h = S.mesh(
         new THREE.CylinderGeometry(0.22, 0.24, 0.12, 12),
@@ -344,6 +346,7 @@ export function crShopExtras(S) {
       0.8,
     );
     crMirror(S, u(7.6), z0 + 9.88, PI);
+    f(0.4, 1.8, 1.7, 0, u(10.8), z0 + 5.5, 0, true).visible = false; /* mur de souliers */
     for (let r = 0; r < 3; r++) {
       f(0.35, 0.03, 1.6, 0xefebe9, u(10.8), z0 + 5.5, 0.5 + r * 0.5, false);
       for (let k = 0; k < 3; k++)

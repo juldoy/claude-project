@@ -115,6 +115,12 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     le vrai moteur (`buildPuttHoles(holes, y)`, `startGolf({holes,y,fee,end})`), surf au joystick (`crSurf`,
     `PV.pose.joy` = le joystick ne fait pas lever, `PV.pose.btn` = bouton d'action), glissade (`cslide` + `CAMFN`),
     piscines, écran géant, passerelle.
+  - Navire, règles de jouabilité (demandes de Jul) : embarquement au pont 1, dos aux ascenseurs, face au corridor des cabines.
+    Vues assises (balcons, jacuzzi, spectacle, écran géant) : `crLookCam(eye, look)` (cruise.js) = caméra fixe dont on peut
+    tourner la tête (glisser ou joystick). Coiffure/essayage : `PV.dressCam {d,h,ly}` vise sous la tête pour qu'elle reste
+    au-dessus du menu (46vh). Tout meuble rigide doit avoir un collider (au besoin invisible, `.visible=false`).
+    Quai : un `docks[]` avec `y` est carrossable (`dockY()` dans swim.js, utilisé par physics.js). Liste des postes de télé
+    compacte (`#menu.tvm`) pour garder la télé visible.
   - Chaises longues (`places/lounger.js`) : modèle partagé (navire, parc aquatique), `lounger()` / `loungerGeos()`
     (instanciable), collision basse, pose `setPose('recline', …)` via `reclineOn()` (dos sur le dossier) et `reclinePerson()` pour un PNJ.
   - Aéroport de Petiteville (`places/airport.js`, `AIR`) : loin au nord (route x=0 depuis la zone industrielle,

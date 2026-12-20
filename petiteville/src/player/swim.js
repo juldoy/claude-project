@@ -37,6 +37,11 @@ export function landH(I, x, z) {
 }
 /* quais supplémentaires {x0,x1,z0,z1} (ex. quai des croisières) : dessus à y=0.55 */
 export const docks = [];
+/* hauteur d'un quai carrossable (d.y défini) sous (x, z), ou -1 : les autos roulent dessus au lieu de couler */
+export function dockY(x, z) {
+  for (const d of docks) if (d.y !== undefined && x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) return d.y;
+  return -1;
+}
 /* zones d'eau supplémentaires (piscines, rivière lente) : fonctions (p) → {depth, surf} ou null */
 export const waterZones = [];
 export function waterState(p) {

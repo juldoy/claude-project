@@ -286,7 +286,7 @@ export function leaveShip() {
 }
 export function boardShip() {
   shipHorn();
-  cruiseGo(1, 8.4, CRUISE.gz - CRUISE.cz, -PI / 2); /* juste passé la porte, dos à la passerelle, face à l'atrium */
+  cruiseGo(0, 0, -32.6, 0); /* pont 1, dos aux ascenseurs, face au corridor des cabines (choix de Jul) */
   toast("Bienvenue à bord de l'Étoile Boréale!");
 }
 /* ---------- écran géant : une suite de vidéos dessinées dans un canvas ---------- */
@@ -579,9 +579,20 @@ export function buildCruise() {
     npcs.push({ g: s, mode: 'idle', home: [C.px1 - 3, 69.9, PI, 0.55], ph: 1, gy: 0.55 });
   }
   spots.push({ x: C.px1 - 3, z: 68.8, r: 1.4, where: -1, label: 'Billetterie · infos croisière', act: cruiseInfo });
+  /* bancs au bord de la jetée, face à la mer (dossier côté navire) */
   for (const z of [84, 100, 146, 160]) {
-    box(2.6, 0.12, 0.7, 0x8d6e63, C.px1 - 1.6, 1.0, z, { col: true });
-    box(2.6, 0.5, 0.1, 0x8d6e63, C.px1 - 1.6, 1.12, z + 0.32);
+    const bx = C.px1 - 1.4;
+    box(0.7, 0.12, 2.6, 0x8d6e63, bx, 1.0, z, { col: true });
+    box(0.1, 0.55, 2.6, 0x8d6e63, bx - 0.32, 1.12, z);
+    for (const dz of [-1.1, 1.1]) box(0.6, 0.45, 0.08, 0x37474f, bx, 0.55, z + dz);
+    spots.push({
+      x: bx + 0.9,
+      z,
+      r: 0.9,
+      where: -1,
+      label: 'Banc : regarder la mer',
+      act: () => setPose('sit', bx, z, PI / 2, 'chair', [bx + 0.9, z], 1.12),
+    });
   }
   const shirts = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa, 0xff7043, 0x00897b];
   [
@@ -624,7 +635,7 @@ export function buildCruise() {
     spots.push({ x: tx + 2.8, z: C.gz, r: 1.6, where: -1, label: "Monter à bord de l'Étoile Boréale", act: boardShip });
   }
   spots.push({ x: qx, z: C.pz1 - 0.8, r: 1.3, where: -1, label: 'Plonger du quai', act: startDive });
-  docks.push({ x0: C.px0, x1: C.px1, z0: C.pz0, z1: C.pz1 + 0.4 });
+  docks.push({ x0: C.px0, x1: C.px1, z0: C.pz0, z1: C.pz1 + 0.4, y: 0.55 });
   seaBlocks.push(
     { x0: C.px0 - 0.6, x1: C.px1 + 0.6, z0: 0, z1: C.pz1 + 0.8 },
     { x0: C.sx - 14.5, x1: C.sx + 14.5, z0: C.z0 - 0.5, z1: C.z1 + 0.5 },
@@ -923,4 +934,27 @@ export function updateCruise(dt) {
     C.scr.t.needsUpdate = true;
   }
   void dt;
+}
+/* caméra fixe à l'œil `eye`, qu'on peut tourner : joystick (ou glisser sur l'écran) pour regarder autour.
+   À appeler juste après setPose ; le joystick ne fait plus lever (bouton d'action pour se lever). */
+export function crLookCam(eye, look) {
+  const P = PV.pose;
+  if (!P) return;
+  const yaw0 = Math.atan2(look.x - eye.x, look.z - eye.z),
+    pit0 = Math.atan2(look.y - eye.y, Math.hypot(look.x - eye.x, look.z - eye.z)),
+    L = { y: 0, p: 0, cy: PV.camYaw },
+    tgt = new THREE.Vector3();
+  P.cam = true;
+  P.joy = true;
+  PV.CAMFN = () => {
+    L.y += PV.camYaw - L.cy - (PV.JOYX || 0) * 0.035;
+    L.cy = PV.camYaw;
+    L.p -= (PV.JOYY || 0) * 0.02;
+    L.y = Math.max(-1.6, Math.min(1.6, L.y));
+    L.p = Math.max(-0.5, Math.min(0.6, L.p));
+    const a = yaw0 + L.y,
+      t = pit0 + L.p;
+    tgt.set(eye.x + Math.sin(a) * Math.cos(t) * 20, eye.y + Math.sin(t) * 20, eye.z + Math.cos(a) * Math.cos(t) * 20);
+    return { p: eye, l: tgt };
+  };
 }

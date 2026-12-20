@@ -7,6 +7,7 @@ import {
   CRUISE,
   crDeck,
   crDeckDone,
+  crLookCam,
   crPlan,
   cruiseLift,
   cruiseScreenMat,
@@ -438,11 +439,7 @@ export function buildCruiseTop() {
       "Chaise longue : regarder l'écran géant",
       () => {
         reclineOn(X - 3, fy, Z + 11, 0, 'transat', [X - 3, Z + 9.6]);
-        PV.pose.cam = true;
-        PV.CAMFN = () => ({
-          p: new THREE.Vector3(X - 2.6, fy + 2.2, Z + 8.6),
-          l: new THREE.Vector3(X, fy + 5.6, Z + 18),
-        });
+        crLookCam(new THREE.Vector3(X - 2.6, fy + 2.2, Z + 8.6), new THREE.Vector3(X, fy + 5.6, Z + 18));
       },
       0.8,
     );
