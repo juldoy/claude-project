@@ -944,9 +944,10 @@ export function update(dt) {
   $('reticle').style.display = RIDE && RIDE.shoot ? 'block' : 'none';
   const a = $('act');
   if (PV.cur) {
-    if (a.textContent !== PV.cur.label) {
-      a.textContent = PV.cur.label;
-      a.style.fontSize = PV.cur.label.length > 24 ? '15px' : '';
+    const lab = typeof PV.cur.label === 'function' ? PV.cur.label() : PV.cur.label;
+    if (a.textContent !== lab) {
+      a.textContent = lab;
+      a.style.fontSize = lab.length > 24 ? '15px' : '';
     }
     a.style.display = 'block';
   } else a.style.display = 'none';

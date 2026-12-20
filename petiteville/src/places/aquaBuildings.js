@@ -178,7 +178,8 @@ export function buildLockers(i) {
   f(3.2, 0.8, 0.5, 0xeceff1, 4, 6.6, 0, true);
   const at = npc(-3, 5.2, PI, { top: 't' }, true, 0x0288d1, 0x263238);
   anim(() => (at.rotation.y = PI + Math.sin(PV.t * 0.6) * 0.4));
-  const sw = npc(2.5, -2.2, PI, { swim: true }, false, 0x1e88e5, 0x1e88e5);
+  /* assis sur le banc du fond, à côté des places libres du joueur */
+  const sw = npc(1.2, -3.2, PI, { swim: true }, false, 0x1e88e5, 0x1e88e5);
   sw.position.y = 0.5 - 0.8 * sw.userData.hs;
   sw.userData.legs.forEach(l => (l.rotation.x = -PI / 2));
 }

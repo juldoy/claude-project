@@ -7,7 +7,7 @@ import { toast } from '../ui/hud.js';
 export const indoorPeople = [];
 export function indoorAt(x, z) {
   for (const o of indoorPeople) {
-    if (o.where !== PV.inside) continue;
+    if (o.where !== PV.inside || !o.g.visible) continue;
     const g = o.g;
     if (Math.abs(g.position.y - PV.player.position.y) > 1.3) continue;
     if (Math.hypot(g.position.x - x, g.position.z - z) < 0.7) return o;
@@ -18,7 +18,8 @@ export function indoorShove(o, dx, dz, mag) {
   if (PV.t - (o.shT || 0) < 0.45) return;
   o.shT = PV.t;
   const fixed = Math.abs(o.g.userData.legs[0].rotation.x) > 0.5 || o.g.position.y > 0.15 || o.g.rotation.x !== 0;
-  noise(0.08, 260, 0.25);
+  /* une personne assise/couchée ne bouge pas : pas de « toc » (avant : un bruit sec toutes les 0,45 s en la frôlant) */
+  if (!fixed) noise(0.08, 260, 0.25);
   if (PV.t - PV.lastShoveMsg > 1.6) {
     PV.lastShoveMsg = PV.t;
     toast(['Hé!', 'Attention!', 'Pardon?', 'Tasse-toi!', 'Oups...'][Math.floor(Math.random() * 5)]);
