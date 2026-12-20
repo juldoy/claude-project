@@ -89,7 +89,7 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   - Stade de la Baie (`places/stadium.js`, match dans `places/baseball.js`, écran géant dans `places/jumbotron.js`) :
     à l'est du centre commercial, marbre au nord, champ extérieur face à la mer (circuits dans la baie, kayaks).
     Repère local du terrain (u vers le champ centre, v vers le champ droit) → monde avec `L2W` ; éléments fixes dans
-    `STADE.grp`. Forme des estrades : près du marbre (14 m) et parallèles aux lignes des fausses balles (`rIn(θ)`) ;
+    `STADE.grp`. Forme des estrades : près du marbre (10 m) et parallèles aux lignes des fausses balles (`rIn(θ)`) ;
     tout ce qui appartient aux estrades passe par `wPos`/`wlp` (et `warpGeo` pour les géométries), jamais `stPos`/`lp`. Portes A/B (vrais passages), place avec statues et foule, estrades (spectateurs instanciés),
     vendeurs (`seatMenu` assis, pose `extra:'stade'` + `CAMFN`), casse-croûte, tableau indicateur, jumbotron
     (télé en direct rendue dans une texture, prochain frappeur avec stats, meilleurs jeux).

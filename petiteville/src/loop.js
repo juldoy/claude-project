@@ -177,6 +177,9 @@ export function update(dt) {
         }
       };
       const stkN = npcAt(p.x, p.z);
+      /* déjà collé à quelqu'un : on peut bouger, mais une personne de la foule ne se traverse pas (on doit s'en éloigner) */
+      const freeOf = (st, n, x, z) =>
+        !!st && (!n.crowd || Math.hypot(x - n.x, z - n.z) > Math.hypot(p.x - n.x, p.z - n.z));
       if (PV.loftOn) {
         p.x = Math.max(BARN.ox - 3.6, Math.min(BARN.ox + 3.6, nx));
         p.z = Math.max(-7.6, Math.min(-4.9, nz));
@@ -185,10 +188,10 @@ export function update(dt) {
           ox0 = p.x,
           oz0 = p.z;
         let nA = npcAt(nx, p.z);
-        if ((stk || !blocked(nx, p.z, 0.45, null, p.y - baseY())) && (stkN || !nA)) p.x = nx;
+        if ((stk || !blocked(nx, p.z, 0.45, null, p.y - baseY())) && (!nA || freeOf(stkN, nA, nx, p.z))) p.x = nx;
         else bumpN(nA);
         let nB = npcAt(p.x, nz);
-        if ((stk || !blocked(p.x, nz, 0.45, null, p.y - baseY())) && (stkN || !nB)) p.z = nz;
+        if ((stk || !blocked(p.x, nz, 0.45, null, p.y - baseY())) && (!nB || freeOf(stkN, nB, p.x, nz))) p.z = nz;
         else bumpN(nB);
         /* glisser le long d'un mur courbe ou en biais (aréna, stade…) : si on n'a presque pas bougé,
            on essaie la direction tournée de ±35° puis ±70° */

@@ -86,7 +86,6 @@ const hsh = i => {
   return s - Math.floor(s);
 };
 const COUNTERS = [-24, 24, -100, 100];
-const CROWD = { crowd: true };
 /* artistes : solo (chanteuse/chanteur avec danseurs) ou groupe (chanteur + bassiste + guitariste à l'avant).
    key : tonalité, oct : octave de la voix, lead : timbre de la mélodie, mel/prog : variante de mélodie et d'accords,
    rock : batterie plus lourde */
@@ -1116,9 +1115,11 @@ export function crowdAt(x, z) {
   if (PV.inside >= 0) return null;
   const { cx, cz, r0, floorData: F } = ARENA;
   if (F && Math.hypot(x - cx, z - cz) < r0) {
-    for (let i = 0; i < F.length; i += 5) if (Math.abs(F[i] - x) < 0.55 && Math.abs(F[i + 1] - z) < 0.55) return CROWD;
+    for (let i = 0; i < F.length; i += 5)
+      if (Math.abs(F[i] - x) < 0.55 && Math.abs(F[i + 1] - z) < 0.55) return { crowd: true, x: F[i], z: F[i + 1] };
   }
-  for (const c of STADE.crowd) if (Math.abs(c.x - x) < 0.6 && Math.abs(c.z - z) < 0.6) return CROWD;
+  for (const c of STADE.crowd)
+    if (Math.abs(c.x - x) < 0.6 && Math.abs(c.z - z) < 0.6) return { crowd: true, x: c.x, z: c.z };
   return null;
 }
 /* spectateurs des estrades (k = refrain 0..1, ph = phase du temps, pause = applaudissements) */
