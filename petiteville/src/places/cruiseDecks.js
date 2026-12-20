@@ -4,7 +4,7 @@ import { noise, tone } from '../audio.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, checker, emit } from '../core/textures.js';
 import { panel } from './casino.js';
-import { CRUISE, CR_DECKS, crDeck, crDeckDone, crLookCam, crPlan, leaveShip } from './cruise.js';
+import { CRUISE, CR_DECKS, CR_ORDER, crDeck, crDeckDone, crLookCam, crPlan, leaveShip } from './cruise.js';
 import { duelMenu, DUEL } from './cruisePiano.js';
 import { lounger, reclineOn } from './lounger.js';
 import { buildCruiseShops } from './cruiseShops.js';
@@ -602,7 +602,7 @@ export function crSuiteBath(S, X, Z) {
     0.9,
   );
 }
-/* ======================= PONT 1 : CABINES ======================= */
+/* ======================= PONT 3 : CABINES ======================= */
 /* une cabine de 5 m × 8 m côté s (±1) centrée en zc : entrée, salle de bain complète, chambre, balcon */
 export function crCabin(S, s, zc, num) {
   const { f, spot, seat, lab } = S,
@@ -714,7 +714,7 @@ export function buildCruiseCabins() {
   /* hall des ascenseurs (z -36 … -31) */
   for (const s of [-1, 1]) f(8.1, 3.2, 0.12, wc, s * 4.95, -31, 0, true);
   f(17.8, 0.02, 4.9, 0, 0, -33.5, 0.008, false, { mat: checker('#efe6d8', '#e3d6c2'), ts: 2 });
-  lab('PONT 1 · CABINES 101 – 120 · SUITE ROYALE ↑', '#0d1b3d', '#f2c27b', 4.6, 0.4, 0, 2.5, -31.07, PI);
+  lab('PONT 3 · CABINES 301 – 320 · SUITE ROYALE ↑', '#0d1b3d', '#f2c27b', 4.6, 0.4, 0, 2.5, -31.07, PI);
   f(1.2, 1.6, 0.08, 0x0d1b3d, -6, -35.9, 0.6, false);
   lab('PLAN DU NAVIRE', '#0d1b3d', '#ffffff', 1.1, 0.25, -6, 2.0, -35.85);
   spot(-6, -34.8, 'Plan du navire', () => crPlan(), 1);
@@ -728,8 +728,8 @@ export function buildCruiseCabins() {
   /* 10 cabines par côté */
   for (let k = 0; k < 10; k++) {
     const zc = -28.5 + k * 5;
-    crCabin(S, 1, zc, 102 + k * 2);
-    crCabin(S, -1, zc, 101 + k * 2);
+    crCabin(S, 1, zc, 302 + k * 2);
+    crCabin(S, -1, zc, 301 + k * 2);
   }
   /* femme de chambre et son chariot, passagers */
   f(1.0, 0.9, 0.5, 0xeceff1, 3, -35.5, 0, true);
@@ -887,26 +887,26 @@ export function buildCruiseCabins() {
     f(2.1, 0.02, 17, 0, s * 9.95, 27.5, 0.006, false, { mat: TM(T.wood(0xa1887f), 'crbalc'), ts: 1 });
   }
   {
-    const j = S.mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.55, 20), M(0xeceff1, 0.4), 9.95, 0.27, 27);
+    const j = S.mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.55, 20), M(0xeceff1, 0.4), 9.95, 0.27, 34.3);
     void j;
-    S.mesh(new THREE.CircleGeometry(0.85, 20), M(0x4dd0e1, 0.1), 9.95, 0.56, 27).rotation.x = -PI / 2;
-    f(1.8, 0.55, 1.8, 0, 9.95, 27, 0, true).visible = false;
-    spot(9.95, 25.6, 'Jacuzzi privé', () => {
-      setPose('sit', S.X + 9.95, S.Z + 27, PI / 2, 'jacuzzi', [S.X + 9.95, S.Z + 25.6], S.fy + 0.28);
+    S.mesh(new THREE.CircleGeometry(0.85, 20), M(0x4dd0e1, 0.1), 9.95, 0.56, 34.3).rotation.x = -PI / 2;
+    f(1.8, 0.55, 1.8, 0, 9.95, 34.3, 0, true).visible = false;
+    spot(9.95, 32.9, 'Jacuzzi privé', () => {
+      setPose('sit', S.X + 9.95, S.Z + 34.3, PI / 2, 'jacuzzi', [S.X + 9.95, S.Z + 32.9], S.fy + 0.28);
       crLookCam(
-        new THREE.Vector3(S.X + 9.6, S.fy + 1.35, S.Z + 27),
-        new THREE.Vector3(S.X + 40, S.fy + 0.6, S.Z + 27),
+        new THREE.Vector3(S.X + 9.6, S.fy + 1.35, S.Z + 34.3),
+        new THREE.Vector3(S.X + 40, S.fy + 0.6, S.Z + 34.3),
       ); /* vue vers l'horizon, pas du dessus */
       noise(1.2, 2500, 0.08);
       toast('Les bulles et la mer… la vie de capitaine!');
     });
   }
-  for (const z of [26.5, 33.5]) lounger(S.det, S.X - 10, S.fy, S.Z + z, 0, M(0x0d47a1, 0.8), M(0x8d6e63, 0.6));
+  for (const z of [26.5, 33.5]) lounger(S.det, S.X - 10.45, S.fy, S.Z + z, 0, M(0x0d47a1, 0.8), M(0x8d6e63, 0.6));
   spot(
     -9.0,
     26.5,
     'Chaise longue : se faire bronzer',
-    () => reclineOn(S.X - 10, S.fy, S.Z + 26.5, 0, 'tan', [S.X - 9.0, S.Z + 26.5]),
+    () => reclineOn(S.X - 10.45, S.fy, S.Z + 26.5, 0, 'tan', [S.X - 9.4, S.Z + 26.5]),
     0.8,
   );
   /* balcons de la suite : s'accouder à la rambarde et regarder l'horizon */
@@ -929,16 +929,16 @@ export function buildCruiseCabins() {
   crShowerAnim(0);
   crDeckDone(S);
 }
-/* ======================= PONT 2 : PROMENADE ======================= */
+/* ======================= PONT 1 : PROMENADE ======================= */
 export function crReception() {
   crPick('Réception · Étoile Boréale', [
-    ...CR_DECKS.map(([n, d]) => [
-      n + ' · ' + d,
+    ...CR_ORDER.map(k => [
+      CR_DECKS[k][0] + ' · ' + CR_DECKS[k][1],
       () => toast("Prends l'ascenseur au fond du hall pour changer de pont."),
     ]),
     ['Réserver une excursion', () => toast('Excursion réservée : tour en bateau autour de Party Island!')],
     ['Appel de réveil', () => toast('Réveil demandé pour 7 h. Bonne nuit!')],
-    ['Demander une carte de cabine', () => toast('Ta carte : cabine 104, pont 1, côté tribord.')],
+    ['Demander une carte de cabine', () => toast('Ta carte : cabine 304, pont 3, côté tribord.')],
     ['Plan du navire', () => crPlan()],
   ]);
 }
@@ -958,7 +958,7 @@ export function buildCruisePromenade() {
   crPlant(S, 9.8, -35.2, true);
   f(2.2, 0.42, 0.75, 0x5d1a1a, -6, -35.4, 0, true);
   seat(-6, -35.2, 0, 0.42, [-6, -34.2], 'Banquette');
-  lab('PONT 2 · PROMENADE', '#0d1b3d', '#f2c27b', 2.6, 0.36, 6, 2.2, -35.83);
+  lab('PONT 1 · PROMENADE', '#0d1b3d', '#f2c27b', 2.6, 0.36, 6, 2.2, -35.83);
   f(1.2, 1.2, 0.08, 0x0d1b3d, 6, -35.9, 0.7, false);
   spot(6, -34.8, 'Plan du navire', () => crPlan(), 1);
   /* ---- salle à manger (z -31 … -8) ---- */
@@ -1008,11 +1008,33 @@ export function buildCruisePromenade() {
   npc(-5.2, -24.2, 0.6, { uniform: 'waiter' }, true);
   {
     const vi = npc(9.6, -12, -PI / 2, { top: 'jacket' }, true, 0x111111, 0x111111);
+    /* violon le long du bras gauche (menton → main) et archet dans la main droite */
+    const vn = new THREE.Group(),
+      wood = M(0x8d3b12, 0.45),
+      blk = M(0x1a1a1a, 0.6);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.36, 0.07), wood);
+    body.position.set(0, -0.08, 0);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.26, 0.04), blk);
+    neck.position.set(0, -0.36, 0.01);
+    const scroll = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.06), wood);
+    scroll.position.set(0, -0.51, 0.01);
+    vn.add(body, neck, scroll);
+    vn.position.set(0.1, -0.1, 0.1);
+    vi.userData.arms[0].add(vn);
+    const bow = new THREE.Group();
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.7, 5), M(0x5d4037, 0.5));
+    stick.rotation.z = PI / 2;
+    stick.position.x = -0.25;
+    const hair = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.012, 0.012), M(0xf5f5dc, 0.8));
+    hair.position.set(-0.25, -0.03, 0);
+    bow.add(stick, hair);
+    bow.position.set(0, -0.58, 0.04);
+    vi.userData.arms[1].add(bow);
     anim(() => {
       vi.userData.arms[1].rotation.set(-1.4, 0, Math.sin(PV.t * 6) * 0.3);
       vi.userData.arms[0].rotation.set(-1.9, 0, -0.4);
     });
-    spot(8.6, -12, 'Demander une chanson aux musiciens', () => songMenu('piano'), 1);
+    spot(8.6, -12, 'Demander une pièce à la violoniste', () => songMenu('violin'), 1);
   }
   /* cloison salle à manger | boutiques */
   f(9.5, 3.2, 0.12, wc, -6.25, -8, 0, true);
@@ -1020,11 +1042,13 @@ export function buildCruisePromenade() {
   f(3, 0.8, 0.12, wc, 0, -8, 2.4, false);
   /* ---- allée des boutiques (z -8 … 14) : 4 boutiques remplies ---- */
   f(3.2, 0.02, 22, 0, 0, 3, 0.01, false, { mat: TM(T.wood(0xbcaaa4), 'crprom'), ts: 2 });
+  /* bancs dans l'axe de l'allée (on circule de chaque côté) */
   for (const z of [-4, 3, 10]) {
-    f(1.2, 0.42, 0.5, 0x8d6e63, 0, z, 0, true);
-    crPlant(S, 0, z + 1.4);
+    f(0.5, 0.42, 1.3, 0x8d6e63, 0, z, 0, true);
+    crPlant(S, 0, z + 1.3);
   }
   seat(0, -4, PI / 2, 0.42, [0.9, -4], 'Banc de la promenade');
+  seat(0, 10, PI / 2, 0.42, [0.9, 10], 'Banc de la promenade');
   sit(0, 3, -PI / 2, {}, true, 0x29b6f6, 0x37474f, 0.42);
   buildCruiseShops(S);
   /* ---- atrium (z 14 … 36) : réception, fontaine, escalier décoratif, sortie vers le quai ---- */
@@ -1083,7 +1107,8 @@ export function buildCruisePromenade() {
     f(2.2, 0.5, 0.15, 0x0d1b3d, x, 18.1, 0.42, false);
   }
   seat(-5, 18.6, 0, 0.42, [-5, 19.6], 'Sofa du hall');
-  sit(5, 18.6, 0, {}, true, 0xfdd835, 0x263238, 0.42);
+  sit(4.45, 18.6, 0, {}, true, 0xfdd835, 0x263238, 0.42);
+  seat(5.55, 18.6, 0, 0.42, [5.55, 19.6], 'Sofa du hall');
   crPlant(S, -9.8, 15, true);
   crPlant(S, 9.8, 34.8, true);
   /* sortie vers le quai : porte vitrée sur la passerelle (tribord, z ≈ 18) */
@@ -1092,19 +1117,19 @@ export function buildCruisePromenade() {
   crOuter(S, false, false, [CRUISE.gz - CRUISE.cz - 1.1, CRUISE.gz - CRUISE.cz + 1.1]);
   crDeckDone(S);
 }
-/* ======================= PONT 3 : DIVERTISSEMENT ======================= */
+/* ======================= PONT 2 : DIVERTISSEMENT ======================= */
 export const CR_SHOW = { on: false, t0: 0, k: 0 };
 export const CR_ACTS = ['Les danseuses étoiles', "L'acrobate des mers", 'Le magicien Marco', 'Grand final!'];
-export function crShowSeat(S, x, z) {
+export function crShowSeat(S, x, z, ty = 0) {
   S.spot(
     x,
     z,
     "S'asseoir pour le spectacle",
     () => {
-      setPose('sit', S.X + x, S.Z + z, 0, 'chair', [S.X + x, S.Z + z - 1], S.fy + 0.45);
+      setPose('sit', S.X + x, S.Z + z, 0, 'chair', [S.X + x, S.Z + z - 1.2], S.fy + 0.45 + ty);
       /* vue de la place (on tourne la tête au joystick) */
       crLookCam(
-        new THREE.Vector3(S.X + x * 0.6, S.fy + 2.2, S.Z + z - 2.2),
+        new THREE.Vector3(S.X + x * 0.6, S.fy + 2.2 + ty, S.Z + z - 2.2),
         new THREE.Vector3(S.X, S.fy + 1.4, S.Z + 31),
       );
       PV.pose.btn = () => ({ label: 'Menu du spectacle', act: crShowMenu });
@@ -1146,7 +1171,7 @@ export function buildCruiseFun() {
   f(22, 0.04, 72, 0x1d1730, 0, 0, 3.16, false);
   for (const s of [-1, 1]) f(9, 3.2, 0.12, wc, s * 6.5, -31, 0, true);
   f(4, 0.8, 0.12, wc, 0, -31, 2.4, false);
-  lab('PONT 3 · DIVERTISSEMENT', '#2b2340', '#ffd54f', 3, 0.4, 0, 2.75, -30.93);
+  lab('PONT 2 · DIVERTISSEMENT', '#2b2340', '#ffd54f', 3, 0.4, 0, 2.75, -30.93);
   crPlant(S, -9.8, -35.2, true);
   crPlant(S, 9.8, -35.2, true);
   f(2, 1.6, 0.06, 0x311b92, 6, -35.9, 0.6, false);
@@ -1251,6 +1276,7 @@ export function buildCruiseFun() {
     const lid = f(1.5, 0.04, 1.0, 0x0b0b0b, -8.6, pz + (r ? -0.5 : 0.5), 1.6, false);
     lid.rotation.x = r ? -0.4 : 0.4;
     f(0.06, 1.05, 0.06, 0x0b0b0b, -8.6, pz + (r ? -0.9 : 0.9), 0.35, false);
+    f(0.9, 0.42, 0.4, 0x111111, -8.6, z, 0.35, false); /* banc de piano (sinon le pianiste est assis dans le vide) */
     const p = sit(-8.6, z, r, { top: 'jacket' }, fe, c, 0x111111, 0.8);
     pianists.push(p);
   }
@@ -1267,18 +1293,22 @@ export function buildCruiseFun() {
     });
   });
   spot(-5.6, -1, 'Piano duel : choisir une chanson', duelMenu, 1.2);
+  /* tables du piano-bar : 2 chaises chacune ; chaque chaise libre est assoyable */
   for (const [x, z] of [
     [-4.2, 3.5],
     [-4.2, -5.5],
     [-2.6, -1],
   ]) {
     crTable(S, x, z, 0x212121, 0.45);
+    crChair(S, x - 0.8, z, PI / 2, 0x880e4f);
+    crChair(S, x + 0.8, z, -PI / 2, 0x880e4f);
   }
-  crChair(S, -3.4, 3.5, -PI / 2, 0x880e4f);
-  crChair(S, -3.4, -5.5, -PI / 2, 0x880e4f);
   seat(-3.4, 3.5, -PI / 2, 0.45, [-2.4, 3.5], 'Table du piano-bar');
-  sit(-3.4, -5.5, -PI / 2, {}, true, 0x26c6da, 0x263238);
   sit(-5.0, 3.5, PI / 2, {}, false, 0xffa726, 0x263238);
+  sit(-3.4, -5.5, -PI / 2, {}, true, 0x26c6da, 0x263238);
+  seat(-5.0, -5.5, PI / 2, 0.45, [-5.0, -4.5], 'Table du piano-bar');
+  seat(-3.4, -1, PI / 2, 0.45, [-3.4, 0], 'Table du piano-bar');
+  seat(-1.8, -1, -PI / 2, 0.45, [-1.8, 0], 'Table du piano-bar');
   spot(
     -2.6,
     -2.4,
@@ -1356,13 +1386,23 @@ export function buildCruiseFun() {
   ].forEach(([x, z, fe], k) =>
     sit(x, z, 0, {}, !!fe, [0xe53935, 0x1e88e5, 0x8e24aa, 0x43a047][k % 4], 0x263238, 0.45 + ((26 - z) / 2.6) * 0.18),
   );
-  for (const [x, z] of [
-    [-2.4, 26],
-    [2.4, 26],
-    [-2.4, 18.2],
-    [2.4, 18.2],
-  ])
-    crShowSeat(S, x, z - 0.1);
+  /* toutes les places libres des gradins sont assoyables (sauf celles des spectateurs) */
+  const taken = [
+    [-4, 26],
+    [5, 23.4],
+    [-7, 20.8],
+    [8, 18.2],
+    [-5, 15.6],
+    [3, 13],
+    [-9, 26],
+    [7, 26],
+    [-2.5, 20.8],
+  ];
+  for (let r = 0; r < 6; r++) {
+    const z = 26 - r * 2.6;
+    for (const x of [-8.8, -7.2, -5.6, -4, -2.4, 2.4, 4, 5.6, 7.2, 8.8])
+      if (!taken.some(([tx, tz]) => tz === z && Math.abs(tx - x) < 1)) crShowSeat(S, x, z - 0.1, r * 0.18);
+  }
   /* artistes, projecteurs, numéro qui change toutes les 15 s */
   const dancers = [];
   for (let k = 0; k < 5; k++) {

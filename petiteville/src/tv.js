@@ -386,7 +386,12 @@ export function tvMenu() {
       tvs.ch = +a;
       tvs.t0 = PV.t;
       noise(0.15, 4000, 0.08);
+      /* on garde la position du défilement de la liste (sinon elle revient au début) */
+      const g = document.querySelector('#mlist .gbtns'),
+        sx = g ? g.scrollLeft : 0;
       tvMenu();
+      const g2 = document.querySelector('#mlist .gbtns');
+      if (g2) g2.scrollLeft = sx;
     },
   );
 }

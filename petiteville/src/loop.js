@@ -1102,7 +1102,14 @@ export function start(d) {
       k.userData.bodyMat.color.set(a[3]);
     });
     PV.player.position.set(d.x, 0, d.z);
-    if (PV.inside >= 0) setIndoor(true);
+    PV.face = PV.camYaw; /* personnage et caméra dans le même sens */
+    const bi = PV.inside >= 0 ? B[PV.inside] : null;
+    if (bi && bi.k === 'cruise') {
+      /* pont du navire : on voit le ciel et la mer (pas le fond noir des intérieurs) */
+      PV.deckY = PV.CYS = bi.fy;
+      PV.player.position.y = bi.fy;
+      setIndoor(false);
+    } else if (bi) setIndoor(true);
     if (d.di >= 0 && cars[d.di] && PV.inside < 0) {
       PV.car = cars[d.di];
       PV.driving = true;

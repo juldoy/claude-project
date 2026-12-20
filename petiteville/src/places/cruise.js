@@ -28,7 +28,8 @@ export const CRUISE = {
   decks: [],
   det: [],
   cams: {},
-  fys: [7, 10.4, 13.8, 17.2],
+  /* hauteur du plancher par pont (index = contenu) : promenade en bas (pont 1), divertissement (pont 2), cabines (pont 3) */
+  fys: [13.8, 7, 10.4, 17.2],
   sx: -236,
   cz: 106,
   z0: 66,
@@ -47,10 +48,12 @@ export const CRUISE = {
   shellG: null,
   amb: null,
 };
+/* ordre d'affichage (du bas vers le haut) : index de CR_DECKS */
+export const CR_ORDER = [1, 2, 0, 3];
 export const CR_DECKS = [
-  ['Pont 1 · Cabines', 'cabines avec balcon, suite royale'],
-  ['Pont 2 · Promenade', 'réception, boutiques, salle à manger'],
-  ['Pont 3 · Divertissement', 'spectacle, piano duel, bar, restos'],
+  ['Pont 3 · Cabines', 'cabines avec balcon, suite royale'],
+  ['Pont 1 · Promenade', 'réception, boutiques, salle à manger'],
+  ['Pont 2 · Divertissement', 'spectacle, piano duel, bar, restos'],
   ['Pont 4 · Pont soleil', 'piscines, glissade, écran géant, surf, mini-putt, passerelle'],
 ];
 export const CR_VIDS = [
@@ -262,7 +265,7 @@ export function cruiseLift() {
   panel(
     'Ascenseur · Étoile Boréale',
     '<div class="gbtns">' +
-      CR_DECKS.map(([n, d], k) => `<button data-a="${k}"><b>${n}</b><br>${d}</button>`).join('') +
+      CR_ORDER.map(k => `<button data-a="${k}"><b>${CR_DECKS[k][0]}</b><br>${CR_DECKS[k][1]}</button>`).join('') +
       '<button data-a="q"><b>Descendre sur le quai</b></button></div>',
     a => {
       closeMenu();
@@ -286,7 +289,7 @@ export function leaveShip() {
 }
 export function boardShip() {
   shipHorn();
-  cruiseGo(0, 0, -32.6, 0); /* pont 1, dos aux ascenseurs, face au corridor des cabines (choix de Jul) */
+  cruiseGo(1, 0, 26.5, 0); /* pont 1 (promenade), face à la réception (choix de Jul) */
   toast("Bienvenue à bord de l'Étoile Boréale!");
 }
 /* ---------- écran géant : une suite de vidéos dessinées dans un canvas ---------- */
@@ -786,8 +789,8 @@ export function crPlan(n) {
     p = PV.player.position;
   let h =
     '<div class="tabs">' +
-    CR_DECKS.map(
-      ([nm], k) => `<button data-a="d${k}" class="${k === n ? 'on' : ''}">${nm.split(' · ')[0]}</button>`,
+    CR_ORDER.map(
+      k => `<button data-a="d${k}" class="${k === n ? 'on' : ''}">${CR_DECKS[k][0].split(' · ')[0]}</button>`,
     ).join('') +
     '</div><p style="margin:4px 0"><b>' +
     CR_DECKS[n][0] +
@@ -800,22 +803,15 @@ export function crPlan(n) {
   if (here === n)
     h += `<div style="position:absolute;left:${(p.z - C.cz + 36) * sc - 5}px;top:${(p.x - C.sx + 11) * sc - 5}px;width:10px;height:10px;border-radius:5px;background:#e53935;border:2px solid #fff"></div>`;
   h += '</div>' + (here === n ? '<p style="margin:4px 0;font-size:12px">● Tu es ici</p>' : '');
-  h += `<div class="gbtns"><button data-a="go"><b>Y aller par l'ascenseur</b></button></div>`;
   panel('Plan du navire', h, a => {
     if (a[0] === 'd') return crPlan(+a.slice(1));
-    if (a === 'go') {
-      closeMenu();
-      if (here === n) return toast('Tu es déjà sur ce pont.');
-      cruiseGo(n);
-      toast(CR_DECKS[n][0]);
-    }
   });
 }
 export function cruiseInfo() {
   panel(
     'Étoile Boréale · croisière',
     '<p>Embarquement par la tour bleue, au milieu du quai. 4 ponts reliés par les ascenseurs :</p><div class="gbtns">' +
-      CR_DECKS.map(([n, d]) => `<button data-a="x"><b>${n}</b><br>${d}</button>`).join('') +
+      CR_ORDER.map(k => `<button data-a="x"><b>${CR_DECKS[k][0]}</b><br>${CR_DECKS[k][1]}</button>`).join('') +
       '<button data-a="p"><b>Photo souvenir devant le navire</b></button></div>',
     a => {
       closeMenu();
@@ -861,7 +857,7 @@ export function buildShipHull() {
   {
     const dk = new THREE.Mesh(new THREE.ShapeGeometry(plan(13.7, hl - 0.3, 27.5)), TM(T.wood(0x9c7a55), 'crdeck'));
     dk.rotation.x = -PI / 2;
-    dk.position.y = 6.97; /* sous le plancher du pont 1 (évite le scintillement) */
+    dk.position.y = 6.97; /* sous le plancher du pont le plus bas (évite le scintillement) */
     dk.scale.set(1, -1, 1);
     dk.receiveShadow = true;
     g.add(dk);

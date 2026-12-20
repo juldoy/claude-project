@@ -115,7 +115,10 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     le vrai moteur (`buildPuttHoles(holes, y)`, `startGolf({holes,y,fee,end})`), surf au joystick (`crSurf`,
     `PV.pose.joy` = le joystick ne fait pas lever, `PV.pose.btn` = bouton d'action), glissade (`cslide` + `CAMFN`),
     piscines, écran géant, passerelle.
-  - Navire, règles de jouabilité (demandes de Jul) : embarquement au pont 1, dos aux ascenseurs, face au corridor des cabines.
+  - Ponts (index de contenu ≠ numéro affiché) : `crDeck(0)` cabines = Pont 3 (y 13.8), `crDeck(1)` promenade = Pont 1 (y 7,
+    passerelle du quai), `crDeck(2)` divertissement = Pont 2 (y 10.4), `crDeck(3)` pont soleil = Pont 4. Hauteurs dans
+    `CRUISE.fys`, ordre d'affichage (ascenseur, plan, réception) dans `CR_ORDER`.
+  - Navire, règles de jouabilité (demandes de Jul) : embarquement au pont 1 (promenade), face à la réception.
     Vues assises (balcons, jacuzzi, spectacle, écran géant) : `crLookCam(eye, look)` (cruise.js) = caméra fixe dont on peut
     tourner la tête (glisser ou joystick). Coiffure/essayage : `PV.dressCam {d,h,ly}` vise sous la tête pour qu'elle reste
     au-dessus du menu (46vh). Tout meuble rigide doit avoir un collider (au besoin invisible, `.visible=false`).
@@ -188,6 +191,10 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
 4. `npm run check` puis `npm run smoke` (le nombre d'actions testées augmente : normal) et regarder `/tmp/pv_smoke.png`.
 
 ## Pièges déjà rencontrés (ne pas répéter)
+
+- **Tout siège créé doit être assoyable** (chaise, fauteuil, banc, sofa, gradin) : un `seat`/spot par place libre, à la bonne
+  hauteur ; un PNJ assis l'est toujours sur un vrai siège ; une table a toujours ses chaises.
+- Reprise de partie (`start(d)`, snapshot) sur un pont du navire : `setIndoor(false)` + `PV.deckY`, sinon ciel noir.
 
 - Collision de noms de fonctions (ex. deux `buildPark`) : vérifier avec `grep -rn` dans `src/` avant d'en créer une.
 - Réassigner une variable importée d'un autre module plante (`TypeError`) : passer par `PV` (voir Architecture).
