@@ -235,26 +235,35 @@ export function crSinkMenu() {
 export function crSinkAnim() {
   const P = PV.pose,
     on = P && P.extra === 'crsink',
-    water = on && P.mode !== 'flex' && P.t < 3.2;
+    water = on && P.mode !== 'flex' && P.t < 3.2,
+    teeth = on && P.mode === 'teeth';
   if (!CRB.stream) {
     if (!on) return;
     CRB.stream = new THREE.Mesh(
       new THREE.CylinderGeometry(0.012, 0.02, 0.16, 6),
       new THREE.MeshStandardMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.7 }),
     );
-    CRB.brush = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.2), M(0x29b6f6, 0.5));
-    scene.add(CRB.stream, CRB.brush);
+    scene.add(CRB.stream);
+    /* brosse à dents tenue dans la main droite (enfant de l'avant-bras) */
+    CRB.brush = new THREE.Group();
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.17), M(0x29b6f6, 0.5));
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.04), M(0xffffff, 0.8));
+    h.position.z = 0.06;
+    b.position.set(0, 0.025, 0.13);
+    CRB.brush.add(h, b);
+    CRB.brush.position.set(0, -0.3, 0.04);
   }
   CRB.stream.visible = water;
-  CRB.brush.visible = on && P.mode === 'teeth';
+  const fo = PV.player.userData.arms[0].userData.fore;
+  if (teeth && CRB.brush.parent !== fo) fo.add(CRB.brush);
+  else if (!teeth && CRB.brush.parent) CRB.brush.parent.remove(CRB.brush);
   if (!on) return;
   if (water) {
     CRB.stream.position.set(P.wx, P.wy, P.wz);
     CRB.stream.scale.x = CRB.stream.scale.z = 1 + Math.sin(PV.t * 30) * 0.2;
   }
   const A = PV.player.userData.arms,
-    t = P.t,
-    pp = PV.player.position;
+    t = P.t;
   if (P.mode === 'hands') {
     A[0].rotation.x = -1.0 + Math.sin(t * 14) * 0.18;
     A[1].rotation.x = -1.0 - Math.sin(t * 14) * 0.18;
@@ -265,13 +274,6 @@ export function crSinkAnim() {
   } else if (P.mode === 'teeth') {
     A[0].rotation.x = -2.25 + Math.sin(t * 22) * 0.12;
     A[1].rotation.x = 0;
-    const f = PV.face;
-    CRB.brush.position.set(
-      pp.x + Math.sin(f) * 0.3 + Math.cos(f) * Math.sin(t * 22) * 0.05,
-      pp.y + 1.42,
-      pp.z + Math.cos(f) * 0.3 - Math.sin(f) * Math.sin(t * 22) * 0.05,
-    );
-    CRB.brush.rotation.y = f + PI / 2;
   } else {
     /* pose : bras levés, puis clin d'œil */
     const k = Math.min(1, t * 2);
@@ -333,7 +335,6 @@ export function crShower(S, x, z, rot) {
   if (!S.shw) {
     S.shw = true;
     S.anim(crShowerAnim);
-    S.anim(crSinkAnim);
   }
 }
 export function crShowerAnim(dt) {
@@ -389,16 +390,22 @@ export function crTv(S, x, y, z, ry, w = 1.1, h = 0.62) {
   return { tv: m, mesh: sc };
 }
 export function crTvSeat(S, x, z, rot, seatH, TV, back, lb = 'Regarder la télé') {
-  S.spot(
-    x,
-    z,
-    lb,
-    () => {
-      setPose('sit', S.X + x, S.Z + z, rot, 'tv', [S.X + back[0], S.Z + back[1]], S.fy + seatH);
-      PV.tvOn = TV;
-    },
-    0.8,
-  );
+  S.spot(x, z, lb, () => crWatchTv(S, x, z, rot, seatH, TV, back), 0.8);
+}
+/* s'asseoir devant la télé : elle s'allume, caméra derrière l'épaule cadrée sur l'écran */
+export function crWatchTv(S, x, z, rot, seatH, TV, back) {
+  setPose('sit', S.X + x, S.Z + z, rot, 'tv', [S.X + back[0], S.Z + back[1]], S.fy + seatH);
+  PV.tvOn = TV;
+  const tp = TV.mesh.position,
+    sx = S.X + x,
+    sz = S.Z + z,
+    d = Math.hypot(tp.x - sx, tp.z - sz) || 1,
+    ux = (tp.x - sx) / d,
+    uz = (tp.z - sz) / d,
+    cam = new THREE.Vector3(sx - ux * 1.2, S.fy + 1.7, sz - uz * 1.2);
+  PV.pose.cam = true;
+  PV.CAMFN = () => ({ p: cam, l: tp });
+  toast('La télé s’allume! Le bouton orange change de poste (baseball en direct au poste 9).');
 }
 /* lit le long de z, tête vers -z à z0 ; spot pour se coucher en (sx, sz) */
 export function crBed(S, x, z0, w, duvet, sx, sz) {
@@ -432,7 +439,7 @@ export function crTable(S, x, z, cloth = 0xffffff, r = 0.55) {
   const t = S.mesh(new THREE.CylinderGeometry(r, r, 0.05, 18), M(cloth, 0.8), x, 0.74, z);
   void t;
   S.f(0.08, 0.72, 0.08, 0x9e9e9e, x, z, 0, false);
-  S.f(r * 1.2, 0.05, r * 1.2, 0, x, z, 0, true).visible = false;
+  S.f(r * 1.8, 0.78, r * 1.8, 0, x, z, 0, true).visible = false;
   S.f(0.06, 0.12, 0.06, 0xffffff, x + 0.15, z, 0.77, false);
   S.mesh(new THREE.SphereGeometry(0.05, 8, 6), emit(0xffcc80), x - 0.12, 0.83, z + 0.1);
 }
@@ -513,17 +520,19 @@ export function crOuter(S, balc, bowGlass, door) {
   }
 }
 /* porte ouverte avec chambranle : ouverture de 1,1 m (along = le long de z, sinon le long de x) centrée en (x, z) */
-export function crDoor(S, x, z, alongZ, s = 1) {
-  const fr = 0x8d6e63;
-  for (const o of [-0.58, 0.58]) {
-    if (alongZ) S.f(0.16, 2.2, 0.07, fr, x, z + o, 0, false);
-    else S.f(0.07, 2.2, 0.16, fr, x + o, z, 0, false);
+export function crDoor(S, x, z, alongZ, s = 1, w = 1.1) {
+  const fr = 0x8d6e63,
+    o = w / 2 + 0.03;
+  for (const k of [-o, o]) {
+    if (alongZ) S.f(0.16, 2.2, 0.07, fr, x, z + k, 0, false);
+    else S.f(0.07, 2.2, 0.16, fr, x + k, z, 0, false);
   }
-  if (alongZ) S.f(0.16, 0.08, 1.24, fr, x, z, 2.16, false);
-  else S.f(1.24, 0.08, 0.16, fr, x, z, 2.16, false);
-  /* battant ouvert à 90°, plaqué contre le mur intérieur */
-  if (alongZ) S.f(1.0, 2.1, 0.05, 0xa1887f, x + s * 0.56, z + 0.52, 0, false);
-  else S.f(0.05, 2.1, 1.0, 0xffffff, x + s * 0.53, z - 0.56, 0, false);
+  if (alongZ) S.f(0.16, 0.08, w + 0.14, fr, x, z, 2.16, false);
+  else S.f(w + 0.14, 0.08, 0.16, fr, x, z, 2.16, false);
+  /* battant ouvert à 90°, plaqué contre le mur intérieur (charnière côté +z ou côté s) */
+  const L = w - 0.1;
+  if (alongZ) S.f(L, 2.1, 0.05, 0xa1887f, x + s * (L / 2 + 0.06), z + w / 2 - 0.06, 0, false);
+  else S.f(0.05, 2.1, L, 0xffffff, x + s * (w / 2 - 0.05), z - L / 2 - 0.06, 0, false);
 }
 /* baignoire de la suite (comme à l'hôtel) : le long de z, centrée en (X, Z), mousse animée */
 export function crSuiteBath(S, X, Z) {
@@ -593,24 +602,23 @@ export function crCabin(S, s, zc, num) {
     wc = 0xf6f0e4,
     cc = 0xe6d8c0,
     pal = [0x1e3a5f, 0x00695c, 0x6a1b9a, 0xad1457, 0x37474f][Math.abs(num) % 5];
-  /* murs : séparation (côté +z), couloir avec porte (z+1 … z+2.2), salle de bain (porte u1 … u2) */
+  /* murs : séparation (côté +z), couloir avec large porte (z+0.8 … z+2.44), salle de bain (porte u2.2 … u3.4) */
   f(8.1, 3.2, 0.12, wc, u(4.9), zc + 2.5, 0, true);
-  f(0.12, 3.2, 3.5, cc, u(0.9), zc - 0.75, 0, true);
-  f(0.12, 3.2, 0.3, cc, u(0.9), zc + 2.35, 0, true);
-  f(0.12, 1.0, 1.2, cc, u(0.9), zc + 1.6, 2.2, false);
-  crDoor(S, u(0.9), zc + 1.6, true, s);
-  lab(String(num), '#0d1b3d', '#f2c27b', 0.42, 0.2, u(0.83), 2.45, zc + 1.6, -R);
+  f(0.12, 3.2, 3.3, cc, u(0.9), zc - 0.85, 0, true);
+  f(0.12, 1.0, 1.64, cc, u(0.9), zc + 1.62, 2.2, false);
+  crDoor(S, u(0.9), zc + 1.62, true, s, 1.5);
+  lab(String(num), '#0d1b3d', '#f2c27b', 0.42, 0.2, u(0.83), 2.45, zc + 1.62, -R);
   f(0.1, 3.2, 3.0, wc, u(3.4), zc - 1.0, 0, true);
-  f(1.4, 3.2, 0.1, wc, u(2.7), zc + 0.5, 0, true);
-  f(1.1, 1.0, 0.1, wc, u(1.45), zc + 0.5, 2.2, false);
-  crDoor(S, u(1.45), zc + 0.5, false, s);
-  /* salle de bain : carrelage, douche (fond), lavabo (fond), toilette contre le mur de la chambre */
+  f(1.3, 3.2, 0.1, wc, u(1.55), zc + 0.5, 0, true);
+  f(1.2, 1.0, 0.1, wc, u(2.8), zc + 0.5, 2.2, false);
+  crDoor(S, u(2.8), zc + 0.5, false, s, 1.15);
+  /* salle de bain : en entrant, lavabo et miroir en face ; douche au fond à gauche ; toilette sur le côté */
   f(2.5, 0.02, 3, 0, u(2.15), zc - 1, 0.006, false, { mat: checker('#ffffff', '#dfe6ea'), ts: 1 });
   crShower(S, u(1.4), zc - 1.98, 0);
-  crSink(S, u(2.55), zc - 2.22, 0, 0.8);
-  crToilet(S, u(3.0), zc - 0.75, -R);
-  f(0.05, 0.05, 0.5, 0xcfd8dc, u(1.0), zc - 0.6, 1.2, false);
-  f(0.06, 0.5, 0.45, 0xffffff, u(0.98), zc - 0.6, 0.75, false); /* serviette */
+  crSink(S, u(2.75), zc - 2.22, 0, 0.8);
+  crToilet(S, u(1.2), zc - 0.75, R);
+  f(0.05, 0.05, 0.5, 0xcfd8dc, u(3.32), zc - 1.05, 1.2, false);
+  f(0.06, 0.5, 0.45, 0xffffff, u(3.33), zc - 1.05, 0.75, false); /* serviette */
   /* garde-robe contre le mur de la salle de bain (côté chambre) : l'entrée reste dégagée */
   f(0.5, 2.3, 1.3, 0x8d6e63, u(3.7), zc - 1.35, 0, true);
   f(0.02, 2.1, 0.02, 0xd4af37, u(3.96), zc - 1.35, 0.1, false);
@@ -729,17 +737,7 @@ export function buildCruiseCabins() {
   for (const x of [-4.6, -2.4]) f(0.25, 0.9, 0.25, 0x212121, x, 25.6, 0.55, false); /* haut-parleurs */
   f(2.6, 0.5, 0.45, 0x3e2723, -3.5, 28.2, 0, true);
   crTvSeat(S, -3.5, 21.7, 0, 0.42, TVs, [-3.5, 22.6], 'Sofa : regarder la grande télé');
-  spot(
-    -3.5,
-    24.9,
-    'Allumer la grande télé',
-    () => {
-      setPose('sit', S.X - 3.5, S.Z + 21.7, 0, 'tv', [S.X - 3.5, S.Z + 22.6], S.fy + 0.42);
-      PV.tvOn = TVs;
-      toast('Installe-toi sur le sofa… la télé s’allume!');
-    },
-    0.7,
-  );
+  spot(-3.5, 24.9, 'Allumer la grande télé', () => crWatchTv(S, -3.5, 21.7, 0, 0.42, TVs, [-3.5, 22.6]), 0.7);
   crTable(S, 4.2, 22.8, 0xffffff, 0.75);
   for (const [dx, dz, r] of [
     [-1, 0, PI / 2],
@@ -799,7 +797,7 @@ export function buildCruiseCabins() {
   crSuiteBath(S, 7.55, 34.2);
   crSink(S, 4.0, 28.85, 0, 1.6);
   crShower(S, 1.0, 35.3, PI);
-  crToilet(S, 8.4, 30.0, -PI / 2);
+  crToilet(S, 0.6, 31.5, PI / 2);
   /* balcons de la suite : jacuzzi (tribord), transats (bâbord) */
   for (const s of [-1, 1]) {
     f(0.12, 0.6, 17, wc, s * 8.9, 27.5, 2.6, false);
@@ -822,12 +820,12 @@ export function buildCruiseCabins() {
       toast('Les bulles et la mer… la vie de capitaine!');
     });
   }
-  for (const z of [24, 30]) lounger(S.det, S.X - 10, S.fy, S.Z + z, 0, M(0x0d47a1, 0.8), M(0x8d6e63, 0.6));
+  for (const z of [26.5, 33.5]) lounger(S.det, S.X - 10, S.fy, S.Z + z, 0, M(0x0d47a1, 0.8), M(0x8d6e63, 0.6));
   spot(
     -9.0,
-    24,
+    26.5,
     'Chaise longue : se faire bronzer',
-    () => reclineOn(S.X - 10, S.fy, S.Z + 24, 0, 'tan', [S.X - 9.0, S.Z + 24]),
+    () => reclineOn(S.X - 10, S.fy, S.Z + 26.5, 0, 'tan', [S.X - 9.0, S.Z + 26.5]),
     0.8,
   );
   crOuter(S, true, true);

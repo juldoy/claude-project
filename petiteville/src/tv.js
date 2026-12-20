@@ -3,6 +3,7 @@ import { PV } from './core/state.js';
 import { noise } from './audio.js';
 import { PI } from './core/engine.js';
 import { panel } from './places/casino.js';
+import { JUMBO } from './places/jumbotron.js';
 import { standUp } from './player/player.js';
 import { closeMenu } from './ui/menus.js';
 
@@ -16,6 +17,7 @@ export const TVC = [
   ['Nature', 'nature'],
   ['Jeu télévisé', 'jeu'],
   ['Musique', 'musique'],
+  ['Baseball en direct (Stade de la Baie)', 'baseball'],
 ];
 export const tvs = { ch: 0, cv: null, tx: null, t0: 0 };
 export function tvInit() {
@@ -42,6 +44,10 @@ export function tvDraw() {
     H = 288,
     T = PV.t - tvs.t0,
     k = TVC[tvs.ch][1];
+  if (k === 'baseball' && JUMBO.rt) {
+    JUMBO.watchT = PV.t; /* le stade continue de filmer même si on est loin */
+    return;
+  }
   g.save();
   if (k === 'news') {
     g.fillStyle = '#0d2b5e';
@@ -338,11 +344,16 @@ export function tvDraw() {
   }
   tvs.tx.needsUpdate = true;
 }
+/* texture à afficher : le poste baseball montre la caméra en direct du stade (celle du jumbotron) */
+export function tvMap() {
+  return TVC[tvs.ch][1] === 'baseball' && JUMBO.rt ? JUMBO.rt.texture : tvs.tx;
+}
 export function tvOnSet(b) {
   tvInit();
-  const m = b.tv;
-  m.map = tvs.tx;
-  m.emissiveMap = tvs.tx;
+  const m = b.tv,
+    mp = tvMap();
+  m.map = mp;
+  m.emissiveMap = mp;
   m.color.set(0xffffff);
   m.emissive.set(0xffffff);
   m.emissiveIntensity = 0.85;

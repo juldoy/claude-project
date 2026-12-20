@@ -9,7 +9,17 @@ import { BSB, W, avg, sum } from './baseball.js';
    Écran géant (coin du champ droit) : télé en direct du match (rendu dans une texture, quelques images/s
    seulement quand le joueur est proche), bandeau du frappeur, fiche du prochain frappeur avec statistiques,
    et les meilleurs jeux de la partie. */
-export const JUMBO = { rt: null, cam: null, live: null, card: null, bar: null, mode: 'live', until: 0, tvT: 0 };
+export const JUMBO = {
+  rt: null,
+  cam: null,
+  live: null,
+  card: null,
+  bar: null,
+  mode: 'live',
+  until: 0,
+  tvT: 0,
+  watchT: -9,
+};
 const mk = (w, h) => {
   const cv = document.createElement('canvas');
   cv.width = w;
@@ -179,6 +189,10 @@ function aimCam() {
   }
   c.updateProjectionMatrix();
 }
+/* une télé du jeu est sur le poste baseball (tvDraw met watchT à jour à chaque image) */
+export function jumboWatched() {
+  return PV.t - JUMBO.watchT < 0.5;
+}
 export function updateJumbo(dt, far) {
   if (!JUMBO.rt) return;
   const card = (JUMBO.mode === 'batter' || JUMBO.mode === 'plays') && PV.t < JUMBO.until;
@@ -187,10 +201,11 @@ export function updateJumbo(dt, far) {
     if (card) drawCard();
   }
   if (PV.t > JUMBO.until && JUMBO.mode !== 'live') JUMBO.mode = 'live';
-  if (far || card) return;
+  const watch = jumboWatched();
+  if ((far || card) && !watch) return; /* une télé regarde le match : on filme même pendant les fiches */
   const p = PV.player.position,
     [cx, cz] = W(30, 0);
-  if (Math.hypot(p.x - cx, p.z - cz) > 140) return;
+  if (!watch && Math.hypot(p.x - cx, p.z - cz) > 140) return;
   JUMBO.tvT -= dt;
   if (JUMBO.tvT > 0) return;
   JUMBO.tvT = 0.18;
