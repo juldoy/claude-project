@@ -121,14 +121,18 @@ export function renderNear(cam, dist, xMax = Infinity) {
 }
 
 /* ---------- Résolution adaptative ----------
-   Si le jeu tourne sous ~45 images/s pendant 2 s, on baisse la résolution du rendu par paliers (jusqu'à 1×) ;
+   Si le jeu tourne sous ~45 images/s pendant 2 s, on baisse la résolution du rendu par paliers (jusqu'à 1×, moins sur grand écran) ;
    on la remonte quand il redevient fluide. Sur iPhone (écran 3×), le coût du rendu suit le nombre de pixels. */
-const PR = { max: 1.75, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0, ups: 0 };
+const PR = { max: 1.75, min: 1, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0, ups: 0 };
 export function adaptRes() {
   const now = performance.now();
   if (!PR.cur) {
-    PR.max = Math.min(devicePixelRatio || 1, 1.75);
+    /* grand écran (ordinateur) : au plus ~2,4 M pixels dessinés ; un MacBook Retina plein écran en faisait 5 M */
+    const area = innerWidth * innerHeight;
+    PR.max = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(2.4e6 / area));
+    PR.min = Math.min(1, Math.sqrt(1.3e6 / area));
     PR.cur = PR.max;
+    renderer.setPixelRatio(PR.cur);
     PR.t0 = now + 3000; /* on ignore le démarrage (compilation des shaders) */
     PR.last = now;
     return;
@@ -143,7 +147,7 @@ export function adaptRes() {
   PR.acc = PR.n = 0;
   let next = PR.cur;
   if (avg > 22) {
-    next = Math.max(1, PR.cur - 0.25);
+    next = Math.max(PR.min, PR.cur - 0.25);
     PR.good = 0;
   } else if (avg < 18 && ++PR.good >= 3 && PR.ups < 2) {
     /* on remonte au plus 2 fois par partie : redimensionner le canvas en boucle fait fuir la mémoire sur iPhone */
