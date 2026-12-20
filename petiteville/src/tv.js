@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PV } from './core/state.js';
 import { noise } from './audio.js';
-import { PI } from './core/engine.js';
+import { $, PI } from './core/engine.js';
 import { panel } from './places/casino.js';
 import { JUMBO } from './places/jumbotron.js';
 import { standUp } from './player/player.js';
@@ -369,13 +369,14 @@ export function tvOffSet(b) {
   m.needsUpdate = true;
 }
 export function tvMenu() {
+  $('menu').classList.add('tvm'); /* liste compacte en bas : la télé reste visible */
   panel(
     'Télé · choisis un poste',
     '<div class="gbtns">' +
       TVC.map(
         ([n], i) => `<button data-a="${i}" class="${tvs.ch === i ? 'on' : ''}"><b>${i + 1}. ${n}</b></button>`,
       ).join('') +
-      '</div><button data-a="off"><b>Éteindre la télé</b></button>',
+      '<button data-a="off"><b>⏻ Éteindre</b></button></div>',
     a => {
       if (a === 'off') {
         closeMenu();

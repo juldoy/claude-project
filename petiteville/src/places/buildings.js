@@ -1285,7 +1285,7 @@ export function buildShops() {
         label,
         () => {
           setPose('sit', ox + x, oz - 4.3, PI, 'chair', [ox + x, oz - 3.2], 0.55);
-          PV.dressCam = { d: 1.5, h: 1.65, ly: 1.2 };
+          PV.dressCam = { d: 1.6, h: 1.75, ly: 1.14 }; /* tête au-dessus du menu */
           lookPanel('salon', 'style');
         },
         1.1,

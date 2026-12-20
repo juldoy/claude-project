@@ -488,6 +488,31 @@ body {
 #menu.dress .mcard {
   max-height: 46vh;
 }
+#menu.tvm .mcard {
+  max-height: 24vh;
+  padding: 8px 10px;
+}
+#menu.tvm h2 {
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+#menu.tvm #mlist .gbtns {
+  display: flex;
+  overflow-x: auto;
+  gap: 6px;
+}
+#menu.tvm #mlist .gbtns button {
+  flex: 0 0 auto;
+  width: auto;
+  display: block;
+  padding: 8px 12px;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+#menu.tvm #mclose {
+  padding: 6px;
+  margin-top: 2px;
+}
 #menu.wkm .mcard {
   max-height: 34vh;
   padding: 10px 12px;

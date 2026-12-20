@@ -60,8 +60,7 @@ export function buildOuest() {
     box(0.12, 2.2, 0.12, 0x5d4037, -74, 0, -7.6);
     box(0.12, 2.2, 0.12, 0x5d4037, -74, 0, -5.4);
   }
-  fenceLine(-140, -4.6, -212, -4.6, 0x8d6e4a);
-  fenceLine(-140, 4.6, -266, 4.6, 0x8d6e4a);
+  /* clôtures de bois retirées près du parc aquatique (demande de Jul) ; il en reste plus loin à l'ouest */
   fenceLine(-372, -4.6, -560, -4.6, 0x8d6e4a);
   fenceLine(-372, 4.6, -560, 4.6, 0x8d6e4a);
   for (let k = 0; k < 34; k++) {
