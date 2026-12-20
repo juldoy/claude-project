@@ -168,6 +168,14 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   Conséquence : la `matrixWorld` d'un objet lointain peut être périmée → `getWorldPosition` (qui recalcule) plutôt que
   `localToWorld`/`matrixWorld` direct. Ajouter un gros lieu = idéalement un `Group` par zone, enfant direct de la scène.
   `adaptRes()` baisse la résolution (jusqu'à 1×) si < 45 images/s pendant 2 s, la remonte quand c'est fluide.
+  Grand écran : au plus ~2,4 M pixels dessinés (MacBook Retina plein écran : 5 M avant).
+- **Regroupement** (`core/batch.js`, `updateBatches()` dans `loop()`) : 2 s après le départ, les petits meshes opaques
+  immobiles (BoxGeometry & co, ≤ 400 sommets, sans `userData`) sont fusionnés par matériau et case de 50 m ; les
+  originaux restent dans la scène sur le calque 31 (non dessinés). Un original qui bouge, change de matériau/géométrie,
+  est masqué ou retiré (lui ou un groupe parent) sort du lot pour toujours. Donc : pour animer un objet, changer sa
+  position/rotation/échelle/visible (détecté) ; ne pas modifier `o.matrix` à la main ni les sommets d'une petite géométrie
+  partagée sans `needsUpdate`. Un objet qui doit rester à part : lui mettre une clé dans `userData`.
+  Le harnais : créer des meshes consomme `Math.random` (uuid) → les PNJ au hasard diffèrent du journal d'avant.
 
 ## Standards de code (à respecter)
 
