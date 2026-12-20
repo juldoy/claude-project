@@ -53,6 +53,7 @@ export const STADE = {
   shoutT: 0,
   kayaks: [],
   crowd: [], // gens sur la place
+  statues: [], // socles des statues [x, z] (2,6 m) : la foule les contourne
 };
 export const FOOD = [
   ['hotdog', 'Hot-dog', 4, 'Un hot-dog moutarde-relish!'],
@@ -66,6 +67,34 @@ export const rowY = k => 1.2 + k * 0.55;
 export const L2W = (u, v) => [STADE.hx - v, STADE.hz + u];
 export const lp = (th, r) => [Math.cos(th) * r, Math.sin(th) * r];
 export const stPos = (th, r) => L2W(Math.cos(th) * r, Math.sin(th) * r);
+/* forme des estrades (comme un vrai stade) : près du marbre (14 m) et parallèles aux lignes des fausses balles
+   (10 m de la ligne), au lieu d'un grand cercle de 22 m. rIn(θ) = rayon du devant des estrades ;
+   stOff(θ) = décalage radial appliqué à tout ce qui appartient aux estrades (rangées, murs, portes, kiosques…). */
+export const rIn = th => {
+  let a = Math.abs(Math.atan2(Math.sin(th), Math.cos(th))); // 0 = champ centre, π = derrière le marbre
+  if (a <= PI / 4 + 0.01) return STADE.r0;
+  return Math.max(14, Math.min(STADE.r0, 10 / Math.sin(a - PI / 4)));
+};
+export const stOff = th => rIn(th) - STADE.r0;
+export const wlp = (th, r) => lp(th, r + stOff(th));
+export const wPos = (th, r) => stPos(th, r + stOff(th));
+/* déforme une géométrie du repère du terrain (x = u, z = v) : chaque sommet recule de stOff(θ) */
+function warpGeo(g) {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      r = Math.hypot(x, z);
+    if (r < 1e-6) continue;
+    const th = Math.atan2(z, x),
+      k = (r + stOff(th)) / r;
+    p.setX(i, x * k);
+    p.setZ(i, z * k);
+  }
+  p.needsUpdate = true;
+  g.computeVertexNormals();
+  return g;
+}
 /* orientation (monde) d'un personnage qui regarde vers le marbre */
 export const faceHome = th => Math.atan2(-Math.cos(th), -Math.sin(th)) + STADE.rot;
 export const nearStade = () => {
@@ -80,7 +109,7 @@ function polarCol(t0, t1, ra, rb) {
     zs = [];
   for (const th of [t0, t1])
     for (const r of [ra, rb]) {
-      const [x, z] = stPos(th, r);
+      const [x, z] = wPos(th, r);
       xs.push(x);
       zs.push(z);
     }
@@ -133,10 +162,9 @@ export function buildStadium() {
     flat(122, 8.5, hx, 54.8, 0.024); // promenade
     /* anneau autour des estrades (RingGeometry couchée : angle α ↔ θ = −α) */
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(r1 - 0.5, r1 + 6, 64, 1, -320 * RAD, 280 * RAD),
+      warpGeo(new THREE.RingGeometry(r1 - 0.5, r1 + 6, 64, 2, -320 * RAD, 280 * RAD).rotateX(-PI / 2)),
       new THREE.MeshStandardMaterial({ color: 0xbdb6a8, roughness: 0.9 }),
     );
-    ring.rotation.x = -PI / 2;
     ring.position.y = 0.022;
     ring.receiveShadow = true;
     G.add(ring);
@@ -160,6 +188,7 @@ export function buildStadium() {
       [hx, 'pitcher', 'L. GAGNON · #7'],
       [hx + 16, 'cheer', 'J. TREMBLAY · #11'],
     ].forEach(([x, pose, nm]) => {
+      STADE.statues.push([x, sz]);
       box(2.6, 1.8, 2.6, 0, x, 0, sz, { mat: cm, ts: 2, col: true });
       box(2.9, 0.2, 2.9, 0x9e9e9e, x, 1.8, sz, {});
       const g = person(0, 0, 0, 0, false, { hat: 'cap', plain: true, top: 'long', build: 'fit', h: 1 });
@@ -245,12 +274,11 @@ export function buildStadium() {
     for (const [a, b] of STADE.segs) {
       const n = Math.ceil((b - a) / 3);
       /* LatheGeometry : point (sin φ·r, cos φ·r) → θ = 90° − φ */
-      const m = new THREE.Mesh(new THREE.LatheGeometry(prof, n, PI / 2 - b * RAD, (b - a) * RAD), sm);
+      const m = new THREE.Mesh(warpGeo(new THREE.LatheGeometry(prof, n * 2, PI / 2 - b * RAD, (b - a) * RAD)), sm);
       m.castShadow = m.receiveShadow = true;
       G.add(m);
       for (const th of [a, b]) {
-        const c = new THREE.Mesh(capG, sm);
-        c.rotation.y = -th * RAD;
+        const c = new THREE.Mesh(warpGeo(capG.clone().rotateY(-th * RAD)), sm);
         G.add(c);
       }
       /* collisions : muret avant, mur arrière et côtés des portes (le dedans des gradins est fermé) */
@@ -274,27 +302,31 @@ export function buildStadium() {
     }
     /* toit au-dessus des rangées du haut derrière le marbre */
     const roof = new THREE.Mesh(
-      new THREE.LatheGeometry(
-        [new THREE.Vector2(r1 - 7, top + 5.2), new THREE.Vector2(r1 + 0.8, top + 6)],
-        30,
-        PI / 2 - 205 * RAD,
-        50 * RAD,
+      warpGeo(
+        new THREE.LatheGeometry(
+          [new THREE.Vector2(r1 - 7, top + 5.2), new THREE.Vector2(r1 + 0.8, top + 6)],
+          30,
+          PI / 2 - 205 * RAD,
+          50 * RAD,
+        ),
       ),
       new THREE.MeshStandardMaterial({ color: 0x0e6e74, roughness: 0.6, side: 2 }),
     );
     roof.castShadow = true;
     G.add(roof);
     for (let th = 160; th <= 200; th += 10) {
-      const [x, z] = lp(th * RAD, r1 + 0.2);
+      const [x, z] = wlp(th * RAD, r1 + 0.2);
       box(0.3, 6, 0.3, 0xeceff1, x, top + 0.1, z, { ...P0, shadow: false });
     }
     /* filet protecteur derrière le marbre */
     const net = new THREE.Mesh(
-      new THREE.LatheGeometry(
-        [new THREE.Vector2(r0 - 0.3, 0), new THREE.Vector2(r0 - 0.3, 7)],
-        20,
-        PI / 2 - 200 * RAD,
-        40 * RAD,
+      warpGeo(
+        new THREE.LatheGeometry(
+          [new THREE.Vector2(r0 - 0.3, 0), new THREE.Vector2(r0 - 0.3, 7)],
+          20,
+          PI / 2 - 200 * RAD,
+          40 * RAD,
+        ),
       ),
       new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.18, side: 2, depthWrite: false }),
     );
@@ -302,13 +334,13 @@ export function buildStadium() {
     /* façade : arches et fenêtres côté place */
     for (let th = 100; th <= 260; th += 5) {
       if (STADE.gates.some(([gt]) => Math.abs(th - gt) < 6)) continue;
-      const [x, z] = lp(th * RAD, r1 + 0.56);
+      const [x, z] = wlp(th * RAD, r1 + 0.56);
       box(2.2, 4.2, 0.12, 0x263238, x, 0, z, { ...P0, shadow: false }).rotation.y = PI / 2 - th * RAD;
-      const [x2, z2] = lp(th * RAD, r1 + 0.57);
+      const [x2, z2] = wlp(th * RAD, r1 + 0.57);
       box(1.6, 1.4, 0.1, 0x90caf9, x2, 5.6, z2, { ...P0, shadow: false }).rotation.y = PI / 2 - th * RAD;
     }
     const sg = new THREE.Group();
-    sg.position.set(-r1 - 0.8, top + 2.4, 0);
+    sg.position.set(-r1 - stOff(PI) - 0.8, top + 2.4, 0);
     sg.rotation.y = -PI / 2;
     G.add(sg);
     label('STADE DE LA BAIE', '#0e6e74', '#ffffff', 16, 3.2, sg);
@@ -316,16 +348,16 @@ export function buildStadium() {
     for (const [gt, nm] of STADE.gates) {
       const th = gt * RAD;
       const ag = new THREE.Group();
-      const [ax, az] = lp(th, r1 + 1.1);
+      const [ax, az] = wlp(th, r1 + 1.1);
       ag.position.set(ax, top + 1.8, az);
       ag.rotation.y = PI / 2 - th;
       G.add(ag);
       label('PORTE ' + nm, '#263238', '#ffd54f', 4, 1, ag);
-      const [px, pz] = lp(th, r1 + 0.3);
+      const [px, pz] = wlp(th, r1 + 0.3);
       box(0.3, 0.5, 6, 0xffd54f, px, top + 0.9, pz, P0).rotation.y = -th;
-      const back = stPos(th, r1 + 3);
+      const back = wPos(th, r1 + 3);
       const seatTh = (gt < 180 ? gt + 9 : gt - 9) * RAD;
-      for (const [x, z] of [back, stPos(th, (r0 + r1) / 2), stPos(th, r0 - 1.6)])
+      for (const [x, z] of [back, wPos(th, (r0 + r1) / 2), wPos(th, r0 - 1.6)])
         spots.push({
           x,
           z,
@@ -341,14 +373,18 @@ export function buildStadium() {
     const seats = [];
     for (const [a, b] of STADE.segs)
       for (let k = 0; k < rows; k++) {
-        const r = r0 + k + 0.6,
-          step = 0.78 / r;
-        for (let th = a * RAD + step; th < b * RAD - step * 0.5; th += step) seats.push([th, k, r]);
+        const r = r0 + k + 0.6;
+        /* pas angulaire selon le rayon réel (déformé) : sièges espacés de 0,78 m partout */
+        let th = a * RAD + 0.78 / (r + stOff(a * RAD));
+        while (th < b * RAD - 0.39 / (r + stOff(th))) {
+          seats.push([th, k, r]);
+          th += 0.78 / (r + stOff(th));
+        }
       }
     const dm = new THREE.Object3D();
     const si = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.42, 0.5), M(0x1a3a6b, 0.6), seats.length);
     seats.forEach(([th, k, r], i) => {
-      const [x, z] = stPos(th, r);
+      const [x, z] = wPos(th, r);
       dm.position.set(x, rowY(k) + 0.21, z);
       dm.rotation.set(0, faceHome(th), 0);
       dm.updateMatrix();
@@ -360,7 +396,8 @@ export function buildStadium() {
     const free = [...STADE.gates.map(([gt]) => [gt < 180 ? gt + 9 : gt - 9, 5]), [180, 2]];
     const fans = seats.filter(
       ([th, k], i) =>
-        (i * 7919) % 100 < 66 && !free.some(([a, kk]) => kk === k && Math.abs(th - a * RAD) * (r0 + k) < 1.6),
+        (i * 7919) % 100 < 66 &&
+        !free.some(([a, kk]) => kk === k && Math.abs(th - a * RAD) * (r0 + k + stOff(th)) < 1.6),
     );
     const n = fans.length;
     const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.62, 0.3), M(0xffffff, 0.8), n);
@@ -369,7 +406,7 @@ export function buildStadium() {
     const col = new THREE.Color(),
       data = new Float32Array(n * 5);
     fans.forEach(([th, k, r], i) => {
-      data.set([...stPos(th, r - 0.05), rowY(k), faceHome(th), th], i * 5);
+      data.set([...wPos(th, r - 0.05), rowY(k), faceHome(th), th], i * 5);
       body.setColorAt(i, col.setHex(shirts[(i * 37) % shirts.length]));
       head.setColorAt(i, col.setHex(SKINS[(i * 13) % 5]));
     });
@@ -409,7 +446,7 @@ export function buildStadium() {
     [100, 'CASSE-CROÛTE'],
     [260, 'CASSE-CROÛTE'],
   ]) {
-    const [lx, lz] = lp(th * RAD, r1 + 2);
+    const [lx, lz] = wlp(th * RAD, r1 + 2);
     const g = new THREE.Group();
     g.position.set(lx, 0, lz);
     g.rotation.y = PI / 2 - th * RAD;
@@ -431,16 +468,16 @@ export function buildStadium() {
     cook.position.set(0.6, 0, -0.5);
     g.add(cook);
     for (let i = 0; i < 3; i++) box(0.25, 0.3, 0.25, [0xfdd835, 0xd32f2f, 0x4caf50][i], -1.6 + i * 0.4, 1.2, 0.2, P);
-    const [x, z] = stPos(th * RAD, r1 + 2);
+    const [x, z] = wPos(th * RAD, r1 + 2);
     colliders.push({ x0: x - 2.2, x1: x + 2.2, z0: z - 2.2, z1: z + 2.2 });
-    const [sx, sz2] = stPos(th * RAD, r1 + 4.6);
+    const [sx, sz2] = wPos(th * RAD, r1 + 4.6);
     spots.push({ x: sx, z: sz2, r: 1.8, where: -1, label: 'Commander au casse-croûte', act: foodMenu });
   }
   /* ----- tours d'éclairage ----- */
   for (const th of [76, 128, 232, 284]) {
-    const [lx, lz] = lp(th * RAD, r1 + 2.4);
+    const [lx, lz] = wlp(th * RAD, r1 + 2.4);
     box(0.7, 30, 0.7, 0x90a4ae, lx, 0, lz, P0);
-    const [x, z] = stPos(th * RAD, r1 + 2.4);
+    const [x, z] = wPos(th * RAD, r1 + 2.4);
     colliders.push({ x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4 });
     const g = new THREE.Group();
     g.position.set(lx, 30, lz);
@@ -486,6 +523,7 @@ export function buildStadium() {
       } else {
         c.x = hx - 45 + ((k * 37) % 90);
         c.z = hz - r1 - 7 - ((k * 13) % 20);
+        if (statueNear(c.x, c.z, 1.9)) c.z += 3.2;
         crowdTarget(c);
       }
       g.position.set(c.x, 0, c.z);
@@ -520,13 +558,24 @@ export function buildStadium() {
   PV.curWhere = cw;
 }
 function crowdTarget(c) {
+  for (let k = 0; k < 6; k++) {
+    crowdPick(c);
+    if (!statueNear(c.tx, c.tz, 2.4)) return;
+  }
+}
+/* socle de statue à moins de m (carré de 2,6 m + marge) */
+function statueNear(x, z, m) {
+  for (const [sx, sz] of STADE.statues) if (Math.abs(x - sx) < m && Math.abs(z - sz) < m) return [sx, sz];
+  return null;
+}
+function crowdPick(c) {
   const { hx, hz, r0, rows } = STADE,
     r1 = r0 + rows,
     r = Math.random();
   if (r < 0.35) {
     /* vers une porte ou un casse-croûte */
     const th = [150, 210, 170, 190][Math.floor(Math.random() * 4)] * RAD;
-    [c.tx, c.tz] = stPos(th, r1 + 5 + Math.random() * 2);
+    [c.tx, c.tz] = wPos(th, r1 + 5 + Math.random() * 2);
   } else if (r < 0.5) {
     c.tx = 193 + (Math.random() - 0.5) * 4;
     c.tz = -10 - Math.random() * 50;
@@ -570,10 +619,26 @@ export function updateCrowd(dt) {
       }
       continue;
     }
-    c.x += (dx / d) * st;
-    c.z += (dz / d) * st;
+    /* contourne les socles des statues : glisse le long du côté au lieu de passer au travers */
+    let ux = dx / d,
+      uz = dz / d;
+    const sn = statueNear(c.x + ux * st * 4, c.z + uz * st * 4, 1.85);
+    if (sn) {
+      const px = c.x - sn[0],
+        pz = c.z - sn[1];
+      if (Math.abs(px) > Math.abs(pz)) [ux, uz] = [0, Math.sign(dz) || 1];
+      else [ux, uz] = [Math.sign(dx) || 1, 0];
+      if (statueNear(c.x + ux * st * 4, c.z + uz * st * 4, 1.85)) {
+        /* coin : on recule et on choisit une autre destination */
+        ux = Math.sign(px) || 1;
+        uz = Math.sign(pz) || 1;
+        crowdTarget(c);
+      }
+    }
+    c.x += ux * st;
+    c.z += uz * st;
     g.position.set(c.x, 0, c.z);
-    g.rotation.y = Math.atan2(dx, dz);
+    g.rotation.y = Math.atan2(ux, uz);
     walkAnim(g, PV.t * 6 + c.k, 0.45);
   }
 }
@@ -644,7 +709,7 @@ export function foodMenu() {
 /* s'asseoir dans les estrades : caméra vers le terrain */
 export function sitStade(th, row, back) {
   const seg = STADE.segs.findIndex(([a, b]) => th >= a * RAD && th <= b * RAD);
-  const [x, z] = stPos(th, STADE.r0 + row + 0.6);
+  const [x, z] = wPos(th, STADE.r0 + row + 0.6);
   setPose('sit', x, z, faceHome(th), 'stade', back, rowY(row) + 0.45);
   STADE.seat = { th, row, seg };
   STADE.view = 0;
@@ -749,7 +814,7 @@ export function updateStadium(dt) {
 /* vendeurs et kayaks (aussi appelé au build : sinon ils restent à l'origine, au milieu de la rue) */
 export function updateVendors(dt) {
   for (const v of STADE.vendors) {
-    const r = STADE.r0 + v.row + 0.18;
+    const r = STADE.r0 + v.row + 0.18 + stOff(v.th);
     let moving = true;
     if (STADE.call === v && STADE.seat) {
       const d = STADE.seat.th - v.th;

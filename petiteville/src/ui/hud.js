@@ -44,7 +44,7 @@ export function toast(s) {
   toastT = setTimeout(() => e.classList.remove('on'), 2200);
 }
 export function buy(c, msg, item) {
-  if (PV.money < c) return toast("Pas assez d'argent. Ramasse des pièces!");
+  if (PV.money < c) return toast("Pas assez d'argent. Ramasse des liasses d'argent!");
   PV.money -= c;
   hud();
   toast(msg);

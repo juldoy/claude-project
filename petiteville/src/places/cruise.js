@@ -7,7 +7,8 @@ import { M, T, TM, box, colliders, emit, label, speck, tex } from '../core/textu
 import { insideAnims } from './buildings.js';
 import { panel } from './casino.js';
 import { B, npcs, poles, spots } from './city.js';
-import { buildCruiseDecks, crSinkAnim } from './cruiseDecks.js';
+import { buildCruiseDecks } from './cruiseDecks.js';
+import { crShowerAnim, crSinkAnim } from './bathroom.js';
 import { DUEL, stopDuel, updateDuel } from './cruisePiano.js';
 import { buildCruiseTop } from './cruiseTop.js';
 import { exitTo, fade, setIndoor } from './doors.js';
@@ -901,6 +902,7 @@ export function buildShipHull() {
 export function updateCruise(dt) {
   const C = CRUISE;
   updateDuel();
+  crShowerAnim(dt); /* douches de toutes les salles de bain (navire, hôtel, maisons…) */
   crSinkAnim(); /* ici (et pas par pont) : la brosse et l'eau disparaissent même si on change de pont */
   if (!C.scr || !PV.player) return;
   const onShip = C.decks.includes(PV.inside);

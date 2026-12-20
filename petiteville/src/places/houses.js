@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
-import { noise } from '../audio.js';
 import { SKINS, gc, person } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
-import { M, T, TM, blob, box, checker, chrome, colliders, emit, glassMat } from '../core/textures.js';
+import { M, T, TM, blob, box, checker, chrome, emit, glassMat } from '../core/textures.js';
 import { songMenu } from '../music.js';
 import { insideAnims } from './buildings.js';
 import { spots } from './city.js';
 import { fade } from './doors.js';
 import { addCoin } from './islands.js';
-import { crumbs, fridgeMenu, ovenMenu, setFx } from '../player/eat.js';
+import { bathKit, bathTiles, crShower, crSink, crSuiteBath, crToilet } from './bathroom.js';
+import { fridgeMenu, ovenMenu, setFx } from '../player/eat.js';
 import { outfit, setPose } from '../player/player.js';
 import { toast } from '../ui/hud.js';
 
@@ -313,44 +313,34 @@ export function buildHouse(i, b, ox, oz) {
   if (V !== 1) {
     f(1.2, 0.75, 0.6, 0x8d6e63, -4.3, -7.4);
   }
-  /* ---- salle de bain ---- */
-  if (V === 1) {
-    const sh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6, 2.2, 1.6),
-      new THREE.MeshStandardMaterial({ color: 0xcfefff, transparent: true, opacity: 0.25, roughness: 0.05 }),
+  /* ---- salle de bain (même modèle que la suite du navire) : bain moussant, douche vitrée, lavabo-miroir, toilette ---- */
+  {
+    const K = bathKit(i, ox, oz, f, spot, fn => (insideAnims[i] = insideAnims[i] || []).push(fn));
+    const tile = [
+      ['#f3efe6', '#d7ccc8', '#a1887f', '#8d6e63'],
+      ['#ffffff', '#eceff1', '#90a4ae', '#78909c'],
+      ['#efe7da', '#d7ccc8', '#6d4c41', '#5d4037'],
+    ][V];
+    bathTiles(
+      K,
+      -3.4,
+      1.9,
+      -8.1,
+      -1.1,
+      [
+        [-3.39, -8.05, -3.39, -1.15],
+        [-3.35, -8.09, 1.85, -8.09],
+        [1.89, -8.05, 1.89, -1.15],
+      ],
+      0.016,
+      [tile[0], tile[1]],
+      [tile[2], tile[3]],
     );
-    sh.position.set(ox + 0.9, 1.1, oz - 7);
-    scene.add(sh);
-    f(1.6, 0.08, 1.6, 0xffffff, 0.9, -7, 0, false);
-    colliders.push({ x0: ox + 0.1, x1: ox + 1.7, z0: oz - 7.8, z1: oz - 6.2 });
-    spot(0.9, -5.6, 'Prendre une douche', () => wash2('douche', ox + 0.9, oz - 7), 1.1);
-  } else {
-    f(1.1, 0.6, 2.2, 0xffffff, -2.85, -6.7);
-    f(0.85, 0.03, 1.9, V === 2 ? 0xb3e5fc : 0x81d4fa, -2.85, -6.7, 0.58, false);
-    if (V === 2)
-      for (const [a, c] of [
-        [-0.45, -0.9],
-        [0.45, -0.9],
-        [-0.45, 0.9],
-        [0.45, 0.9],
-      ])
-        f(0.1, 0.12, 0.1, 0xd4af37, -2.85 + a, -6.7 + c, 0, false);
-    spot(-1.8, -6.5, 'Prendre un bain', () => wash2('bain', ox - 2.85, oz - 6.7), 1.1);
+    crSuiteBath(K, -2.83, -6.75, -1);
+    crSink(K, -0.4, -7.83, 0, 1.2);
+    crShower(K, 1.38, -7.6, 0);
+    crToilet(K, 1.62, -3.4, -PI / 2);
   }
-  f(0.5, 0.45, 0.65, 0xffffff, 1.4, -3.2);
-  f(0.5, 0.6, 0.22, 0xffffff, 1.6, -3.2, 0.45, false);
-  f(1.2, 0.85, 0.55, V === 2 ? 0x5d4037 : 0xffffff, -0.6, -7.6);
-  f(0.9, 0.9, 0.03, 0, -0.6, -7.88, 1.2, false, { mat: glassMat });
-  spot(
-    -0.6,
-    -6.6,
-    'Se laver les mains',
-    () => {
-      noise(1, 3000, 0.12);
-      toast('Mains propres!');
-    },
-    1,
-  );
   /* ---- chambre 2 (différente selon la maison) ---- */
   if (V === 0) {
     for (const y of [0, 1.3]) {
@@ -435,22 +425,6 @@ export function buildHouse(i, b, ox, oz) {
     );
   }
   housePeople(i, b, ox, oz);
-}
-export function wash2(k, x, z) {
-  fade(() => {
-    noise(2.2, 3500, 0.18);
-    for (let i = 0; i < 18; i++) {
-      const m = new THREE.Mesh(
-        gc('steam', () => new THREE.SphereGeometry(0.12, 6, 4)),
-        M(0xf5f5f5, 1),
-      );
-      m.position.set(x + (Math.random() - 0.5), 1 + Math.random(), z + (Math.random() - 0.5));
-      scene.add(m);
-      crumbs.push({ m, v: new THREE.Vector3(0, 0.6, 0), life: 1.6, bubble: true, grow: true });
-    }
-    setFx(1.15, 20, 'Tout propre');
-    toast(k === 'bain' ? 'Un bon bain chaud!' : 'Une douche rafraîchissante!');
-  });
 }
 /* ---------- plus de monde dans les maisons ---------- */
 export function housePeople(i, b, ox, oz) {

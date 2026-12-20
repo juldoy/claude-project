@@ -4,7 +4,7 @@ import { noise, tone } from '../audio.js';
 import { SKINS, person, walkAnim } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, box, colliders, label, tex } from '../core/textures.js';
-import { L2W, STADE, cheer, nearStade, organCharge, startWave } from './stadium.js';
+import { L2W, STADE, cheer, nearStade, organCharge, rIn, startWave } from './stadium.js';
 import { buildJumbo, jumboShow, jumboWatched, updateJumbo } from './jumbotron.js';
 import { splash } from '../player/swim.js';
 import { toast } from '../ui/hud.js';
@@ -726,7 +726,8 @@ function contact() {
         best = a;
       }
     }
-  const inStands = foul && d > STADE.r0 - 1.5;
+  const sr = rIn(th); /* devant des estrades dans cette direction */
+  const inStands = foul && d > sr - 1.5;
   const overFence = !foul && d > STADE.fence + 0.8;
   if (!overFence && !inStands && bt <= T) {
     /* ballon attrapé */
@@ -769,8 +770,8 @@ function contact() {
     /* fausse balle dans les estrades ou hors de portée */
     BSB.strikes = Math.min(2, BSB.strikes + 1);
     say('FAUSSE BALLE');
-    const rr = inStands ? Math.min(d, STADE.r0 + 14) : d,
-      y = inStands ? 1.2 + (rr - STADE.r0) * 0.55 : 0.15;
+    const rr = inStands ? Math.min(d, sr + 14) : d,
+      y = inStands ? 1.2 + (rr - sr) * 0.55 : 0.15;
     flyBall([0, 1, 0], [dir[0] * rr, y, dir[1] * rr], h, T, () => {
       BSB.ball.visible = false;
       if (inStands) cheer(0.35, 1.2);

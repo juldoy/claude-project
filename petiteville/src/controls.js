@@ -63,7 +63,7 @@ export function init() {
       return;
     }
     keys[e.code] = 1;
-    if ((e.code === 'KeyE' || e.code === 'Enter') && PV.cur && $('intro').style.display === 'none') {
+    if ((e.code === 'KeyE' || e.code === 'Enter') && PV.cur) {
       PV.cur.act();
     }
   });
@@ -135,8 +135,5 @@ export function init() {
       return;
     }
     PV.cur && PV.cur.act();
-  });
-  $('go').addEventListener('click', () => {
-    $('intro').style.display = 'none';
   });
 }

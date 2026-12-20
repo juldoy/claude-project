@@ -94,7 +94,7 @@ export function init() {
   });
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
-    if ((e.code === 'KeyF' || e.code === 'Space') && $('intro').style.display === 'none') {
+    if (e.code === 'KeyF' || e.code === 'Space') {
       e.preventDefault();
       punch();
     }

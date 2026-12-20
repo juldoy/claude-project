@@ -458,8 +458,7 @@ body {
   transform: translateY(4px);
   box-shadow: 0 2px 0 #b34f0a;
 }
-#act:focus-visible,
-#go:focus-visible {
+#act:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 3px;
 }
@@ -715,51 +714,6 @@ body {
   pointer-events: none;
   transition: opacity 0.2s;
   z-index: 7;
-}
-#intro {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(16, 34, 58, 0.55);
-  z-index: 8;
-  padding: 16px;
-}
-.card {
-  background: #fff;
-  color: var(--ink);
-  border-radius: 22px;
-  padding: 26px 24px;
-  max-width: 380px;
-  text-align: center;
-}
-h1 {
-  font:
-    46px/1.05 'Lilita One',
-    sans-serif;
-  margin: 0 0 10px;
-  color: var(--acc);
-}
-.card p {
-  margin: 0 0 16px;
-}
-#go {
-  border: 0;
-  background: var(--acc);
-  color: #fff;
-  font:
-    24px 'Lilita One',
-    sans-serif;
-  padding: 12px 40px;
-  border-radius: 999px;
-  box-shadow: 0 5px 0 #b34f0a;
-  min-height: 44px;
-}
-.card small {
-  display: block;
-  margin-top: 14px;
-  color: #56657a;
-  font-size: 13px;
 }
 #load {
   position: fixed;

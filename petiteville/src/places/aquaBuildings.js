@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bathKit, bathTiles, crSink, crToilet } from './bathroom.js';
 import { PV } from '../core/state.js';
 import { kaching, noise } from '../audio.js';
 import { SKINS, person } from '../characters.js';
@@ -187,6 +188,23 @@ export function buildRestrooms(i) {
     { f, spot } = S,
     ox = S.ox,
     oz = S.oz;
+  /* même équipement que la suite du navire : toilettes, lavabos-miroirs avec gestes, faïence */
+  const K = bathKit(i, ox, oz, f, spot, S.anim);
+  bathTiles(
+    K,
+    -6.9,
+    6.9,
+    -4.9,
+    4.4,
+    [
+      [-6.89, -4.85, -6.89, 4.4],
+      [-6.85, -4.89, 6.85, -4.89],
+      [6.89, -4.85, 6.89, 4.4],
+    ],
+    0.016,
+    ['#ffffff', '#e8f5e9'],
+    ['#66bb6a', '#43a047'],
+  );
   /* cloison hommes / femmes */
   f(0.12, 2.4, 6, 0x81c784, 0, -2, 0, true);
   for (const [sx, t] of [
@@ -198,35 +216,11 @@ export function buildRestrooms(i) {
     for (let k = 0; k < 3; k++) {
       const x = sx * (1.4 + k * 1.8);
       f(0.06, 2, 1.6, 0x66bb6a, x + sx * 0.9, -4.1, 0, true);
-      /* toilette */
-      f(0.45, 0.42, 0.55, 0xffffff, x, -4.5, 0, true);
-      f(0.48, 0.05, 0.58, 0xeceff1, x, -4.45, 0.42, false);
-      f(0.45, 0.5, 0.18, 0xffffff, x, -4.85, 0.42, false);
-      spot(
-        x,
-        -3.6,
-        "S'asseoir sur la toilette",
-        () => {
-          setPose('sit', ox + x, oz - 4.45, 0, 'toilet', [ox + x, oz - 3.4], 0.46);
-          toast('Un petit moment de tranquillité…');
-          setTimeout(() => {
-            if (PV.pose && PV.pose.extra === 'toilet') {
-              noise(1.4, 700, 0.25);
-              toast("FLOUSH! N'oublie pas de te laver les mains.");
-            }
-          }, 3500);
-        },
-        0.7,
-      );
+      crToilet(K, x, -4.5, 0);
     }
-    /* lavabos */
-    f(3, 0.85, 0.55, 0x8d6e63, sx * 3.5, 3.6, 0, true);
-    f(3.1, 0.05, 0.6, 0xf5f5f5, sx * 3.5, 3.6, 0.85, false);
-    f(2.8, 1, 0.05, 0xcfd8dc, sx * 3.5, 3.95, 1.25, false);
-    spot(sx * 3.5, 2.7, 'Se laver les mains', () => {
-      noise(2, 2600, 0.08);
-      toast('Des mains bien propres!');
-    });
+    /* lavabos : mur de faïence qui porte les miroirs */
+    f(3.1, 2.3, 0.12, 0x66bb6a, sx * 3.5, 3.95, 0, true);
+    for (const o of [-0.75, 0.75]) crSink(K, sx * 3.5 + o, 3.6, PI, 1.4);
     spot(
       sx * 6.2,
       1.5,

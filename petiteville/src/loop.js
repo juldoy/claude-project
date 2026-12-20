@@ -181,13 +181,31 @@ export function update(dt) {
         p.x = Math.max(BARN.ox - 3.6, Math.min(BARN.ox + 3.6, nx));
         p.z = Math.max(-7.6, Math.min(-4.9, nz));
       } else if (!PV.roof && !PV.lh) {
-        const stk = blocked(p.x, p.z, 0.45, null, p.y - baseY());
+        const stk = blocked(p.x, p.z, 0.45, null, p.y - baseY()),
+          ox0 = p.x,
+          oz0 = p.z;
         let nA = npcAt(nx, p.z);
         if ((stk || !blocked(nx, p.z, 0.45, null, p.y - baseY())) && (stkN || !nA)) p.x = nx;
         else bumpN(nA);
         let nB = npcAt(p.x, nz);
         if ((stk || !blocked(p.x, nz, 0.45, null, p.y - baseY())) && (stkN || !nB)) p.z = nz;
         else bumpN(nB);
+        /* glisser le long d'un mur courbe ou en biais (aréna, stade…) : si on n'a presque pas bougé,
+           on essaie la direction tournée de ±35° puis ±70° */
+        if (!nA && !nB && Math.hypot(p.x - ox0, p.z - oz0) < sp * 0.3) {
+          for (const a of [0.6, -0.6, 1.2, -1.2]) {
+            const c = Math.cos(a),
+              s = Math.sin(a),
+              k = sp * c,
+              tx = ox0 + (dx * c - dz * s) * k,
+              tz = oz0 + (dx * s + dz * c) * k;
+            if (!blocked(tx, tz, 0.45, null, p.y - baseY()) && !npcAt(tx, tz)) {
+              p.x = tx;
+              p.z = tz;
+              break;
+            }
+          }
+        }
       } else if (PV.roof) {
         const cx = Math.max(ROOF.x0, Math.min(ROOF.x1, nx)),
           cz = Math.max(ROOF.z0, Math.min(ROOF.z1, nz)),
@@ -1115,7 +1133,6 @@ export function start(d) {
       PV.driving = true;
       PV.player.visible = false;
     }
-    $('intro').style.display = 'none';
   }
   hud();
   $('load').remove();
@@ -1174,6 +1191,7 @@ export function start(d) {
         return PV.CAMFN;
       },
       FLY,
+      PV,
     };
   loop();
 }
