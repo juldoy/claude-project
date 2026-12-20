@@ -67,13 +67,14 @@ export const rowY = k => 1.2 + k * 0.55;
 export const L2W = (u, v) => [STADE.hx - v, STADE.hz + u];
 export const lp = (th, r) => [Math.cos(th) * r, Math.sin(th) * r];
 export const stPos = (th, r) => L2W(Math.cos(th) * r, Math.sin(th) * r);
-/* forme des estrades (comme un vrai stade) : près du marbre (14 m) et parallèles aux lignes des fausses balles
+/* forme des estrades (comme un vrai stade) : près du marbre (10 m) et parallèles aux lignes des fausses balles
    (10 m de la ligne), au lieu d'un grand cercle de 22 m. rIn(θ) = rayon du devant des estrades ;
    stOff(θ) = décalage radial appliqué à tout ce qui appartient aux estrades (rangées, murs, portes, kiosques…). */
 export const rIn = th => {
   let a = Math.abs(Math.atan2(Math.sin(th), Math.cos(th))); // 0 = champ centre, π = derrière le marbre
   if (a <= PI / 4 + 0.01) return STADE.r0;
-  return Math.max(14, Math.min(STADE.r0, 10 / Math.sin(a - PI / 4)));
+  if (a >= (3 * PI) / 4) return 10; // derrière le marbre : arc à 10 m
+  return Math.max(10, Math.min(STADE.r0, 10 / Math.sin(a - PI / 4)));
 };
 export const stOff = th => rIn(th) - STADE.r0;
 export const wlp = (th, r) => lp(th, r + stOff(th));
@@ -634,6 +635,11 @@ export function updateCrowd(dt) {
         uz = Math.sign(pz) || 1;
         crowdTarget(c);
       }
+    }
+    /* ne marche jamais sur le joueur (même de côté) */
+    if (pp && PV.inside < 0 && Math.hypot(c.x + ux * st - pp.x, c.z + uz * st - pp.z) < 0.95) {
+      g.userData.legs[0].rotation.x = g.userData.legs[1].rotation.x = 0;
+      continue;
     }
     c.x += ux * st;
     c.z += uz * st;

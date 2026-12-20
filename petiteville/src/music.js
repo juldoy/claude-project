@@ -79,6 +79,31 @@ export const SONGS = {
       'Ave Maria de Lourdes',
       'G4 C5 C5 E5 C5 C5 E5 D5 D5 C5 B4:2 G4 B4 B4 D5 B4 B4 D5 C5 C5 B4 C5:3 G4 C5:2 G4 C5:2 G4 C5 D5 B4 C5:3 F5 E5:2 D5 E5:2 G4 C5 D5 B4 C5:4',
     ],
+    /* mariages et funérailles (œuvres du domaine public) */
+    [
+      '💍 Marche nuptiale (Wagner)',
+      'G4 C5:1.5 C5:0.5 C5:3 G4 D5:1.5 B4:0.5 C5:3 G4 C5:1.5 F5:0.5 F5:2 E5 D5:1.5 C5:0.5 B4:1.5 C5:0.5 D5:3 G4 C5:1.5 C5:0.5 C5:3 G4 D5:1.5 B4:0.5 C5:3 G4 C5:1.5 E5:0.5 G5:2 E5 C5:1.5 A4:0.5 C5:1.5 B4:0.5 C5:4',
+    ],
+    [
+      '💍 Canon de Pachelbel',
+      'F#5:2 E5:2 D5:2 C#5:2 B4:2 A4:2 B4:2 C#5:2 D5:2 C#5:2 B4:2 A4:2 G4:2 F#4:2 G4:2 E4:2 D4 F#4 A4 G4 F#4 D4 F#4 E4 D4 B3 D4 A4 G4 B4 A4 G4 F#4 D4 E4 C#5 D5 F#5 A5 A4 B4 G4 A4 F#4 D4 D5 D5:1.5 C#5:0.5 D5:4',
+    ],
+    [
+      '💍 Marche nuptiale (Mendelssohn)',
+      'C5:0.5 C5:0.25 C5:0.25 C5 C5:0.5 C5:0.25 C5:0.25 C5 C5:0.5 C5:0.25 C5:0.25 C5:0.5 C5:0.25 C5:0.25 C5:0.5 C5:0.5 E5:3 E5:0.5 A5:2 G5:0.5 E5:0.5 C5:1.5 E5:0.5 G5:1.5 F5:0.5 E5:1.5 D5:0.5 C5:3 E5:0.5 A5:2 G5:0.5 E5:0.5 C5:1.5 E5:0.5 G5 B5 C6:4',
+    ],
+    [
+      '🕊️ Marche funèbre (Chopin)',
+      'C4:1.5 C4 C4:0.5 C4:2 D#4:1.5 D4:0.5 D4 C4:0.5 C4 B3:0.5 C4:3 C4:1.5 C4 C4:0.5 C4:2 D#4:1.5 D4:0.5 D4 C4:0.5 C4 B3:0.5 C4:3 D#4:2 D#4:1.5 D4:0.5 C4:1.5 A#3:0.5 A#3:2 C4:2 G3:3',
+    ],
+    [
+      '🕊️ Plus près de toi, mon Dieu',
+      'B4 A4 G4 G4:2 E4 E4:2 D4 G4 B4 A4:3 B4 A4 G4 G4:2 E4 E4:2 D4 G4 A4 G4:3 A4 B4 C5 B4:2 A4 G4:2 E4 G4 A4 B4:3 B4 A4 G4 G4:2 E4 E4:2 D4 G4 A4 G4:4',
+    ],
+    [
+      '🕊️ Ave Verum (Mozart)',
+      'D4:2 F#4:2 A4:2 G#4:2 G4:2 G4:2 F#4:2 F#4:2 E4:2 F#4:1.5 E4:0.5 E4:4 D4:2 F#4:2 A4:2 G#4:2 G4:2 G4:2 F#4:2 E4:2 D4:4',
+    ],
   ],
   juke: [
     [
