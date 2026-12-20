@@ -49,6 +49,8 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
 
 - **Personnages** : `person(shirt,pants,skin,hair,fem,opts)` s'ajoute à la scène. `userData.arms[0|1]` (épaule),
   chaque bras a `userData.fore` (avant-bras, coude à y=-0.3). `walkAnim(g,phase,amp)`. `opts.h` = taille (enfants ≈0.56–0.64).
+- **Démarrage** : pas d'écran d'accueil (retiré à la demande de Jul) ; « Chargement de la ville… » disparaît au départ.
+  Argent à ramasser = liasses de billets (`addCoin` dans `islands.js`, nom historique).
 - **Joueur** : `player`, `face` (orientation), `camYaw`, `pose`/`setPose`/`standUp`, `emote`/`startEmote`/`endEmote`.
 - **Bâtiments** : `B[]`, `placeBld(i,cx,cz,rot,w,d,build)` et `shell(i,W,D,wallC,floor,h)` ; intérieurs à `ox=1000+i*50`.
   `enter(i)` / `exitTo` / `setIndoor`, `inside` = index du bâtiment (−1 dehors). Murs de coque `h:99` (non sautables).
@@ -87,7 +89,8 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   - Stade de la Baie (`places/stadium.js`, match dans `places/baseball.js`, écran géant dans `places/jumbotron.js`) :
     à l'est du centre commercial, marbre au nord, champ extérieur face à la mer (circuits dans la baie, kayaks).
     Repère local du terrain (u vers le champ centre, v vers le champ droit) → monde avec `L2W` ; éléments fixes dans
-    `STADE.grp`. Portes A/B (vrais passages), place avec statues et foule, estrades (spectateurs instanciés),
+    `STADE.grp`. Forme des estrades : près du marbre (14 m) et parallèles aux lignes des fausses balles (`rIn(θ)`) ;
+    tout ce qui appartient aux estrades passe par `wPos`/`wlp` (et `warpGeo` pour les géométries), jamais `stPos`/`lp`. Portes A/B (vrais passages), place avec statues et foule, estrades (spectateurs instanciés),
     vendeurs (`seatMenu` assis, pose `extra:'stade'` + `CAMFN`), casse-croûte, tableau indicateur, jumbotron
     (télé en direct rendue dans une texture, prochain frappeur avec stats, meilleurs jeux).
     Match : 2 équipes tirées au hasard parmi `TEAMS` (12) à chaque partie (`pickTeams` : jamais une équipe de la partie
@@ -124,6 +127,12 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     au-dessus du menu (46vh). Tout meuble rigide doit avoir un collider (au besoin invisible, `.visible=false`).
     Quai : un `docks[]` avec `y` est carrossable (`dockY()` dans swim.js, utilisé par physics.js). Liste des postes de télé
     compacte (`#menu.tvm`) pour garder la télé visible.
+  - Salles de bain (`places/bathroom.js`) : modèle unique, celui de la suite du navire, partout (navire, maisons, hôtel,
+    toilettes du parc aquatique) : `crToilet`, `crSink` (lavabo-miroir + gestes `crSinkGo`), `crShower` (vitrée),
+    `crSuiteBath(S, X, Z, côté)` (bain moussant), `bathTiles` (damier + faïence). Pour un intérieur ordinaire :
+    `bathKit(i, ox, oz, f, spot, anim)`. Douches et lavabo animés globalement depuis `updateCruise`.
+  - Église (`places/church.js`) : une cérémonie au hasard à chaque entrée (messe, mariage, funérailles, baptême),
+    jamais deux fois la même de suite ; `B[i].onEnter` (appelé par `enter()` dans `doors.js`) sert de crochet d'entrée.
   - Chaises longues (`places/lounger.js`) : modèle partagé (navire, parc aquatique), `lounger()` / `loungerGeos()`
     (instanciable), collision basse, pose `setPose('recline', …)` via `reclineOn()` (dos sur le dossier) et `reclinePerson()` pour un PNJ.
   - Aéroport de Petiteville (`places/airport.js`, `AIR`) : loin au nord (route x=0 depuis la zone industrielle,
@@ -195,6 +204,11 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
 - **Tout siège créé doit être assoyable** (chaise, fauteuil, banc, sofa, gradin) : un `seat`/spot par place libre, à la bonne
   hauteur ; un PNJ assis l'est toujours sur un vrai siège ; une table a toujours ses chaises.
 - Reprise de partie (`start(d)`, snapshot) sur un pont du navire : `setIndoor(false)` + `PV.deckY`, sinon ciel noir.
+
+- **InstancedMesh (three r149)** : sa boîte englobante = celle d'une seule instance, à l'origine. `perf.js` mesure
+  maintenant les instances et coupe `frustumCulled` ; sans ça les foules instanciées (aréna, stade) étaient invisibles
+  mais bloquaient quand même le joueur (« il n'y a rien et j'avance mal »).
+- Deux surfaces plates qui se chevauchent (tapis, carrelage) : au moins 1 cm d'écart en hauteur, sinon elles scintillent.
 
 - Collision de noms de fonctions (ex. deux `buildPark`) : vérifier avec `grep -rn` dans `src/` avant d'en créer une.
 - Réassigner une variable importée d'un autre module plante (`TypeError`) : passer par `PV` (voir Architecture).

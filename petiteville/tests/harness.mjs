@@ -112,7 +112,6 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
   const frames = n => page.evaluate(n => window.__frames(n, true), n);
   const click = sel => page.evaluate(sel => document.querySelector(sel).click(), sel);
   lap('chargement');
-  await click('#go');
   // fonctions installées dans la page : une action complète = un seul aller-retour Playwright (bien plus rapide en CI)
   await page.evaluate(() => {
     const r = window.__g.renderer,

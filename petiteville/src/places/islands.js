@@ -1415,25 +1415,49 @@ export function updateBeach() {
   foam.material.opacity = 0.45 + 0.3 * Math.sin(PV.t * 1.3);
   foam.position.z = 59.4 + Math.sin(PV.t * 1.3) * 0.35;
 }
+/* liasse d'argent (billets verts tenus par une bande) : remplace les anciennes pièces */
+function cashTex() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#5fae5a';
+  x.fillRect(0, 0, 128, 64);
+  x.strokeStyle = '#2e6b2c';
+  x.lineWidth = 4;
+  x.strokeRect(5, 5, 118, 54);
+  x.fillStyle = '#d7efc9';
+  x.beginPath();
+  x.ellipse(64, 32, 17, 20, 0, 0, PI * 2);
+  x.fill();
+  x.fillStyle = '#2e6b2c';
+  x.font = 'bold 26px sans-serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText('$', 64, 33);
+  x.font = 'bold 14px sans-serif';
+  x.fillText('10', 20, 18);
+  x.fillText('10', 108, 46);
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
 export function addCoin(x, z, where) {
-  const g = gc('coin', () => {
-    const q = new THREE.CylinderGeometry(0.42, 0.42, 0.1, 24);
-    q.rotateX(PI / 2);
-    return q;
-  });
-  const m = new THREE.Mesh(
-    g,
-    MT.coin ||
-      (MT.coin = new THREE.MeshStandardMaterial({
-        color: 0xffc83a,
-        metalness: 1,
-        roughness: 0.25,
-        emissive: 0x5a3a00,
-        emissiveIntensity: 0.4,
-      })),
-  );
+  const geo = gc('cash', () => new THREE.BoxGeometry(0.78, 0.26, 0.38));
+  const band = gc('cashBand', () => new THREE.BoxGeometry(0.16, 0.28, 0.4));
+  if (!MT.cash) {
+    const edge = new THREE.MeshStandardMaterial({ color: 0xe9f2df, roughness: 0.9 });
+    const face = new THREE.MeshStandardMaterial({ map: cashTex(), roughness: 0.8 });
+    MT.cash = [edge, edge, face, face, edge, edge];
+    MT.cashBand = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.5, metalness: 0.3 });
+  }
+  const m = new THREE.Group();
+  const s = new THREE.Mesh(geo, MT.cash);
+  s.castShadow = true;
+  m.add(s, new THREE.Mesh(band, MT.cashBand));
+  m.rotation.x = -0.35; /* inclinée pour qu'on voie le billet en tournant */
   m.position.set(x, 1, z);
-  m.castShadow = true;
   scene.add(m);
   coins.push({ m, x, z, where, taken: 0 });
 }

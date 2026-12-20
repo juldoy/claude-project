@@ -35,6 +35,7 @@ export function enter(i) {
     PV.face = PI;
     setIndoor(true);
     hud();
+    if (B[i].onEnter) B[i].onEnter();
   });
 }
 export function exitTo(i) {

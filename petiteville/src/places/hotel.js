@@ -7,20 +7,17 @@ import { M, blob, box, checker, colliders, emit, label } from '../core/textures.
 import { songMenu } from '../music.js';
 import { ROOF } from './beach.js';
 import { shell } from './buildings.js';
+import { bathKit, bathTiles, crShower, crSink, crSuiteBath, crToilet } from './bathroom.js';
 import { panel } from './casino.js';
 import { B } from './city.js';
 import { fade, setIndoor } from './doors.js';
 import { hold, setFx } from '../player/eat.js';
-import { endEmote } from '../player/emotes.js';
 import { setPose, standUp } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
 import { closeMenu } from '../ui/menus.js';
 
-export let hGlass;
-
 /* ---------- HÔTEL : étages et chambres ---------- */
 export const HOTEL = { lobby: -1, floors: [] };
-export let hShId = 0;
 export function hotelGo(i, x, z, yaw) {
   fade(() => {
     standUp();
@@ -72,108 +69,6 @@ export function hotelLift() {
     },
   );
 }
-/* douche : cabine centrée en (x,z), ouverte du côté openDir (+1 = vers +z, -1 = vers -z) ; on y entre et l'eau coule */
-export function hShower(S, x, z, openDir) {
-  const { f, spot, anim } = S,
-    ox = S.ox,
-    oz = S.oz,
-    id = ++hShId;
-  f(1.15, 0.1, 1.15, 0xeceff1, x, z, 0, false);
-  f(1.15, 2.2, 0.04, 0, x, z + 0.56 * openDir, 0.1, false, { mat: hGlass, shadow: false });
-  f(0.04, 2.2, 1.15, 0, x + 0.56, z, 0.1, false, { mat: hGlass, shadow: false });
-  f(0.06, 2.3, 0.06, 0xb0bec5, x - 0.5, z - 0.5 * openDir, 0, false);
-  const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.06, 14), M(0xcfd8dc, 0.2, 0.8));
-  hd.position.set(ox + x - 0.3, 2.3, oz + z - 0.3 * openDir);
-  scene.add(hd);
-  const drops = [];
-  for (let k = 0; k < 36; k++) {
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.18, 4), M(0x81d4fa, 0.1));
-    d.visible = false;
-    scene.add(d);
-    drops.push({ m: d, ph: Math.random() });
-  }
-  let snd = 0;
-  spot(
-    x,
-    z + 1 * openDir,
-    'Prendre une douche',
-    () => {
-      standUp();
-      endEmote();
-      PV.pose = { kind: 'stand', extra: 'shower', sh: id, back: [ox + x, oz + z + 1.1 * openDir], t: 0 };
-      PV.face = openDir > 0 ? 0 : PI;
-      PV.player.position.set(ox + x, 0, oz + z);
-      PV.player.rotation.set(0, PV.face, 0);
-      toast('Ahhh… une bonne douche chaude!');
-    },
-    0.9,
-  );
-  anim(dt => {
-    const on = PV.pose && PV.pose.sh === id;
-    drops.forEach(D => {
-      D.m.visible = on;
-      if (on) {
-        D.ph += dt * 1.6;
-        if (D.ph > 1) D.ph -= 1;
-        const a = D.ph * 37 + D.m.id,
-          r = 0.05 + ((D.m.id * 7) % 10) / 30;
-        D.m.position.set(
-          ox + x - 0.3 + Math.cos(a) * r + 0.3 * D.ph,
-          2.25 - D.ph * 2.15,
-          oz + z - 0.3 * openDir + Math.sin(a) * r + 0.3 * openDir * D.ph,
-        );
-      }
-    });
-    if (on) {
-      const A = PV.player.userData.arms;
-      A[0].rotation.x = -2.4 + Math.sin(PV.t * 8) * 0.4;
-      A[1].rotation.x = -2.2 + Math.cos(PV.t * 8) * 0.4;
-      if (PV.t > snd) {
-        snd = PV.t + 0.9;
-        noise(1, 3500, 0.08);
-      }
-      if (PV.pose.t > 8) {
-        standUp();
-        toast('Tout propre! Ça sent bon le savon.');
-      }
-    }
-  });
-}
-export function hToilet(S, x, z, rot) {
-  const { f, spot } = S,
-    ox = S.ox,
-    oz = S.oz,
-    fx = Math.sin(rot),
-    fz = Math.cos(rot);
-  f(0.45, 0.42, 0.55, 0xffffff, x, z, 0, true);
-  f(
-    Math.abs(fz) > 0.5 ? 0.45 : 0.2,
-    0.5,
-    Math.abs(fz) > 0.5 ? 0.2 : 0.45,
-    0xffffff,
-    x - fx * 0.3,
-    z - fz * 0.3,
-    0.42,
-    false,
-  );
-  f(0.42, 0.04, 0.5, 0xeceff1, x, z, 0.42, false);
-  spot(
-    x + fx * 0.9,
-    z + fz * 0.9,
-    "S'asseoir sur la toilette",
-    () => {
-      setPose('sit', ox + x, oz + z, rot, 'toilet', [ox + x + fx * 0.9, oz + z + fz * 0.9], 0.47);
-      toast('Un petit moment de tranquillité…');
-      setTimeout(() => {
-        if (PV.pose && PV.pose.extra === 'toilet') {
-          noise(1.4, 700, 0.25);
-          toast("FLOUSH! N'oublie pas de te laver les mains.");
-        }
-      }, 4000);
-    },
-    0.9,
-  );
-}
 export function hTv(S, x, z, ry, w = 1.3, h = 0.75) {
   const m = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.3 });
   const sc = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
@@ -203,7 +98,7 @@ export function buildHotelFloors() {
       ox = S.ox,
       oz = S.oz;
     B[i].exitZ = 99;
-    f(30, 0.02, 6.6, 0, 0, 5.3, 0.005, false, { mat: checker(P.car[0], P.car[1]), ts: 2, shadow: false });
+    f(30, 0.01, 6.6, 0, 0, 5.3, 0.002, false, { mat: checker(P.car[0], P.car[1]), ts: 2, shadow: false });
     f(2.6, 3, 0.4, 0xb0bec5, 0, 8.9, 0, true);
     f(1, 2.3, 0.05, 0x90a4ae, -0.52, 8.68, 0, false);
     f(1, 2.3, 0.05, 0x90a4ae, 0.52, 8.68, 0, false);
@@ -242,7 +137,7 @@ export function buildHotelFloors() {
         const l = label('CHAMBRE ' + num, '#3e2723', '#f2c27b', 2.4, 0.42);
         l.position.set(ox + cx + 1.4, 2.3, oz + 2.12);
       }
-      f(7.3, 0.02, 10.8, 0, cx, -3.5, 0.006, false, {
+      f(7.3, 0.01, 10.8, 0, cx, -3.5, 0.002, false, {
         mat: M([0xd7ccc8, 0xbcaaa4, 0xcfd8dc, 0xe0d6c8][r], 0.95),
         shadow: false,
       });
@@ -295,22 +190,25 @@ export function buildHotelFloors() {
       /* salle de bain */
       f(0.15, 2.6, 3.2, 0xffffff, cx - 1.4, -7.4, 0, true);
       f(0.95, 2.6, 0.15, 0xffffff, cx - 3.27, -5.8, 0, true);
-      f(2.3, 0.02, 3.1, 0, cx - 2.55, -7.4, 0.008, false, { mat: checker('#ffffff', '#b3e5fc'), ts: 1, shadow: false });
-      hShower(S, cx - 3.15, -8.4, 1);
-      hToilet(S, cx - 1.95, -8.55, 0);
-      f(0.45, 0.15, 0.6, 0xffffff, cx - 3.5, -6.55, 0.8, false);
-      f(0.08, 0.8, 0.08, 0xeeeeee, cx - 3.5, -6.55, 0, false);
-      f(0.04, 0.5, 0.6, 0xb3e5fc, cx - 3.73, -6.55, 1.2, false);
-      spot(
-        cx - 2.7,
-        -6.5,
-        'Se laver les mains',
-        () => {
-          noise(1, 3000, 0.1);
-          toast('Les mains bien propres!');
-        },
-        0.7,
+      /* tapis minces (dessus à 1,2 cm) et carrelage au-dessus : plus de scintillement (z-fighting) */
+      /* même équipement que la suite du navire : douche vitrée, toilette, lavabo-miroir, faïence */
+      const K = bathKit(i, ox, oz, f, spot, anim);
+      bathTiles(
+        K,
+        cx - 3.62,
+        cx - 1.48,
+        -8.92,
+        -5.88,
+        [
+          [cx - 3.63, -8.9, cx - 3.63, -5.9],
+          [cx - 3.62, -8.93, cx - 1.48, -8.93],
+          [cx - 1.48, -8.9, cx - 1.48, -5.9],
+        ],
+        0.04,
       );
+      crShower(K, cx - 3.1, -8.4, 0);
+      crToilet(K, cx - 1.95, -8.6, 0);
+      crSink(K, cx - 3.35, -6.55, PI / 2, 0.8);
       f(0.9, 0.45, 0.9, bc, cx + 2.7, -0.4, 0, false);
       f(0.9, 0.8, 0.2, bc, cx + 2.7, 0.05, 0.45, false);
       seat(cx + 2.7, -0.4, PI, 0.45, [cx + 2.7, -1.5], 'Fauteuil');
@@ -340,7 +238,7 @@ export function buildSuites(i, P) {
     ox = S.ox,
     oz = S.oz;
   B[i].exitZ = 99;
-  f(40, 0.02, 6, 0, 0, 10, 0.005, false, { mat: checker(P.car[0], P.car[1]), ts: 2, shadow: false });
+  f(40, 0.01, 6, 0, 0, 10, 0.002, false, { mat: checker(P.car[0], P.car[1]), ts: 2, shadow: false });
   f(2.6, 3.2, 0.4, 0xd4af37, 0, 12.9, 0, true);
   f(1, 2.4, 0.05, 0xb8860b, -0.52, 12.68, 0, false);
   f(1, 2.4, 0.05, 0xb8860b, 0.52, 12.68, 0, false);
@@ -370,7 +268,7 @@ export function buildSuites(i, P) {
       const l = label(name, '#3e2723', '#f2c27b', 4.4, 0.5);
       l.position.set(ox + cx, 3.05, oz + 7.17);
     }
-    f(19.6, 0.02, 19.6, 0, cx, -3, 0.006, false, {
+    f(19.6, 0.01, 19.6, 0, cx, -3, 0.002, false, {
       mat: checker(sgn < 0 ? '#f3e5f5' : '#e3f2fd', sgn < 0 ? '#ead6ee' : '#d4e8fa'),
       ts: 2,
       shadow: false,
@@ -462,7 +360,7 @@ export function buildSuites(i, P) {
       scene.add(rt);
       const fl2 = new THREE.Mesh(new THREE.CircleGeometry(1.95, 32), M(0x80deea, 0.3));
       fl2.rotation.x = -PI / 2;
-      fl2.position.set(ox + spx, 0.02, oz + spz);
+      fl2.position.set(ox + spx, 0.04, oz + spz);
       scene.add(fl2);
       const wt = new THREE.Mesh(
         new THREE.CircleGeometry(1.85, 32),
@@ -528,74 +426,30 @@ export function buildSuites(i, P) {
       }
     });
     /* salle de bain avec douche, toilette, bain */
-    const W0 = cx - 9.8;
     f(5.6, 2.8, 0.2, 0xffffff, cx - 7.3, 0.8, 0, true);
     f(0.2, 2.8, 1.4, 0xffffff, cx - 4.4, 1.5, 0, true);
     f(0.2, 2.8, 2.6, 0xffffff, cx - 4.4, 5.5, 0, true);
-    f(5.4, 0.02, 6, 0, cx - 7.1, 3.9, 0.008, false, { mat: checker('#ffffff', '#b2dfdb'), ts: 1, shadow: false });
-    hShower(S, cx - 9.1, 6.1, -1);
-    hToilet(S, cx - 7.4, 6.4, PI);
     {
-      const X = cx - 9.2,
-        Z = 3.4;
-      f(1.1, 0.12, 2.6, 0xffffff, X, Z, 0, false);
-      for (const s2 of [-1, 1]) {
-        f(0.1, 0.62, 2.6, 0xffffff, X + s2 * 0.5, Z, 0, false);
-        f(1.1, 0.62, 0.1, 0xffffff, X, Z + s2 * 1.25, 0, false);
-      }
-      colliders.push({ x0: ox + X - 0.55, x1: ox + X + 0.55, z0: oz + Z - 1.3, z1: oz + Z + 1.3, h: 0.62 });
-      const bw = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.9, 2.4),
-        new THREE.MeshStandardMaterial({ color: 0x80deea, roughness: 0.05, transparent: true, opacity: 0.55 }),
-      );
-      bw.rotation.x = -PI / 2;
-      bw.position.set(ox + X, 0.46, oz + Z);
-      scene.add(bw);
-      const foam = [];
-      for (let k = 0; k < 22; k++) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.09 + Math.random() * 0.07, 8, 6), M(0xffffff, 0.6));
-        m.position.set(ox + X + (Math.random() - 0.5) * 0.75, 0.47, oz + Z + (Math.random() - 0.5) * 2.2);
-        scene.add(m);
-        foam.push(m);
-      }
-      const fa = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 8), M(0xcfd8dc, 0.2, 0.8));
-      fa.position.set(ox + X, 0.8, oz + Z - 1.2);
-      scene.add(fa);
-      anim(() => {
-        const on = PV.pose && PV.pose.extra === 'bath';
-        bw.position.y = 0.46 + Math.sin(PV.t * 3) * 0.005;
-        foam.forEach((m, k) => {
-          m.scale.setScalar(on ? 1.2 + Math.sin(PV.t * 2 + k) * 0.15 : 0.8);
-        });
-      });
-      spot(
-        cx - 8.2,
-        3.4,
-        'Prendre un bain moussant',
-        () => {
-          setPose('lie', ox + X, oz + Z + 1.05, 0, 'bath', [ox + cx - 8, oz + Z], 0.2);
-          setFx(1.25, 40, 'Bain de luxe');
-          noise(2, 3000, 0.12);
-          toast('Tu te glisses dans le bain moussant… quelle détente!');
-          setTimeout(() => {
-            if (PV.pose && PV.pose.extra === 'bath') toast('Blub blub… tu fais des bulles avec la mousse!');
-          }, 5000);
-        },
+      const K = bathKit(i, ox, oz, f, spot, anim);
+      bathTiles(
+        K,
+        cx - 9.8,
+        cx - 4.5,
         0.9,
+        6.9,
+        [
+          [cx - 9.79, 0.95, cx - 9.79, 6.85],
+          [cx - 9.75, 6.89, cx - 4.55, 6.89],
+          [cx - 4.51, 0.95, cx - 4.51, 2.2],
+          [cx - 4.51, 4.2, cx - 4.51, 6.85],
+        ],
+        0.03,
       );
+      crShower(K, cx - 9.2, 6.3, PI);
+      crToilet(K, cx - 7.6, 6.55, PI);
+      crSuiteBath(K, cx - 9.2, 3.4, -1);
+      crSink(K, cx - 5.4, 6.6, PI, 1.6);
     }
-    f(0.6, 0.15, 0.7, 0xffffff, cx - 5.2, 6.4, 0.8, false);
-    f(0.1, 0.8, 0.1, 0xeeeeee, cx - 5.2, 6.4, 0, false);
-    spot(
-      cx - 5.2,
-      5.4,
-      'Se laver les mains',
-      () => {
-        noise(1, 3000, 0.1);
-        toast('Les mains bien propres!');
-      },
-      0.7,
-    );
     /* salle à manger + piano */
     f(2.4, 0.08, 1.2, 0x5d4037, cx - 3, -3, 0.75, true);
     f(0.15, 0.75, 0.15, 0x3e2723, cx - 3, -3, 0, false);
@@ -685,11 +539,5 @@ export function buildSuites(i, P) {
 }
 
 export function init() {
-  hGlass = new THREE.MeshStandardMaterial({
-    color: 0xe1f5fe,
-    transparent: true,
-    opacity: 0.3,
-    roughness: 0.05,
-    depthWrite: false,
-  });
+  /* rien à préparer : les salles de bain utilisent le modèle partagé (bathroom.js) */
 }

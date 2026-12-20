@@ -11,9 +11,34 @@ let bounds; /* WeakMap : objet → { lx, ly, lz (centre en repère local), r (ra
 let refreshI = 0;
 let hidden = [];
 
+let tmpM, tmpP;
+function expandInstances(c) {
+  if (!tmpM) {
+    tmpM = new THREE.Matrix4();
+    tmpP = new THREE.Vector3();
+  }
+  /* même problème pour le test de champ de vision de three : on le coupe, hideFar s'occupe de la distance */
+  c.frustumCulled = false;
+  const g = c.geometry;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const rr = g.boundingSphere.radius;
+  c.updateWorldMatrix(true, false);
+  for (let i = 0; i < c.count; i++) {
+    c.getMatrixAt(i, tmpM);
+    tmpP.setFromMatrixPosition(tmpM).applyMatrix4(c.matrixWorld);
+    tmpBox.expandByPoint(tmpP.addScalar(rr));
+    tmpBox.expandByPoint(tmpP.addScalar(-2 * rr));
+  }
+}
+
 /* boîte englobante d'un enfant de la scène, mémorisée en repère local (suit l'objet s'il bouge) */
 function measure(o) {
   tmpBox.setFromObject(o);
+  /* three r149 ne connaît pas l'étendue d'un InstancedMesh (seulement sa géométrie, à l'origine) :
+     sans ça, les spectateurs instanciés de l'aréna et du stade étaient masqués (vus « à l'origine », loin) */
+  o.traverse(c => {
+    if (c.isInstancedMesh) expandInstances(c);
+  });
   if (tmpBox.isEmpty()) {
     bounds.delete(o); /* lumière, groupe vide : jamais masqué */
     return;

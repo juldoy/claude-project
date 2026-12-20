@@ -9,6 +9,7 @@ import { songMenu } from '../music.js';
 import { DART, POOL, dartTex, startDarts, startPool } from './barGames.js';
 import { buildCourt } from './basketball.js';
 import { buildChoco } from './chocolaterie.js';
+import { buildChurchCeremonies, startCeremony } from './church.js';
 import { B, gableRoof, makeWindow, spots } from './city.js';
 import { buildFantasia, buildSimulator } from './fantasia.js';
 import { buildFantasia2 } from './fantasia2.js';
@@ -855,20 +856,8 @@ export function buildPlaces() {
       });
       toast('Ding, dong! Les cloches sonnent sur toute la ville.');
     });
-    const pr = person(0x111111, 0x111111, SKINS[0], 0xd8d8d8, false, { top: 'long', plain: true });
-    pr.position.set(S.ox, 0.4, S.oz - 8.4);
-    for (const [x, z, fe] of [
-      [-3.4, -1.1, true],
-      [3.4, 0.8, false],
-      [-3.4, 2.7, false],
-    ]) {
-      const p = person(fe ? 0x8e5aa8 : 0x2c3e50, 0x263238, SKINS[x > 0 ? 3 : 1], 0x3b2a1a, fe, {
-        top: fe ? 'dress' : 'jacket',
-      });
-      p.position.set(S.ox + x, 0.45 - 0.8 * p.userData.hs, S.oz + z);
-      p.rotation.y = PI;
-      p.userData.legs.forEach(l => (l.rotation.x = -PI / 2));
-    }
+    buildChurchCeremonies(S);
+    B[IE].onEnter = startCeremony;
   }
   buildShops();
   buildCourt();
