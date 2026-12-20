@@ -31,6 +31,33 @@ export const SONGS = {
       'E5:0.5 D#5:0.5 E5:0.5 D#5:0.5 E5:0.5 B4:0.5 D5:0.5 C5:0.5 A4:1.5 C4:0.5 E4:0.5 A4:0.5 B4:1.5 E4:0.5 G#4:0.5 B4:0.5 C5:1.5 E4:0.5 E5:0.5 D#5:0.5 E5:0.5 D#5:0.5 E5:0.5 B4:0.5 D5:0.5 C5:0.5 A4:1.5 C4:0.5 E4:0.5 A4:0.5 B4:1.5 E4:0.5 C5:0.5 B4:0.5 A4:2',
     ],
   ],
+  /* violoniste du navire : grands airs classiques */
+  violin: [
+    [
+      'Petite musique de nuit (Mozart)',
+      'G4:1.5 D4:0.5 G4:1.5 D4:0.5 G4:0.5 D4:0.5 G4:0.5 B4:0.5 D5:2 C5:1.5 A4:0.5 C5:1.5 A4:0.5 C5:0.5 A4:0.5 F#4:0.5 A4:0.5 D4:2 G4:1 G4:1.5 B4:0.5 A4:0.5 G4:0.5 G4:0.5 F#4:0.5 F#4:1 A4:1.5 C5:0.5 F#4:0.5 A4:0.5 G4:2',
+    ],
+    [
+      'Canon (Pachelbel)',
+      'F#5:2 E5:2 D5:2 C#5:2 B4:2 A4:2 B4:2 C#5:2 D5 C#5 B4 A4 G4 F#4 G4 E4 D4 F#4 A4 G4 F#4 D4 F#4 E4 D4 B3 D4 A4 G4 B4 A4 G4 F#4:4',
+    ],
+    [
+      'Le printemps (Vivaldi)',
+      'E5 G#5:0.5 G#5:0.5 G#5 F#5:0.5 E5:0.5 B5:3 B5:0.5 A5:0.5 G#5 G#5:0.5 G#5:0.5 G#5 F#5:0.5 E5:0.5 B5:3 B5:0.5 A5:0.5 G#5 A5:0.5 B5:0.5 A5 G#5 F#5:2 E5:2',
+    ],
+    [
+      'Ave Maria (Schubert)',
+      'B4:3 A#4:0.5 B4:0.5 D5:1.5 C#5:0.5 B4:2 C#5:2 D5:1.5 C#5:0.5 B4:1 A4:1 F#4:3 G4:0.5 A4:0.5 B4:2 A4:1 G4:1 F#4:2 E4:1 D4:1 E4:4',
+    ],
+    [
+      'Le cygne (Saint-Saëns)',
+      'G5:3 F#5:0.5 B4:0.5 C#5:0.5 D5:0.5 E5:0.5 F#5:0.5 B4:3 D5:1 C#5:2 B4:1 A4:1 G4:3 A4:1 B4:4 A4:3 G4:1 F#4:4',
+    ],
+    [
+      'Hymne à la joie (Beethoven)',
+      'E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5 E5:1.5 D5:0.5 D5:2 E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5 D5:1.5 C5:0.5 C5:2',
+    ],
+  ],
   organ: [
     [
       'Amazing Grace',
@@ -291,6 +318,13 @@ export function playSong(k, inst) {
         tone(f, dur * 0.9, w, style === 'country' ? 'sawtooth' : 'square', style === 'country' ? 0.03 : 0.03),
       );
     } else if (inst === 'piano') pianoNote(w, f, dur * 1.5, 0.14);
+    else if (inst === 'violin')
+      /* archet : son soutenu, légèrement désaccordé pour le vibrato */
+      melody.push(
+        tone(f, dur * 1.05, w, 'sawtooth', 0.022),
+        tone(f * 1.004, dur * 1.05, w, 'sawtooth', 0.016),
+        tone(f, dur * 1.05, w, 'sine', 0.05),
+      );
     else melody.push(tone(f, dur * 1.6, w, 'triangle', 0.15), tone(f * 2, dur * 0.6, w, 'sine', 0.03));
     w += dur;
   }
@@ -351,7 +385,7 @@ export function playSong(k, inst) {
   PV.songEnd = PV.t + w;
 }
 export function songMenu(inst) {
-  const nm = { piano: 'Piano', organ: 'Orgue', juke: 'Juke-box', disco: 'DJ' }[inst];
+  const nm = { piano: 'Piano', violin: 'Violon', organ: 'Orgue', juke: 'Juke-box', disco: 'DJ' }[inst];
   panel(
     nm + ' · choisis une chanson',
     '<div class="gbtns">' +

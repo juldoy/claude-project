@@ -220,8 +220,8 @@ export function crBridgeMenu(k) {
     );
   const A = [
     'Mesdames et messieurs, la piscine est ouverte!',
-    'Spectacle du Cirque des Mers, salle Aurora, pont 3!',
-    'Le souper est servi au Grand Saint-Laurent, pont 2!',
+    'Spectacle du Cirque des Mers, salle Aurora, pont 2!',
+    'Le souper est servi au Grand Saint-Laurent, pont 1!',
     'Ici votre capitaine : la mer est calme, bonne croisière!',
   ];
   crPick(
