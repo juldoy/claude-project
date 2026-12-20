@@ -137,7 +137,8 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   - Îles : île du phare (`ISL`), île d'Aphrodite (`APH`), Party Island (`PRT`, la plus éloignée : DJ `djConsole`,
     beer pong `bpThrow`, piste de danse, bars, feux d'artifice `islandFireworks` seulement via leur bouton).
     Taxi-bateau depuis le quai. Château d'eau destructible (`buildWaterTower`), bornes-fontaines (`updateHydrants`).
-  - Dans les maisons : télé avec chaînes (`tvMenu` ; toute télé du jeu doit avoir les mêmes chaînes), frigo et four
+  - Dans les maisons : télé avec chaînes (`tvMenu` ; toute télé du jeu doit avoir les mêmes chaînes ; poste 9 = baseball
+    en direct : `tvMap()` affiche la texture du jumbotron, `JUMBO.watchT` fait filmer le stade même de loin), frigo et four
     (cuisiner), piano/orgue (`playSong`), changement de tenue (`lookPanel`, `outfit`), danses (`danceMenu`).
 - **Audio** : `ac()` crée l'AudioContext → `MASTER` → compresseur. `tone(f,d,when,type,v)`, `noise(d,freq,v,when)`
   (plafond de voix). Déverrouillage iOS : `unlockAudio` (buffer silencieux + `navigator.audioSession.type='playback'`).

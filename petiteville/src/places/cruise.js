@@ -7,7 +7,7 @@ import { M, T, TM, box, colliders, emit, label, speck, tex } from '../core/textu
 import { insideAnims } from './buildings.js';
 import { panel } from './casino.js';
 import { B, npcs, poles, spots } from './city.js';
-import { buildCruiseDecks } from './cruiseDecks.js';
+import { buildCruiseDecks, crSinkAnim } from './cruiseDecks.js';
 import { DUEL, stopDuel, updateDuel } from './cruisePiano.js';
 import { buildCruiseTop } from './cruiseTop.js';
 import { exitTo, fade, setIndoor } from './doors.js';
@@ -286,7 +286,7 @@ export function leaveShip() {
 }
 export function boardShip() {
   shipHorn();
-  cruiseGo(1, 1.6, CRUISE.gz - CRUISE.cz - 0.6, PI); /* dos à la sortie, face à l'arche de la promenade */
+  cruiseGo(1, 8.4, CRUISE.gz - CRUISE.cz, -PI / 2); /* juste passé la porte, dos à la passerelle, face à l'atrium */
   toast("Bienvenue à bord de l'Étoile Boréale!");
 }
 /* ---------- écran géant : une suite de vidéos dessinées dans un canvas ---------- */
@@ -894,6 +894,7 @@ export function buildShipHull() {
 export function updateCruise(dt) {
   const C = CRUISE;
   updateDuel();
+  crSinkAnim(); /* ici (et pas par pont) : la brosse et l'eau disparaissent même si on change de pont */
   if (!C.scr || !PV.player) return;
   const onShip = C.decks.includes(PV.inside);
   PV.deckY = onShip ? B[PV.inside].fy : 0;

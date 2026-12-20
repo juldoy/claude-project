@@ -5,7 +5,7 @@ import { SKINS, person, walkAnim } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, box, colliders, label, tex } from '../core/textures.js';
 import { L2W, STADE, cheer, nearStade, organCharge, startWave } from './stadium.js';
-import { buildJumbo, jumboShow, updateJumbo } from './jumbotron.js';
+import { buildJumbo, jumboShow, jumboWatched, updateJumbo } from './jumbotron.js';
 import { splash } from '../player/swim.js';
 import { toast } from '../ui/hud.js';
 
@@ -974,7 +974,7 @@ export function updateBaseball(dt) {
   if (!BSB.sb) return;
   const p = PV.player.position,
     [cx, cz] = W(20, 0),
-    far = Math.hypot(p.x - cx, p.z - cz) > 230 || PV.inside >= 0;
+    far = (Math.hypot(p.x - cx, p.z - cz) > 230 || PV.inside >= 0) && !jumboWatched();
   /* balle */
   const F = BSB.fly;
   if (F) {

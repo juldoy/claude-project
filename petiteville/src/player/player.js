@@ -7,7 +7,7 @@ import { indoorPeople } from '../npcs/indoor.js';
 import { FACTS, gymFx, plook } from '../places/buildings.js';
 import { hold, setFx } from './eat.js';
 import { baseY } from './emotes.js';
-import { tvDraw, tvOffSet, tvOnSet, tvs } from '../tv.js';
+import { tvDraw, tvMap, tvOffSet, tvOnSet, tvs } from '../tv.js';
 import { toast } from '../ui/hud.js';
 
 export function makePlayer() {
@@ -136,7 +136,7 @@ export function updatePose(dt) {
   }
   if (PV.pose.scr) PV.pose.scr.emissive.setHSL((PV.t * 0.4) % 1, 0.8, 0.3 + 0.15 * Math.sin(PV.t * 11));
   if (PV.pose.extra === 'tv' && PV.tvOn) {
-    if (!tvs.cv || PV.tvOn.tv.map !== tvs.tx) tvOnSet(PV.tvOn);
+    if (!tvs.cv || PV.tvOn.tv.map !== tvMap()) tvOnSet(PV.tvOn);
     tvDraw();
   }
   if (PV.pose.extra === 'tan' && PV.pose.t > 6 && !PV.pose.done) {
