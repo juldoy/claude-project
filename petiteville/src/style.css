@@ -718,6 +718,7 @@ body {
 #load {
   position: fixed;
   inset: 0;
+  background: #cfe6f7; /* cache les boutons et la ville tant que le jeu n'a pas démarré */
   display: grid;
   place-items: center;
   margin: 0;
@@ -725,7 +726,7 @@ body {
     24px 'Lilita One',
     sans-serif;
   color: var(--ink);
-  z-index: 9;
+  z-index: 50;
 }
 
 /* ---------- panneau de pilotage (avion) ---------- */

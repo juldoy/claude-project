@@ -38,7 +38,7 @@ import { FLY, updatePlanes } from './vehicles/plane.js';
 import { updatePlaces } from './places/park.js';
 import { updateZoo } from './places/zoo.js';
 import { armMouth, ease, fxs, updateEat, updateParts } from './player/eat.js';
-import { updateBody } from './player/body.js';
+import { BODY, updateBody } from './player/body.js';
 import { BARN, baseY, endEmote, updateEmote, updateFireworks, updatePoolDive } from './player/emotes.js';
 import { updateJump } from './player/jump.js';
 import { angDiff, makePlayer, rebuildPlayer, standUp, updatePose } from './player/player.js';
@@ -1207,6 +1207,7 @@ export function start(d) {
       PV,
       plook,
       rebuildPlayer,
+      BODY,
     };
   loop();
 }
