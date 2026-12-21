@@ -20,29 +20,18 @@ let loading = null;
 export function init() {
   loadBodies(() => PV.player && !PV.player.userData.rig && rebuildPlayer());
 }
-/* version allégée (~3 000 triangles) pour les PNJ proches : chargée après le démarrage, sans le retarder */
-let loadingLite = null;
-function loadLite() {
-  if (loadingLite) return;
-  const L = new GLTFLoader(),
-    base = import.meta.env.BASE_URL + 'models/';
-  loadingLite = Promise.all(['body_m_lo', 'body_f_lo'].map(f => L.loadAsync(base + f + '.glb')))
-    .then(([m, f]) => {
-      BODY.ml = prep(m.scene);
-      BODY.fl = prep(f.scene);
-    })
-    .catch(e => console.warn('Corps des PNJ non chargé :', e));
-}
-/* charge les 3 fichiers une seule fois ; onReady est appelé quand tout est prêt */
+/* charge les modèles (joueur + version allégée des PNJ) une seule fois ; onReady est appelé quand tout est prêt */
 export function loadBodies(onReady) {
   if (loading) return loading.then(onReady);
   const L = new GLTFLoader(),
     base = import.meta.env.BASE_URL + 'models/';
-  loading = Promise.all(['body_m', 'body_f', 'hair'].map(f => L.loadAsync(base + f + '.glb')))
-    .then(([m, f, h]) => {
+  loading = Promise.all(['body_m', 'body_f', 'hair', 'body_m_lo', 'body_f_lo'].map(f => L.loadAsync(base + f + '.glb')))
+    .then(([m, f, h, ml, fl]) => {
       BODY.m = prep(m.scene);
       BODY.f = prep(f.scene);
       BODY.hair = h.scene;
+      BODY.ml = prep(ml.scene);
+      BODY.fl = prep(fl.scene);
     })
     .catch(e => console.warn('Corps réaliste non chargé :', e));
   return loading.then(onReady);
@@ -651,10 +640,11 @@ export function undressBody(p) {
 }
 
 /* ---------- PNJ proches : corps réaliste allégé, les autres gardent le corps procédural ---------- */
-const NPC_MAX = 20 /* corps réalistes en même temps */,
-  NPC_IN = 20 /* m : un PNJ plus proche devient réaliste… */,
-  NPC_OUT = 25; /* …et redevient procédural au-delà */
-const NPC = { on: null, tick: 0 };
+const NPC_MAX = 36 /* corps réalistes en même temps */,
+  NPC_IN = 24 /* m : un PNJ plus proche devient réaliste… */,
+  NPC_OUT = 29 /* …et redevient procédural au-delà */,
+  NPC_STEP = 4; /* habillés par passage (~1 ms chacun, coques en cache) ; tous d'un coup au premier passage */
+const NPC = { on: null, tick: 0, first: false };
 let TMPV = null;
 const shown = o => {
   for (let q = o; q; q = q.parent) {
@@ -666,12 +656,9 @@ const shown = o => {
 export function updateNpcBodies(people, cam) {
   TMPV = TMPV || new THREE.Vector3();
   NPC.on = NPC.on || new Set();
-  if (!BODY.ml) {
-    if (BODY.m) loadLite();
-    return;
-  }
+  if (!BODY.ml) return;
   const me = PV.player;
-  if (++NPC.tick % 8 === 0) {
+  if (++NPC.tick % 2 === 0) {
     const d2 = g => g.getWorldPosition(TMPV).distanceToSquared(cam);
     /* sortants : loin, cachés ou retirés */
     for (const g of NPC.on)
@@ -679,7 +666,7 @@ export function updateNpcBodies(people, cam) {
         undressBody(g);
         NPC.on.delete(g);
       }
-    /* entrants : les plus proches, deux par passage pour étaler le coût */
+    /* entrants : les plus proches d'abord */
     const cand = [];
     for (let i = people.length - 1; i >= 0; i--) {
       const g = people[i];
@@ -692,7 +679,7 @@ export function updateNpcBodies(people, cam) {
       if (d < NPC_IN * NPC_IN && shown(g)) cand.push([d, g]);
     }
     cand.sort((a, b) => a[0] - b[0]);
-    for (const [, g] of cand.slice(0, Math.min(1, NPC_MAX - NPC.on.size))) {
+    for (const [, g] of cand.slice(0, Math.min(NPC.first ? NPC_STEP : NPC_MAX, NPC_MAX - NPC.on.size))) {
       dressBody(g, g.userData.look, true);
       if (!g.userData.rig) continue;
       NPC.on.add(g);
@@ -701,6 +688,7 @@ export function updateNpcBodies(people, cam) {
         if (o.isMesh && !/superhero/i.test(o.material.name || '')) o.castShadow = false;
       });
     }
+    NPC.first = true;
   }
   for (const g of NPC.on) updateBody(g);
 }

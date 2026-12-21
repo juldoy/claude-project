@@ -10,7 +10,7 @@ import { fade } from './doors.js';
 import { mapLabels } from './zoo.js';
 import { hold } from '../player/eat.js';
 import { endEmote, startEmote } from '../player/emotes.js';
-import { landH, waveY } from '../player/swim.js';
+import { docks, landH, waveY } from '../player/swim.js';
 import { hud, toast } from '../ui/hud.js';
 import { openMenu } from '../ui/menus.js';
 
@@ -441,6 +441,7 @@ export function buildPartyIsland(sandT, still) {
   /* quai + bateau-taxi */
   const dz0 = Z - PRT.r + 1;
   box(3, 0.3, 8, 0x8d6e4a, X, 0.3, dz0 - 3, { shadow: false });
+  docks.push({ x0: X - 1.5, x1: X + 1.5, z0: dz0 - 7, z1: dz0 + 1 }); /* on marche dessus (dessus à y=0.6) */
   for (const s of [-1, 1])
     for (let k = 0; k < 4; k++)
       box(0.25, 1.4, 0.25, 0x6d4c41, X + s * 1.4, -0.8, dz0 - 6.5 + k * 2.2, { shadow: false });
