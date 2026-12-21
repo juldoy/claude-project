@@ -62,8 +62,9 @@ export function init() {
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(es, 0.03).texture;
   }
-  scene.add(new THREE.HemisphereLight(0xdfefff, 0x5d6b48, 0.35));
-  sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
+  /* lumière chaude et dorée (look « réaliste chaud ») */
+  scene.add(new THREE.HemisphereLight(0xffeedd, 0x6b5a40, 0.35));
+  sun = new THREE.DirectionalLight(0xffd8a8, 2.5);
   sun.position.set(30, 50, 20);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);

@@ -352,10 +352,23 @@ export function dressBody(p, L) {
   const b0 = bodies[0],
     bones = b0.skeleton.bones,
     bone = n => bones[src.names.indexOf(n)];
-  const skinMat = b0.material.clone();
-  skinMat.color.set(L.skin);
-  if (skinMat.normalScale) skinMat.normalScale.set(0.45, 0.45); /* muscles moins marqués */
-  skinMat.vertexColors = false;
+  /* peau « réaliste chaude » (choix de Jul) : satinée, léger reflet et lueur chaude */
+  const src0 = b0.material,
+    skinMat = new THREE.MeshPhysicalMaterial({
+      name: src0.name,
+      color: L.skin,
+      map: src0.map,
+      normalMap: src0.normalMap,
+      normalScale: new THREE.Vector2(0.35, 0.35) /* muscles moins marqués */,
+      roughness: 0.42,
+      metalness: 0,
+      sheen: 0.5,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color(0xffb38a),
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.45,
+      emissive: new THREE.Color(0x1a0804),
+    });
   skinMat.side = THREE.FrontSide; /* cache l’intérieur de la bouche qui ressort après simplification */
   bodies.forEach(b => (b.material = skinMat));
   if (brows) {
