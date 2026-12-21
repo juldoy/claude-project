@@ -1,0 +1,528 @@
+/* ---------- Corps réaliste du joueur ----------
+   Modèles « Universal Base Characters » de Quaternius (CC0, public/models/). Le personnage procédural de person()
+   reste en place comme « squelette de commande » invisible : tout le code existant (marcher, frapper, manger,
+   nager, s'asseoir, danser…) continue de tourner userData.legs / arms / fore et d'y accrocher les objets tenus.
+   updateBody() recopie chaque image ces rotations sur les os du modèle (petite IK à deux os pour que la main
+   arrive exactement là où était la main procédurale, donc sur l'objet tenu). Les vêtements sont des coques
+   lissées collées au corps (même squelette) : plus de ceinture ni de « cerceau » à la taille. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { PV } from '../core/state.js';
+import { partsMesh } from '../characters.js';
+import { rebuildPlayer } from './player.js';
+
+export const BODY = { m: null, f: null, hair: null };
+let loading = null;
+
+/* au démarrage : charge les modèles puis rhabille le joueur */
+export function init() {
+  loadBodies(() => PV.player && rebuildPlayer());
+}
+/* charge les 3 fichiers une seule fois ; onReady est appelé quand tout est prêt */
+export function loadBodies(onReady) {
+  if (loading) return loading.then(onReady);
+  const L = new GLTFLoader(),
+    base = import.meta.env.BASE_URL + 'models/';
+  loading = Promise.all(['body_m', 'body_f', 'hair'].map(f => L.loadAsync(base + f + '.glb')))
+    .then(([m, f, h]) => {
+      BODY.m = prep(m.scene);
+      BODY.f = prep(f.scene);
+      BODY.hair = h.scene;
+    })
+    .catch(e => console.warn('Corps réaliste non chargé :', e));
+  return loading.then(onReady);
+}
+
+/* mesures du modèle au repos (une fois par sexe) */
+function prep(scene) {
+  scene.updateMatrixWorld(true);
+  const info = { scene, bodies: [], brows: null };
+  scene.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    if (/superhero/i.test(o.material.name)) info.bodies.push(o);
+    else if (/hair/i.test(o.material.name)) info.brows = o;
+  });
+  const b0 = info.bodies[0],
+    names = b0.skeleton.bones.map(b => b.name),
+    bone = n => b0.skeleton.bones[names.indexOf(n)],
+    wp = n => bone(n).getWorldPosition(new THREE.Vector3());
+  /* boîte de la tête (sommets surtout portés par l'os Head) et hauteur totale */
+  const P = b0.geometry.attributes.position,
+    SI = b0.geometry.attributes.skinIndex,
+    SW = b0.geometry.attributes.skinWeight,
+    hi = names.indexOf('Head'),
+    hb = new THREE.Box3(),
+    all = new THREE.Box3().setFromBufferAttribute(P),
+    v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    if (dominant(SI, SW, i) === hi) hb.expandByPoint(v.fromBufferAttribute(P, i));
+  }
+  /* hanches (pour la jupe) : demi-largeurs et centre des sommets entre l'entrejambe et la taille */
+  const hip = new THREE.Box3(),
+    H0 = all.max.y - all.min.y;
+  for (let i = 0; i < P.count; i++) {
+    const y = (P.getY(i) - all.min.y) / H0;
+    if (y > 0.46 && y < 0.6) hip.expandByPoint(v.fromBufferAttribute(P, i));
+  }
+  info.hip = hip;
+  /* bouche ≈ 4 cm au-dessus du menton, à l'avant du visage */
+  const mouth = new THREE.Vector3(0, hb.min.y + 0.04, hb.max.z);
+  Object.assign(info, { names, bone, shoulder: wp('upperarm_l'), all, head: hb, mouth });
+  return info;
+}
+const GK = ['getX', 'getY', 'getZ', 'getW'];
+function dominant(SI, SW, v) {
+  let best = -1,
+    bi = 0;
+  for (let k = 0; k < 4; k++) {
+    const w = SW[GK[k]](v);
+    if (w > best) {
+      best = w;
+      bi = SI[GK[k]](v);
+    }
+  }
+  return bi;
+}
+
+/* coque de vêtement : triangles choisis, sommets soudés, lissage de Taubin (efface les muscles), poussés vers
+   l'extérieur de `off` m. Même squelette que le corps. */
+function clothShell(body, names, test, off, color, rough, smooth) {
+  const g = body.geometry,
+    P = g.attributes.position,
+    N = g.attributes.normal,
+    SI = g.attributes.skinIndex,
+    SW = g.attributes.skinWeight,
+    I = g.index;
+  const ok = new Uint8Array(P.count);
+  for (let v = 0; v < P.count; v++) ok[v] = test(names[dominant(SI, SW, v)], P.getY(v)) ? 1 : 0;
+  const idx = [];
+  for (let t = 0; t < I.count; t += 3) {
+    const a = I.getX(t),
+      b = I.getX(t + 1),
+      c = I.getX(t + 2);
+    if (ok[a] && ok[b] && ok[c]) idx.push(a, b, c);
+  }
+  if (!idx.length) return null;
+  const key = new Int32Array(P.count),
+    kmap = new Map();
+  let nk = 0;
+  for (let v = 0; v < P.count; v++) {
+    const k = P.getX(v).toFixed(4) + ',' + P.getY(v).toFixed(4) + ',' + P.getZ(v).toFixed(4);
+    let id = kmap.get(k);
+    if (id === undefined) kmap.set(k, (id = nk++));
+    key[v] = id;
+  }
+  const pos = new Float32Array(nk * 3),
+    nor = new Float32Array(nk * 3),
+    nb = Array.from({ length: nk }, () => new Set()),
+    edge = new Map();
+  for (let v = 0; v < P.count; v++) {
+    const k = key[v] * 3;
+    pos[k] = P.getX(v);
+    pos[k + 1] = P.getY(v);
+    pos[k + 2] = P.getZ(v);
+    nor[k] += N.getX(v);
+    nor[k + 1] += N.getY(v);
+    nor[k + 2] += N.getZ(v);
+  }
+  for (let t = 0; t < idx.length; t += 3)
+    for (let e = 0; e < 3; e++) {
+      const a = key[idx[t + e]],
+        b = key[idx[t + ((e + 1) % 3)]];
+      nb[a].add(b);
+      nb[b].add(a);
+      const ek = a < b ? a * nk + b : b * nk + a;
+      edge.set(ek, (edge.get(ek) || 0) + 1);
+    }
+  const border = new Uint8Array(nk);
+  for (const [ek, n] of edge)
+    if (n === 1) {
+      border[Math.floor(ek / nk)] = 1;
+      border[ek % nk] = 1;
+    }
+  for (let it = 0; it < smooth; it++) {
+    const lam = it % 2 ? -0.53 : 0.5,
+      np = pos.slice();
+    for (let k = 0; k < nk; k++) {
+      let x = 0,
+        y = 0,
+        z = 0,
+        n = 0;
+      for (const j of nb[k]) {
+        if (border[k] && !border[j]) continue;
+        x += pos[j * 3];
+        y += pos[j * 3 + 1];
+        z += pos[j * 3 + 2];
+        n++;
+      }
+      if (!n) continue;
+      for (let c = 0; c < 3; c++) np[k * 3 + c] += ([x, y, z][c] / n - pos[k * 3 + c]) * lam;
+    }
+    pos.set(np);
+  }
+  const ng = g.clone();
+  ng.setIndex(idx);
+  const p2 = ng.attributes.position;
+  for (let v = 0; v < P.count; v++) {
+    const k = key[v] * 3,
+      l = Math.hypot(nor[k], nor[k + 1], nor[k + 2]) || 1;
+    p2.setXYZ(v, pos[k] + (nor[k] / l) * off, pos[k + 1] + (nor[k + 1] / l) * off, pos[k + 2] + (nor[k + 2] / l) * off);
+  }
+  /* normales recalculées sur la forme lissée ; chaque triangle est orienté comme la normale d'origine
+     (certains triangles du modèle sont à l'envers : sinon des morceaux de tissu deviennent noirs) */
+  const acc = new Float32Array(nk * 3),
+    fa = new THREE.Vector3(),
+    fb = new THREE.Vector3(),
+    fc = new THREE.Vector3();
+  for (let t = 0; t < idx.length; t += 3) {
+    const ks = [key[idx[t]] * 3, key[idx[t + 1]] * 3, key[idx[t + 2]] * 3];
+    fa.fromArray(pos, ks[0]);
+    fb.fromArray(pos, ks[1]).sub(fa);
+    fc.fromArray(pos, ks[2]).sub(fa);
+    fb.cross(fc);
+    let d = 0;
+    for (const k of ks) d += fb.x * nor[k] + fb.y * nor[k + 1] + fb.z * nor[k + 2];
+    if (d < 0) fb.negate();
+    for (const k of ks) {
+      acc[k] += fb.x;
+      acc[k + 1] += fb.y;
+      acc[k + 2] += fb.z;
+    }
+  }
+  const NN = ng.attributes.normal;
+  for (let v = 0; v < P.count; v++) {
+    const k = key[v] * 3,
+      l = Math.hypot(acc[k], acc[k + 1], acc[k + 2]) || 1;
+    NN.setXYZ(v, acc[k] / l, acc[k + 1] / l, acc[k + 2] / l);
+  }
+  ng.deleteAttribute('uv');
+  ng.deleteAttribute('tangent');
+  const m = new THREE.SkinnedMesh(ng, new THREE.MeshStandardMaterial({ color, roughness: rough }));
+  m.bind(body.skeleton, body.bindMatrix);
+  m.castShadow = true;
+  m.frustumCulled = false;
+  return m;
+}
+
+/* accroche un objet (coordonnées du modèle au repos) à un os en gardant sa place */
+function attach(bone, obj, root) {
+  root.updateMatrixWorld(true);
+  obj.applyMatrix4(new THREE.Matrix4().copy(bone.matrixWorld).invert().multiply(root.matrixWorld));
+  bone.add(obj);
+}
+
+/* coiffures du salon → coiffures réalistes ; les autres gardent la coiffure procédurale ajustée à la tête */
+const HAIR_MAP = {
+  buzz: 'Hair_Buzzed',
+  short: 'Hair_SimpleParted',
+  sidepart: 'Hair_SimpleParted',
+  slick: 'Hair_SimpleParted',
+  long: 'Hair_Long',
+  bob: 'Hair_Long',
+  pigtails: 'Hair_Buns',
+};
+/* passes de lissage des vêtements (modèle allégé : peu de sommets, trop lisser replie les triangles) */
+const SMOOTH = { shirt: 30, pants: 24, shoe: 10 };
+const SHIRT_B = /spine|clavicle|pelvis/,
+  LEGS_B = /thigh|calf|pelvis|spine_01/;
+
+/* habille le personnage procédural p (joueur) avec le corps réaliste ; ne fait rien si les modèles ne sont pas chargés */
+export function dressBody(p, L) {
+  const src = BODY[L.fem ? 'f' : 'm'];
+  if (!src) return;
+  const root = cloneSkinned(src.scene),
+    k = 1.545 / src.mouth.y; /* bouche à la hauteur de celle du personnage procédural (IK de manger/boire) */
+  /* carrure : le corps entier un peu plus mince ou plus large */
+  const W = { thin: 0.9, avg: 0.94, fit: 0.97, big: 1.06, muscle: 1.03 }[L.build] || 1;
+  root.scale.set(k * W, k, k * W);
+  root.userData.skinBody = true;
+  const bodies = [];
+  let brows = null;
+  root.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    o.frustumCulled = false;
+    o.castShadow = true;
+    if (/superhero/i.test(o.material.name)) bodies.push(o);
+    else if (/hair/i.test(o.material.name)) brows = o;
+  });
+  const b0 = bodies[0],
+    bones = b0.skeleton.bones,
+    bone = n => bones[src.names.indexOf(n)];
+  const skinMat = b0.material.clone();
+  skinMat.color.set(L.skin);
+  if (skinMat.normalScale) skinMat.normalScale.set(0.45, 0.45); /* muscles moins marqués */
+  bodies.forEach(b => (b.material = skinMat));
+  if (brows) {
+    brows.material = brows.material.clone();
+    brows.material.color.set(L.hair);
+  }
+
+  /* vêtements selon la tenue */
+  const H = src.all.max.y - src.all.min.y,
+    y0 = src.all.min.y,
+    hy = y => (y - y0) / H,
+    HIP = 0.5,
+    swim = !!L.swim,
+    top = L.uniform ? 'long' : swim ? 'none' : L.top,
+    skirt = !swim && (top === 'dress' || L.skirt),
+    shirtC = L.uniform === 'police' ? 0x1d2b4a : L.uniform === 'waiter' ? 0xf4f4f4 : L.shirt,
+    pantsC = L.uniform === 'police' ? 0x1a1f2b : L.uniform === 'waiter' ? 0x15151a : L.pants,
+    mats = { skin: skinMat, shirt: null, pants: null, shoe: null };
+  for (const b of bodies) {
+    const add = (m, role) => {
+      if (!m) return;
+      b.parent.add(m);
+      mats[role] = m.material;
+    };
+    if (top !== 'none' && top !== 'shirtless') {
+      const sleeve = top === 't' || top === 'dress' ? /upperarm/ : top === 'tank' ? /^$/ : /upperarm|lowerarm/;
+      add(
+        clothShell(
+          b,
+          src.names,
+          (n, y) => (SHIRT_B.test(n) || sleeve.test(n)) && hy(y) > HIP + 0.035 && hy(y) < 0.865,
+          top === 'hoodie' || top === 'jacket' ? 0.038 : 0.03,
+          shirtC,
+          0.9,
+          SMOOTH.shirt,
+        ),
+        'shirt',
+      );
+    }
+    if (!skirt) {
+      const low = swim ? (L.fem ? 1 : 0.4) : 0.06;
+      if (low < 1)
+        add(
+          clothShell(
+            b,
+            src.names,
+            (n, y) => LEGS_B.test(n) && hy(y) < HIP + 0.1 && hy(y) > low,
+            0.028,
+            pantsC,
+            0.8,
+            SMOOTH.pants,
+          ),
+          'pants',
+        );
+    }
+    if (!swim)
+      add(
+        clothShell(b, src.names, (n, y) => hy(y) < 0.08, 0.03, L.shoe ?? 0x2b2b2b, 0.5, SMOOTH.shoe),
+        'shoe',
+      );
+  }
+  /* jupe ou robe : cône rigide autour des hanches (comme la jupe procédurale) */
+  if (skirt) {
+    const wy = y0 + H * (HIP + 0.08),
+      ky = y0 + H * (top === 'dress' ? 0.3 : 0.36),
+      hb = src.hip,
+      rx = (hb.max.x - hb.min.x) / 2 + 0.02,
+      rz = (hb.max.z - hb.min.z) / 2 + 0.02;
+    const geo = new THREE.LatheGeometry(
+      [
+        [0.001, ky - 0.001],
+        [1.22, ky],
+        [1.06, (wy + ky) / 2],
+        [1, wy],
+        [0, wy + 0.01],
+      ].map(([a, b]) => new THREE.Vector2(a, b)),
+      24,
+    );
+    const sk = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({ color: top === 'dress' ? shirtC : pantsC, roughness: 0.85 }),
+    );
+    sk.scale.set(rx, 1, rz);
+    sk.position.z = (hb.max.z + hb.min.z) / 2;
+    sk.castShadow = true;
+    if (top !== 'dress') mats.pants = sk.material;
+    root.add(sk);
+  }
+
+  /* cheveux et barbe réalistes */
+  const head = bone('Head'),
+    hp = p.userData.headParts || {},
+    real = !L.fem || L.style !== 'buzz' ? HAIR_MAP[L.style] : 'Hair_BuzzedFemale';
+  const addHair = name => {
+    const n = BODY.hair.getObjectByName(name);
+    if (!n) return;
+    const h = n.clone(true);
+    h.traverse(o => {
+      if (o.isMesh) {
+        o.material = o.material.clone();
+        o.material.color.set(L.hair);
+        o.castShadow = true;
+      }
+    });
+    attach(head, h, root);
+  };
+  if (real) addHair(real);
+  if (L.beard === 'full' || L.beard === true) addHair('Hair_Beard');
+  /* pièces procédurales (autres coiffures, barbes, chapeaux, lunettes, boucles) ajustées à la vraie tête */
+  const keep = [
+    ...(hp.hair || []).filter(q => !real || q.role !== 'hair'),
+    ...(L.beard === 'full' || L.beard === true ? [] : hp.beard || []),
+    ...(hp.hat || []),
+  ];
+  if (keep.length) {
+    const hb = src.head,
+      hs = hb.getSize(new THREE.Vector3()),
+      sx = hs.x / 2 / 0.106,
+      sz = hs.z / 2 / 0.116,
+      s = (sx + sz) / 2,
+      fit = new THREE.Matrix4()
+        .makeTranslation((hb.min.x + hb.max.x) / 2, hb.max.y - 0.127 * s, (hb.min.z + hb.max.z) / 2 + 0.004)
+        .multiply(new THREE.Matrix4().makeScale(sx, s, sz))
+        .multiply(new THREE.Matrix4().makeTranslation(0, -1.6, 0));
+    const m = partsMesh(keep);
+    m.applyMatrix4(fit);
+    attach(head, m, root);
+  }
+
+  /* le corps procédural devient invisible (ses groupes restent : objets tenus, poses) */
+  const ud = p.userData;
+  ud.legs.forEach(l => (l.children[0].visible = false));
+  ud.arms.forEach(a => {
+    a.children[0].visible = false;
+    if (a.userData.fore) a.userData.fore.children[0].visible = false;
+  });
+  p.children[4].visible = false;
+  p.add(root);
+  const RIG = {
+    root,
+    k,
+    dims: null,
+    arms: [
+      [bone('upperarm_r'), bone('lowerarm_r'), bone('hand_r')],
+      [bone('upperarm_l'), bone('lowerarm_l'), bone('hand_l')],
+    ],
+    legs: [
+      [bone('thigh_r'), bone('calf_r'), bone('foot_r')],
+      [bone('thigh_l'), bone('calf_l'), bone('foot_l')],
+    ],
+    rest: new Map(),
+  };
+  for (const b of [...RIG.arms.flat(), ...RIG.legs.flat()]) RIG.rest.set(b, b.quaternion.clone());
+  /* proportions du bras du modèle : le squelette de commande les adopte (épaule, coude, paume) et l'IK
+     de manger/boire (solveMouth) s'en sert */
+  {
+    const w = n => src.bone(n).getWorldPosition(new THREE.Vector3()),
+      S = w('upperarm_l'),
+      E = w('lowerarm_l'),
+      Hd = w('hand_l');
+    ud.dims = RIG.dims = {
+      sx: Math.abs(S.x) * k * W,
+      sy: S.y * k,
+      sz: S.z * k,
+      l1: S.distanceTo(E) * k,
+      l2: (E.distanceTo(Hd) + 0.07) * k,
+    };
+  }
+  ud.rig = RIG;
+  /* recolor (bronzage, etc.) vise aussi le corps réaliste */
+  const rc = ud.recolor;
+  ud.recolor = (role, c) => {
+    rc(role, c);
+    if (mats[role]) mats[role].color.set(c);
+  };
+}
+
+/* ---------- copie des poses du squelette de commande vers les os (appelé chaque image) ---------- */
+let TMP = null; /* vecteurs de travail (créés au premier appel) */
+const mkTmp = () => ({
+  v: new THREE.Vector3(),
+  a: new THREE.Vector3(),
+  b: new THREE.Vector3(),
+  c: new THREE.Vector3(),
+  t: new THREE.Vector3(),
+  e: new THREE.Vector3(),
+  n: new THREE.Vector3(),
+  q: new THREE.Quaternion(),
+  q2: new THREE.Quaternion(),
+  pa: new THREE.Vector3(),
+  pb: new THREE.Vector3(),
+  pc: new THREE.Vector3(),
+  pq: new THREE.Quaternion(),
+  pq2: new THREE.Quaternion(),
+});
+/* tourne l'os b (dans le monde) pour que la direction b→enfant devienne dir */
+function aim(b, child, dir) {
+  const T = TMP;
+  b.getWorldPosition(T.pa);
+  child.getWorldPosition(T.pb);
+  T.pc.subVectors(T.pb, T.pa).normalize();
+  T.pq.setFromUnitVectors(T.pc, dir);
+  b.getWorldQuaternion(T.pq2);
+  T.pq2.premultiply(T.pq);
+  b.parent.getWorldQuaternion(T.pq).invert();
+  b.quaternion.copy(T.pq.multiply(T.pq2));
+  b.updateMatrixWorld(true);
+}
+export function updateBody(p) {
+  const R = p && p.userData.rig;
+  if (!R || !p.visible) return;
+  const T = TMP || (TMP = mkTmp());
+  for (const [b, q] of R.rest) b.quaternion.copy(q);
+  R.root.updateMatrixWorld(true);
+  const ud = p.userData;
+  /* bras : IK à deux os, la main va où était la main procédurale */
+  ud.arms.forEach((arm, i) => {
+    const [ua, la, ha] = R.arms[i],
+      fo = arm.userData.fore,
+      holding = fo && fo.children.length > 1;
+    const D = R.dims;
+    arm.position.set((i ? 1 : -1) * D.sx, D.sy, D.sz);
+    if (fo) fo.position.set(0, -D.l1, 0);
+    let fx = fo ? fo.rotation.x : 0;
+    if (!holding && Math.abs(fx) < 0.02) fx = -0.22; /* coude un peu plié au repos : pose détendue */
+    /* paume voulue : coude (0,-l1,0) + Rx(fx)·(0,-l2,0) dans le repère du bras */
+    T.t.set(0, -D.l1 - D.l2 * Math.cos(fx), -D.l2 * Math.sin(fx));
+    arm.updateMatrixWorld(true);
+    arm.localToWorld(T.t);
+    T.e.set(0, -D.l1, -0.12);
+    arm.localToWorld(T.e); /* le coude plie vers l'arrière du bras */
+    ua.getWorldPosition(T.a);
+    la.getWorldPosition(T.b);
+    ha.getWorldPosition(T.c);
+    const l1 = T.a.distanceTo(T.b),
+      l2 = T.b.distanceTo(T.c) + 0.07 * R.k,
+      d = Math.min(Math.max(T.a.distanceTo(T.t), 0.01), l1 + l2 - 0.001);
+    T.v.subVectors(T.t, T.a).normalize();
+    T.n.subVectors(T.e, T.a);
+    T.n.addScaledVector(T.v, -T.n.dot(T.v)).normalize();
+    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d),
+      h = Math.sqrt(Math.max(l1 * l1 - x * x, 0));
+    const E = T.b.copy(T.a).addScaledVector(T.v, x).addScaledVector(T.n, h);
+    aim(ua, la, T.c.subVectors(E, T.a).normalize());
+    la.getWorldPosition(T.a);
+    aim(la, ha, T.c.subVectors(T.t, T.a).normalize());
+    /* l'avant-bras de commande (et l'objet tenu) est décalé pour que sa main tombe sur la vraie main */
+    if (fo) {
+      ha.getWorldPosition(T.b);
+      la.getWorldPosition(T.a);
+      T.b.addScaledVector(T.c.subVectors(T.b, T.a).normalize(), 0.07 * R.k).sub(T.t); /* paume, pas poignet */
+      arm.getWorldQuaternion(T.q).invert();
+      arm.getWorldScale(T.e);
+      T.b.applyQuaternion(T.q).divide(T.e);
+      fo.position.add(T.b);
+    }
+  });
+  /* jambes : la cuisse suit la jambe procédurale ; le genou plie quand la jambe est derrière (marche)
+     ou quand on est assis (mollet vers le bas) */
+  const sit = PV.pose && PV.player === p && PV.pose.kind === 'sit';
+  p.getWorldQuaternion(T.q2);
+  ud.legs.forEach((leg, i) => {
+    const [th, ca, ft] = R.legs[i],
+      rx = leg.rotation.x;
+    T.v.set(0, -1, 0).applyEuler(leg.rotation).applyQuaternion(T.q2);
+    aim(th, ca, T.v);
+    if (sit && rx < -1) T.v.set(0, -1, 0).applyQuaternion(T.q2);
+    else if (rx > 0)
+      T.v
+        .set(0, -1, 0)
+        .applyAxisAngle(T.e.set(1, 0, 0), rx + rx * 1.4)
+        .applyQuaternion(T.q2);
+    aim(ca, ft, T.v);
+  });
+}

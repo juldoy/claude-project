@@ -49,6 +49,14 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
 
 - **Personnages** : `person(shirt,pants,skin,hair,fem,opts)` s'ajoute à la scène. `userData.arms[0|1]` (épaule),
   chaque bras a `userData.fore` (avant-bras, coude à y=-0.3). `walkAnim(g,phase,amp)`. `opts.h` = taille (enfants ≈0.56–0.64).
+- **Corps réaliste du joueur** (`player/body.js`, modèles CC0 de Quaternius dans `public/models/`, 1,4 Mo) : le
+  personnage procédural reste le « squelette de commande » invisible (tout le code continue de tourner
+  `legs`/`arms`/`fore` et d'y accrocher les objets) ; `updateBody()` (avant le rendu, dans `loop()`) recopie ces poses sur
+  les os (IK à deux os pour la main, genou plié en marchant/assis) et décale `fore` pour que l'objet tenu tombe dans la
+  vraie main. `userData.dims` = proportions du bras (utilisées par `solveMouth`). Vêtements = coques lissées sur le même
+  squelette (pas de ceinture), jupe/robe = cône rigide. Coiffures réalistes pour une partie du salon (`HAIR_MAP`), les
+  autres coiffures, barbes, chapeaux et lunettes = pièces procédurales (`opts.keepHead` → `userData.headParts`) ajustées
+  à la vraie tête. Les PNJ gardent le personnage procédural (étapes suivantes : PNJ, puis foules).
 - **Démarrage** : pas d'écran d'accueil (retiré à la demande de Jul) ; « Chargement de la ville… » disparaît au départ.
   Argent à ramasser = liasses de billets (`addCoin` dans `islands.js`, nom historique).
 - **Joueur** : `player`, `face` (orientation), `camYaw`, `pose`/`setPose`/`standUp`, `emote`/`startEmote`/`endEmote`.

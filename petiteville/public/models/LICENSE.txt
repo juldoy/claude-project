@@ -1,0 +1,5 @@
+Modèles 3D des personnages (body_m.glb, body_f.glb, hair.glb)
+Source : « Universal Base Characters » par Quaternius — https://quaternius.com
+Licence : CC0 1.0 Universal (domaine public) — https://creativecommons.org/publicdomain/zero/1.0/
+Modifiés pour Petiteville : maillages allégés (meshoptimizer, ~40 %), textures 512 px en JPEG,
+textures de peau et de cheveux neutralisées (teintées en jeu), coiffures regroupées dans hair.glb.

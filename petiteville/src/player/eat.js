@@ -858,6 +858,8 @@ export function updateParts(dt) {
 }
 export const ease = x => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 export function solveMouth(py, pz, shx) {
+  /* proportions du bras : celles du corps réaliste du joueur (player/body.js) s'il est chargé */
+  const D = PV.player.userData.dims || { sy: 1.33, sz: 0, l1: 0.3, l2: 0.35 };
   const Tx = 0.01,
     Ty = 1.545 - py,
     Tz = 0.16 - pz;
@@ -869,16 +871,16 @@ export function solveMouth(py, pz, shx) {
         sa = Math.sin(ax),
         cb = Math.cos(ay),
         sb = Math.sin(ay);
-      // R=Rx(ax)Ry(ay); coude = S + R*(0,-0.3,0)
+      // R=Rx(ax)Ry(ay); coude = S + R*(0,-l1,0)
       const ex = shx,
-        ey = 1.33 - 0.3 * ca,
-        ez = -0.3 * sa;
-      if (ez < 0.04) continue;
+        ey = D.sy - D.l1 * ca,
+        ez = D.sz - D.l1 * sa;
+      if (ez - D.sz < 0.04) continue;
       for (let fx = -3.1; fx <= -0.8; fx += 0.05) {
         const cf = Math.cos(fx),
           sf = Math.sin(fx);
-        const ly = -0.35 * cf - 0.07 * sf,
-          lz = -0.35 * sf + 0.07 * cf;
+        const ly = -D.l2 * cf - 0.07 * sf,
+          lz = -D.l2 * sf + 0.07 * cf;
         // R*(0,ly,lz): Ry*(0,ly,lz)=(sb*lz,ly,cb*lz); Rx: (x, ca*y-sa*z, sa*y+ca*z)
         const vx = sb * lz,
           vy = ca * ly - sa * cb * lz,
@@ -904,7 +906,8 @@ export function armMouth(arm, k, item, tilt, sx = 1, top = 0.12, T0) {
     py = top * Math.cos(a);
     pz = top * Math.sin(a);
   }
-  const key = py.toFixed(2) + '_' + pz.toFixed(2) + '_' + arm.position.x.toFixed(2);
+  const key =
+    py.toFixed(2) + '_' + pz.toFixed(2) + '_' + arm.position.x.toFixed(2) + '_' + (PV.player.userData.dims ? 'b' : 'p');
   const ps = MPOSE[key] || (MPOSE[key] = solveMouth(py, pz, Math.abs(arm.position.x)));
   const ax = -0.25 + (ps.ax + 0.25) * k,
     fx = -1.05 + (ps.fx + 1.05) * k;
