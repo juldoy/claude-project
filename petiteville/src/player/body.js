@@ -12,13 +12,26 @@ import { PV } from '../core/state.js';
 import { partsMesh } from '../characters.js';
 import { rebuildPlayer } from './player.js';
 
-export const BODY = { m: null, f: null, hair: null };
+export const BODY = { m: null, f: null, hair: null, ml: null, fl: null };
 let loading = null;
 
 /* au démarrage : charge les modèles (main.js attend la fin avant de lancer le jeu) ; si le réseau est lent et que
    le jeu a déjà démarré, le joueur est rhabillé dès que c'est prêt */
 export function init() {
   loadBodies(() => PV.player && !PV.player.userData.rig && rebuildPlayer());
+}
+/* version allégée (~3 000 triangles) pour les PNJ proches : chargée après le démarrage, sans le retarder */
+let loadingLite = null;
+function loadLite() {
+  if (loadingLite) return;
+  const L = new GLTFLoader(),
+    base = import.meta.env.BASE_URL + 'models/';
+  loadingLite = Promise.all(['body_m_lo', 'body_f_lo'].map(f => L.loadAsync(base + f + '.glb')))
+    .then(([m, f]) => {
+      BODY.ml = prep(m.scene);
+      BODY.fl = prep(f.scene);
+    })
+    .catch(e => console.warn('Corps des PNJ non chargé :', e));
 }
 /* charge les 3 fichiers une seule fois ; onReady est appelé quand tout est prêt */
 export function loadBodies(onReady) {
@@ -144,7 +157,23 @@ function dominant(SI, SW, v) {
 
 /* coque de vêtement : triangles choisis, sommets soudés, lissage de Taubin (efface les muscles), poussés vers
    l'extérieur de `off` m. Même squelette que le corps. */
-function clothShell(body, names, test, off, color, rough, smooth) {
+let SHELLS = null; /* géométries de vêtements déjà calculées, partagées entre personnages */
+function clothShell(body, names, test, off, color, rough, smooth, ck) {
+  SHELLS = SHELLS || new Map();
+  const ckey = ck && body.geometry.uuid + '|' + ck + '|' + off + '|' + smooth;
+  let ng = ckey && SHELLS.get(ckey);
+  if (ng === undefined) {
+    ng = shellGeometry(body, names, test, off, smooth);
+    if (ckey) SHELLS.set(ckey, ng);
+  }
+  if (!ng) return null;
+  const m = new THREE.SkinnedMesh(ng, new THREE.MeshStandardMaterial({ color, roughness: rough }));
+  m.bind(body.skeleton, body.bindMatrix);
+  m.castShadow = true;
+  m.frustumCulled = false;
+  return m;
+}
+function shellGeometry(body, names, test, off, smooth) {
   const g = body.geometry,
     P = g.attributes.position,
     N = g.attributes.normal,
@@ -255,11 +284,7 @@ function clothShell(body, names, test, off, color, rough, smooth) {
   }
   ng.deleteAttribute('uv');
   ng.deleteAttribute('tangent');
-  const m = new THREE.SkinnedMesh(ng, new THREE.MeshStandardMaterial({ color, roughness: rough }));
-  m.bind(body.skeleton, body.bindMatrix);
-  m.castShadow = true;
-  m.frustumCulled = false;
-  return m;
+  return ng;
 }
 
 /* accroche un objet (coordonnées du modèle au repos) à un os en gardant sa place */
@@ -270,6 +295,7 @@ const BEARD_CUT = {
     (c.y > 1.628 && c.y < 1.66 && Math.abs(c.x) < 0.035 && c.z > 0.06) ||
     (c.y < 1.628 && Math.abs(c.x) < 0.028 && c.z > 0.04),
 };
+let CUTS = null; /* découpes de barbe déjà faites */
 /* garde les triangles dont le centre passe le test */
 function cutGeometry(g, keep) {
   const I = g.index,
@@ -331,8 +357,25 @@ const SHIRT_B = /spine|clavicle|pelvis/,
   LEGS_B = /thigh|calf|pelvis|spine_01/;
 
 /* habille le personnage procédural p (joueur) avec le corps réaliste ; ne fait rien si les modèles ne sont pas chargés */
-export function dressBody(p, L) {
-  const src = BODY[L.fem ? 'f' : 'm'];
+/* couleurs actuelles du corps procédural (un PNJ peut avoir été recoloré après sa création) */
+function liveColors(p, L) {
+  const m = p.userData.bodyMesh,
+    g = m && m.geometry,
+    out = { shirt: 0x777777, pants: 0x333333, skin: 0xe8bf9c, hair: 0x3b2a1a, ...L };
+  for (const k of ['shirt', 'pants', 'skin', 'hair'])
+    if (out[k] == null) out[k] = { shirt: 0x777777, pants: 0x333333, skin: 0xe8bf9c, hair: 0x3b2a1a }[k];
+  if (!g || !g.userData.ranges) return out;
+  const C = g.attributes.color,
+    c = new THREE.Color();
+  for (const role of ['skin', 'shirt', 'pants', 'hair', 'shoe']) {
+    const r = g.userData.ranges.find(q => q.role === role && q.n);
+    if (r) out[role] = c.setRGB(C.getX(r.s), C.getY(r.s), C.getZ(r.s)).getHex();
+  }
+  return out;
+}
+export function dressBody(p, L, lite = false) {
+  if (lite) L = liveColors(p, L);
+  const src = BODY[(L.fem ? 'f' : 'm') + (lite ? 'l' : '')];
   if (!src) return;
   const root = cloneSkinned(src.scene),
     k = 1.545 / src.mouth.y; /* bouche à la hauteur de celle du personnage procédural (IK de manger/boire) */
@@ -354,20 +397,24 @@ export function dressBody(p, L) {
     bone = n => bones[src.names.indexOf(n)];
   /* peau « réaliste chaude » (choix de Jul) : satinée, léger reflet et lueur chaude */
   const src0 = b0.material,
-    skinMat = new THREE.MeshPhysicalMaterial({
+    skinMat = new (lite ? THREE.MeshStandardMaterial : THREE.MeshPhysicalMaterial)({
       name: src0.name,
       color: L.skin,
       map: src0.map,
       normalMap: src0.normalMap,
       normalScale: new THREE.Vector2(0.35, 0.35) /* muscles moins marqués */,
-      roughness: 0.42,
+      roughness: lite ? 0.5 : 0.42,
       metalness: 0,
-      sheen: 0.5,
-      sheenRoughness: 0.5,
-      sheenColor: new THREE.Color(0xffb38a),
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.45,
       emissive: new THREE.Color(0x1a0804),
+      ...(lite
+        ? {}
+        : {
+            sheen: 0.5,
+            sheenRoughness: 0.5,
+            sheenColor: new THREE.Color(0xffb38a),
+            clearcoat: 0.25,
+            clearcoatRoughness: 0.45,
+          }),
     });
   skinMat.side = THREE.FrontSide; /* cache l’intérieur de la bouche qui ressort après simplification */
   bodies.forEach(b => (b.material = skinMat));
@@ -408,6 +455,7 @@ export function dressBody(p, L) {
           shirtC,
           0.9,
           SMOOTH.shirt,
+          'shirt' + sleeve.source,
         ),
         'shirt',
       );
@@ -424,13 +472,14 @@ export function dressBody(p, L) {
             pantsC,
             0.8,
             SMOOTH.pants,
+            'pants' + low,
           ),
           'pants',
         );
     }
     if (!swim)
       add(
-        clothShell(b, src.names, (n, y) => hy(y) < 0.08, 0.03, L.shoe ?? 0x2b2b2b, 0.5, SMOOTH.shoe),
+        clothShell(b, src.names, (n, y) => hy(y) < 0.08, 0.03, L.shoe ?? 0x2b2b2b, 0.5, SMOOTH.shoe, 'shoe'),
         'shoe',
       );
   }
@@ -477,7 +526,11 @@ export function dressBody(p, L) {
         o.material = o.material.clone();
         o.material.color.set(L.hair);
         o.castShadow = !opacity;
-        if (keep) o.geometry = cutGeometry(o.geometry, keep);
+        if (keep) {
+          CUTS = CUTS || new Map();
+          const ck = o.geometry.uuid + '|' + L.beard;
+          o.geometry = CUTS.get(ck) || CUTS.set(ck, cutGeometry(o.geometry, keep)).get(ck);
+        }
         if (opacity) Object.assign(o.material, { transparent: true, opacity, depthWrite: false });
       }
     });
@@ -522,12 +575,18 @@ export function dressBody(p, L) {
 
   /* le corps procédural devient invisible (ses groupes restent : objets tenus, poses) */
   const ud = p.userData;
+  /* de quoi revenir au corps procédural (PNJ qui s'éloigne) */
+  ud.undo = {
+    arms: ud.arms.map(a => [a.position.clone(), a.userData.fore ? a.userData.fore.position.clone() : null]),
+    dims: ud.dims,
+    recolor: ud.recolor,
+  };
   ud.legs.forEach(l => (l.children[0].visible = false));
   ud.arms.forEach(a => {
     a.children[0].visible = false;
     if (a.userData.fore) a.userData.fore.children[0].visible = false;
   });
-  p.children[4].visible = false;
+  (ud.bodyMesh || p.children[4]).visible = false;
   p.add(root);
   const RIG = {
     root,
@@ -566,6 +625,84 @@ export function dressBody(p, L) {
     rc(role, c);
     if (mats[role]) mats[role].color.set(c);
   };
+}
+
+/* retour au corps procédural */
+export function undressBody(p) {
+  const ud = p.userData,
+    R = ud.rig;
+  if (!R) return;
+  p.remove(R.root);
+  ud.legs.forEach(l => (l.children[0].visible = true));
+  ud.arms.forEach((a, i) => {
+    a.children[0].visible = true;
+    const [ap, fp] = ud.undo.arms[i];
+    a.position.copy(ap);
+    if (a.userData.fore) {
+      a.userData.fore.children[0].visible = true;
+      if (fp) a.userData.fore.position.copy(fp);
+    }
+  });
+  (ud.bodyMesh || p.children[4]).visible = true;
+  ud.dims = ud.undo.dims;
+  ud.recolor = ud.undo.recolor;
+  ud.rig = null;
+  ud.undo = null;
+}
+
+/* ---------- PNJ proches : corps réaliste allégé, les autres gardent le corps procédural ---------- */
+const NPC_MAX = 20 /* corps réalistes en même temps */,
+  NPC_IN = 20 /* m : un PNJ plus proche devient réaliste… */,
+  NPC_OUT = 25; /* …et redevient procédural au-delà */
+const NPC = { on: null, tick: 0 };
+let TMPV = null;
+const shown = o => {
+  for (let q = o; q; q = q.parent) {
+    if (!q.visible) return false;
+    if (q.isScene) return true;
+  }
+  return false; /* retiré de la scène */
+};
+export function updateNpcBodies(people, cam) {
+  TMPV = TMPV || new THREE.Vector3();
+  NPC.on = NPC.on || new Set();
+  if (!BODY.ml) {
+    if (BODY.m) loadLite();
+    return;
+  }
+  const me = PV.player;
+  if (++NPC.tick % 8 === 0) {
+    const d2 = g => g.getWorldPosition(TMPV).distanceToSquared(cam);
+    /* sortants : loin, cachés ou retirés */
+    for (const g of NPC.on)
+      if (!shown(g) || d2(g) > NPC_OUT * NPC_OUT) {
+        undressBody(g);
+        NPC.on.delete(g);
+      }
+    /* entrants : les plus proches, deux par passage pour étaler le coût */
+    const cand = [];
+    for (let i = people.length - 1; i >= 0; i--) {
+      const g = people[i];
+      if (!g.parent && g !== me) {
+        if (!g.userData.rig) people.splice(i, 1); /* personnage supprimé */
+        continue;
+      }
+      if (g === me || NPC.on.has(g) || g.userData.rig || !g.userData.look) continue;
+      const d = d2(g);
+      if (d < NPC_IN * NPC_IN && shown(g)) cand.push([d, g]);
+    }
+    cand.sort((a, b) => a[0] - b[0]);
+    for (const [, g] of cand.slice(0, Math.min(1, NPC_MAX - NPC.on.size))) {
+      dressBody(g, g.userData.look, true);
+      if (!g.userData.rig) continue;
+      NPC.on.add(g);
+      /* ombre portée par le corps seulement (vêtements et cheveux : coût de rendu en moins) */
+      g.userData.rig.root.traverse(o => {
+        if (o.isMesh && !/superhero/i.test(o.material.name || '')) o.castShadow = false;
+      });
+    }
+  }
+  for (const g of NPC.on) updateBody(g);
 }
 
 /* ---------- copie des poses du squelette de commande vers les os (appelé chaque image) ---------- */

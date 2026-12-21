@@ -7,6 +7,8 @@ export let PM;
 
 /* ---------- personnages ---------- */
 export const GC = {};
+/* tous les personnages créés (le corps réaliste des PNJ proches s'en sert : player/body.js) */
+export const PEOPLE = [];
 export const gc = (k, f) => GC[k] || (GC[k] = f());
 export const lathe = (k, pts, seg = 18) =>
   gc(
@@ -807,18 +809,38 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         -0.3,
       ),
     );
-  /* pièces de la tête (coiffure, barbe, chapeau, lunettes) gardées pour le corps réaliste du joueur (player/body.js) */
-  const headParts = o.keepHead
-    ? { hair: body.slice(iHair, iHairEnd), beard: body.slice(iBeard, iHat), hat: body.slice(iHat, iHeadEnd) }
-    : null;
-  g.add(partsMesh(body));
+  /* pièces de la tête gardées pour le corps réaliste (joueur et PNJ proches) */
+  const headParts = {
+    hair: body.slice(iHair, iHairEnd),
+    beard: body.slice(iBeard, iHat),
+    hat: body.slice(iHat, iHeadEnd),
+  };
+  const bodyMesh = partsMesh(body);
+  g.add(bodyMesh);
   const hs = o.h || (o.plain ? 1 : fem ? 0.9 + R() * 0.08 : 0.93 + R() * 0.13);
   g.scale.setScalar(hs);
   g.userData = {
     legs,
     arms,
     hs,
+    bodyMesh,
     headParts,
+    look: {
+      fem,
+      style,
+      beard,
+      top,
+      skirt,
+      swim,
+      bikini,
+      uniform: o.uniform || null,
+      build,
+      skin,
+      hair,
+      shirt,
+      pants,
+      shoe,
+    },
     recolor(role, c) {
       const col = new THREE.Color(c);
       g.traverse(o => {
@@ -832,6 +854,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
   };
   if (PV.curWhere >= 0) indoorPeople.push({ g, where: PV.curWhere });
   scene.add(g);
+  PEOPLE.push(g);
   return g;
 }
 export function walkAnim(g, t, a) {
