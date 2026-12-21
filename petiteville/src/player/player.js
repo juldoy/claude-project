@@ -7,6 +7,7 @@ import { indoorPeople } from '../npcs/indoor.js';
 import { FACTS, gymFx, plook } from '../places/buildings.js';
 import { hold, setFx } from './eat.js';
 import { baseY } from './emotes.js';
+import { dressBody } from './body.js';
 import { tvDraw, tvMap, tvOffSet, tvOnSet, tvs } from '../tv.js';
 import { toast } from '../ui/hud.js';
 
@@ -30,7 +31,9 @@ export function makePlayer() {
       uniform: L.uniform,
       swim: !!L.swim,
       bikini: !!L.swim && L.fem,
+      keepHead: true,
     });
+  dressBody(p, L);
   p.userData.skinC = new THREE.Color(L.skin);
   p.rotation.order = 'YXZ';
   return p;
@@ -57,7 +60,7 @@ export function rebuildPlayer() {
       }
     }),
   );
-  [...old.children].slice(5).forEach(c => np.add(c));
+  [...old.children].slice(5).forEach(c => !c.userData.skinBody && np.add(c));
   np.userData.rowZ = old.userData.rowZ;
   scene.remove(old);
   PV.player = np;

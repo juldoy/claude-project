@@ -300,7 +300,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       1,
       1,
       hair,
-      'hair',
+      'brow',
       0,
       0.12,
     ),
@@ -311,7 +311,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       1,
       1,
       hair,
-      'hair',
+      'brow',
       0,
       -0.12,
     ),
@@ -338,6 +338,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       c: shirt,
       role: 'shirt',
     });
+  const iHair = body.length;
   {
     const capK = { buzz: 0.5, mohawk: 0.45, spiky: 0.5 }[style] || 0.56;
     if (style !== 'bald' && style !== 'afro')
@@ -538,6 +539,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       ),
     );
   }
+  const iHairEnd = body.length,
+    iBeard = body.length;
   if (beard) {
     const bc = beard === 'stubble' ? new THREE.Color(skin).lerp(new THREE.Color(hair), 0.4).getHex() : hair,
       br = beard === 'stubble' ? 'stub' : 'hair';
@@ -567,6 +570,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       );
     if (beard === 'goatee') body.push(at(S(0.03), hd(0, -0.088, 0.088), 1.1, 1.3, 0.8, hair, 'hair'));
   }
+  const iHat = body.length;
   if (hat) {
     const hc =
         o.hatC != null
@@ -665,6 +669,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         'shades',
       ),
     );
+  const iHeadEnd = body.length;
   if (chain)
     body.push(
       at(
@@ -802,6 +807,10 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         -0.3,
       ),
     );
+  /* pièces de la tête (coiffure, barbe, chapeau, lunettes) gardées pour le corps réaliste du joueur (player/body.js) */
+  const headParts = o.keepHead
+    ? { hair: body.slice(iHair, iHairEnd), beard: body.slice(iBeard, iHat), hat: body.slice(iHat, iHeadEnd) }
+    : null;
   g.add(partsMesh(body));
   const hs = o.h || (o.plain ? 1 : fem ? 0.9 + R() * 0.08 : 0.93 + R() * 0.13);
   g.scale.setScalar(hs);
@@ -809,6 +818,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
     legs,
     arms,
     hs,
+    headParts,
     recolor(role, c) {
       const col = new THREE.Color(c);
       g.traverse(o => {
