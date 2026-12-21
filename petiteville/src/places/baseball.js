@@ -187,6 +187,7 @@ function makeBallPlayer(team, i, name, num) {
     build: 'fit',
     shoe: 0x111111,
   });
+  g.userData.npcFarOk = true; /* corps réaliste visible de loin (estrades) */
   const nl = label(String(num), team === 0 ? '#ffffff' : '#8e8e93', '#0e3550', 0.3, 0.16, g);
   nl.position.set(0, 1.28, -0.16);
   nl.rotation.y = PI;
@@ -354,6 +355,7 @@ export function buildBaseball() {
       top: 'long',
       shoe: 0x111111,
     });
+    g.userData.npcFarOk = true;
     const pos = [
       [-2.5, 0, PI / 2],
       [16.5, 12.5, -PI * 0.75],

@@ -420,6 +420,9 @@ export function dressBody(p, L, lite = false) {
     swim = !!L.swim,
     top = L.uniform ? 'long' : swim ? 'none' : L.top,
     skirt = !swim && (top === 'dress' || L.skirt),
+    party = !!L.party /* tenue de soirée : robe courte et ajustée, camisole courte (nombril), tissus satinés */,
+    shirtHi = party && L.fem ? 0.835 : 0.865 /* décolleté */,
+    shirtLo = party && L.fem && top !== 'dress' ? 0.6 : HIP + 0.035 /* camisole courte */,
     shirtC = L.uniform === 'police' ? 0x1d2b4a : L.uniform === 'waiter' ? 0xf4f4f4 : L.shirt,
     pantsC = L.uniform === 'police' ? 0x1a1f2b : L.uniform === 'waiter' ? 0x15151a : L.pants,
     mats = { skin: skinMat, shirt: null, pants: null, shoe: null };
@@ -434,17 +437,24 @@ export function dressBody(p, L, lite = false) {
       mats[role] = m.material;
     };
     if (top !== 'none' && top !== 'shirtless') {
-      const sleeve = top === 't' || top === 'dress' ? /upperarm/ : top === 'tank' ? /^$/ : /upperarm|lowerarm/;
+      const sleeve =
+        party && L.fem
+          ? /^$/
+          : top === 't' || top === 'dress'
+            ? /upperarm/
+            : top === 'tank'
+              ? /^$/
+              : /upperarm|lowerarm/;
       add(
         clothShell(
           b,
           src.names,
-          (n, y) => (SHIRT_B.test(n) || sleeve.test(n)) && hy(y) > HIP + 0.035 && hy(y) < 0.865,
-          top === 'hoodie' || top === 'jacket' ? 0.038 : 0.03,
+          (n, y) => (SHIRT_B.test(n) || sleeve.test(n)) && hy(y) > shirtLo && hy(y) < shirtHi,
+          top === 'hoodie' || top === 'jacket' ? 0.038 : party ? 0.024 : 0.03,
           shirtC,
-          0.9,
+          party ? 0.45 : 0.9,
           SMOOTH.shirt,
-          'shirt' + sleeve.source,
+          'shirt' + sleeve.source + shirtLo + shirtHi + party,
         ),
         'shirt',
       );
@@ -475,15 +485,15 @@ export function dressBody(p, L, lite = false) {
   /* jupe ou robe : cône rigide autour des hanches (comme la jupe procédurale) */
   if (skirt) {
     const wy = y0 + H * (HIP + 0.08),
-      ky = y0 + H * (top === 'dress' ? 0.3 : 0.36),
+      ky = y0 + H * (party ? 0.415 : top === 'dress' ? 0.3 : 0.36) /* soirée : mi-cuisse */,
       hb = src.hip,
       rx = (hb.max.x - hb.min.x) / 2 + 0.02,
       rz = (hb.max.z - hb.min.z) / 2 + 0.02;
     const geo = new THREE.LatheGeometry(
       [
         [0.001, ky - 0.001],
-        [1.22, ky],
-        [1.06, (wy + ky) / 2],
+        [party ? 1.08 : 1.22, ky],
+        [party ? 1.04 : 1.06, (wy + ky) / 2],
         [1, wy],
         [0, wy + 0.01],
       ].map(([a, b]) => new THREE.Vector2(a, b)),
@@ -491,7 +501,11 @@ export function dressBody(p, L, lite = false) {
     );
     const sk = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ color: top === 'dress' ? shirtC : pantsC, roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({
+        color: top === 'dress' ? shirtC : pantsC,
+        roughness: party ? 0.38 : 0.85,
+        metalness: party ? 0.12 : 0,
+      }),
     );
     sk.scale.set(rx, 1, rz);
     sk.position.z = (hb.max.z + hb.min.z) / 2;
@@ -640,9 +654,10 @@ export function undressBody(p) {
 }
 
 /* ---------- PNJ proches : corps réaliste allégé, les autres gardent le corps procédural ---------- */
-const NPC_MAX = 36 /* corps réalistes en même temps */,
-  NPC_IN = 24 /* m : un PNJ plus proche devient réaliste… */,
-  NPC_OUT = 29 /* …et redevient procédural au-delà */,
+const NPC_MAX = 48 /* corps réalistes en même temps */,
+  NPC_IN = 34 /* m : un PNJ plus proche devient réaliste… */,
+  NPC_OUT = 40 /* …et redevient procédural au-delà */,
+  NPC_FAR = 130 /* m : joueurs et arbitres de baseball (userData.npcFarOk), vus depuis les estrades */,
   NPC_STEP = 4; /* habillés par passage (~1 ms chacun, coques en cache) ; tous d'un coup au premier passage */
 const NPC = { on: null, tick: 0, first: false };
 let TMPV = null;
@@ -662,7 +677,7 @@ export function updateNpcBodies(people, cam) {
     const d2 = g => g.getWorldPosition(TMPV).distanceToSquared(cam);
     /* sortants : loin, cachés ou retirés */
     for (const g of NPC.on)
-      if (!shown(g) || d2(g) > NPC_OUT * NPC_OUT) {
+      if (!shown(g) || d2(g) > (g.userData.npcFarOk ? NPC_FAR + 10 : NPC_OUT) ** 2) {
         undressBody(g);
         NPC.on.delete(g);
       }
@@ -675,10 +690,24 @@ export function updateNpcBodies(people, cam) {
         continue;
       }
       if (g === me || NPC.on.has(g) || g.userData.rig || !g.userData.look) continue;
-      const d = d2(g);
-      if (d < NPC_IN * NPC_IN && shown(g)) cand.push([d, g]);
+      const d = d2(g),
+        far = g.userData.npcFarOk;
+      if (d < (far ? NPC_FAR : NPC_IN) ** 2 && shown(g)) cand.push([far ? d * 0.01 : d, g]); /* prioritaires */
     }
     cand.sort((a, b) => a[0] - b[0]);
+    /* plein : un PNJ habillé nettement plus loin que le candidat le plus proche lui cède sa place */
+    if (cand.length && NPC.on.size >= NPC_MAX) {
+      let far = null,
+        fd = 0;
+      for (const g of NPC.on) {
+        const d = g.userData.npcFarOk ? 0 : d2(g);
+        if (d > fd) [far, fd] = [g, d];
+      }
+      if (far && Math.sqrt(fd) > Math.sqrt(cand[0][0]) + 4) {
+        undressBody(far);
+        NPC.on.delete(far);
+      }
+    }
     for (const [, g] of cand.slice(0, Math.min(NPC.first ? NPC_STEP : NPC_MAX, NPC_MAX - NPC.on.size))) {
       dressBody(g, g.userData.look, true);
       if (!g.userData.rig) continue;
@@ -689,8 +718,10 @@ export function updateNpcBodies(people, cam) {
       });
     }
     NPC.first = true;
+    for (const g of NPC.on) g.userData.npcFar = d2(g) > 400;
   }
-  for (const g of NPC.on) updateBody(g);
+  /* au-delà de 20 m : pose recopiée une image sur deux (moitié moins de calcul, invisible à cette distance) */
+  for (const g of NPC.on) if (!g.userData.npcFar || NPC.tick & 1) updateBody(g);
 }
 
 /* ---------- copie des poses du squelette de commande vers les os (appelé chaque image) ---------- */

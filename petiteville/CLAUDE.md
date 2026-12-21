@@ -56,12 +56,14 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   vraie main. `userData.dims` = proportions du bras (utilisées par `solveMouth`). Vêtements = coques lissées sur le même
   squelette (pas de ceinture), jupe/robe = cône rigide. Coiffures réalistes pour une partie du salon (`HAIR_MAP`), les
   autres coiffures, barbes, chapeaux et lunettes = pièces procédurales (`opts.keepHead` → `userData.headParts`) ajustées
-  à la vraie tête. **PNJ** : `updateNpcBodies(PEOPLE, cam)` (dans `loop()`) habille au plus 36 PNJ à moins de 24 m
-  (déshabille au-delà de 29 m, 4 par 2 images, tous d'un coup au premier passage) avec les modèles allégés `body_*_lo.glb` (~3 000 triangles) ; couleurs
+  à la vraie tête. **PNJ** : `updateNpcBodies(PEOPLE, cam)` (dans `loop()`) habille au plus 48 PNJ à moins de 34 m (les plus proches d'abord, un PNJ loin cède sa place ; joueurs
+  et arbitres de baseball `userData.npcFarOk` jusqu'à 130 m ; pose recopiée 1 image sur 2 au-delà de 20 m)
+  (déshabille au-delà de 40 m, 4 par 2 images, tous d'un coup au premier passage) avec les modèles allégés `body_*_lo.glb` (~3 000 triangles) ; couleurs
   lues sur `userData.bodyMesh`, apparence d'origine dans `userData.look`, `undressBody()` restaure tout. `PEOPLE`
   (characters.js) = registre de tous les `person()`. Coques de vêtements et barbes mises en cache (partagées) :
   habiller un PNJ coûte ~1 ms. Modèles allégés chargés avec ceux du joueur (le démarrage les attend).
-  Vêtements/cheveux des PNJ sans ombre portée (perf). Foules (InstancedMesh) non concernées.
+  Vêtements/cheveux des PNJ sans ombre portée (perf). Tenue de soirée : `partyLook(fem, k)` (characters.js) → `look.party`
+  (robe courte satinée, camisole courte + mini-jupe) ; utilisée à la discothèque et au bar. Foules (InstancedMesh) non concernées.
 - **Démarrage** : pas d'écran d'accueil (retiré à la demande de Jul) ; « Chargement de la ville… » disparaît au départ.
   Argent à ramasser = liasses de billets (`addCoin` dans `islands.js`, nom historique).
 - **Joueur** : `player`, `face` (orientation), `camYaw`, `pose`/`setPose`/`standUp`, `emote`/`startEmote`/`endEmote`.
