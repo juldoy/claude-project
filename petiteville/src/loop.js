@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PV } from './core/state.js';
 import { MASTER, ac, noise, tone } from './audio.js';
 import { carry, hitStop, nearLoose, pickBall, throwBall, updateImpFx, updateLoose } from './balls.js';
-import { walkAnim } from './characters.js';
+import { PEOPLE, walkAnim } from './characters.js';
 import { running, tackleT } from './combat.js';
 import { jx, jy, keys } from './controls.js';
 import { $, PI, camera, renderer, scene, sky, sun } from './core/engine.js';
@@ -38,7 +38,7 @@ import { FLY, updatePlanes } from './vehicles/plane.js';
 import { updatePlaces } from './places/park.js';
 import { updateZoo } from './places/zoo.js';
 import { armMouth, ease, fxs, updateEat, updateParts } from './player/eat.js';
-import { BODY, updateBody } from './player/body.js';
+import { BODY, updateBody, updateNpcBodies } from './player/body.js';
 import { BARN, baseY, endEmote, updateEmote, updateFireworks, updatePoolDive } from './player/emotes.js';
 import { updateJump } from './player/jump.js';
 import { angDiff, makePlayer, rebuildPlayer, standUp, updatePose } from './player/player.js';
@@ -1112,6 +1112,7 @@ export function loop() {
   updateBatches();
   adaptRes();
   updateBody(PV.player);
+  updateNpcBodies(PEOPLE, camera.position);
   renderNear(camera, undefined, PV.inside < 0 ? 900 : Infinity);
 }
 export function start(d) {
