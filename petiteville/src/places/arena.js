@@ -1399,7 +1399,7 @@ export function updateArena(dt) {
   /* ambiance de salle de spectacle : on baisse le soleil à l'intérieur */
   if (inA !== ARENA.dim) {
     ARENA.dim = inA;
-    sun.intensity = inA ? 0.45 : 2.4;
+    sun.intensity = inA ? 0.45 : 2.5;
     if (ARENA.hemi) ARENA.hemi.intensity = inA ? 0.2 : 0.35;
   }
   if (d > 150) {
