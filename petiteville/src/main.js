@@ -23,7 +23,7 @@ import { init as player_eat_1 } from './player/eat.js';
 import { init as ui_menus_1 } from './ui/menus.js';
 import { init as combat_1 } from './combat.js';
 import { init as player_emotes_1 } from './player/emotes.js';
-import { init as player_body_1 } from './player/body.js';
+import { init as player_body_1, loadBodies } from './player/body.js';
 import { init as controls_1 } from './controls.js';
 import { init as loop_1 } from './loop.js';
 import { init as ui_map_1 } from './ui/map.js';
@@ -61,6 +61,8 @@ controls_1();
 loop_1();
 ui_map_1();
 vehicles_plane_1();
-Promise.race([document.fonts.load('76px "Lilita One"'), new Promise(r => setTimeout(r, 1500))])
-  .catch(() => {})
-  .then(boot);
+/* on attend la police et le corps réaliste du joueur (au plus 12 s) : rien n'apparaît avant qu'il soit prêt */
+Promise.all([
+  Promise.race([document.fonts.load('76px "Lilita One"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {}),
+  Promise.race([new Promise(r => loadBodies(r)), new Promise(r => setTimeout(r, 12000))]),
+]).then(boot);

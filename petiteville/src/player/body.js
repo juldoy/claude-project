@@ -15,9 +15,10 @@ import { rebuildPlayer } from './player.js';
 export const BODY = { m: null, f: null, hair: null };
 let loading = null;
 
-/* au démarrage : charge les modèles puis rhabille le joueur */
+/* au démarrage : charge les modèles (main.js attend la fin avant de lancer le jeu) ; si le réseau est lent et que
+   le jeu a déjà démarré, le joueur est rhabillé dès que c'est prêt */
 export function init() {
-  loadBodies(() => PV.player && rebuildPlayer());
+  loadBodies(() => PV.player && !PV.player.userData.rig && rebuildPlayer());
 }
 /* charge les 3 fichiers une seule fois ; onReady est appelé quand tout est prêt */
 export function loadBodies(onReady) {
@@ -42,6 +43,8 @@ function prep(scene) {
     if (!o.isSkinnedMesh) return;
     if (/superhero/i.test(o.material.name)) info.bodies.push(o);
     else if (/hair/i.test(o.material.name)) info.brows = o;
+    fixWinding(o.geometry);
+    if (/superhero/i.test(o.material.name)) smoothNormals(o.geometry);
   });
   const b0 = info.bodies[0],
     names = b0.skeleton.bones.map(b => b.name),
@@ -70,6 +73,60 @@ function prep(scene) {
   const mouth = new THREE.Vector3(0, hb.min.y + 0.04, hb.max.z);
   Object.assign(info, { names, bone, shoulder: wp('upperarm_l'), all, head: hb, mouth });
   return info;
+}
+/* certains triangles du modèle sont à l'envers : vus de face, three les traite comme
+   des faces arrière (normale inversée → menton et mâchoire sombres). On les retourne
+   pour que l'ordre des sommets suive les normales. */
+function fixWinding(g) {
+  const I = g.index,
+    P = g.attributes.position,
+    N = g.attributes.normal;
+  if (!I || !N) return;
+  const a = new THREE.Vector3(),
+    b = new THREE.Vector3(),
+    c = new THREE.Vector3(),
+    n = new THREE.Vector3();
+  for (let t = 0; t < I.count; t += 3) {
+    const i0 = I.getX(t),
+      i1 = I.getX(t + 1),
+      i2 = I.getX(t + 2);
+    a.fromBufferAttribute(P, i0);
+    b.fromBufferAttribute(P, i1).sub(a);
+    c.fromBufferAttribute(P, i2).sub(a);
+    b.cross(c);
+    n.fromBufferAttribute(N, i0);
+    n.x += N.getX(i1) + N.getX(i2);
+    n.y += N.getY(i1) + N.getY(i2);
+    n.z += N.getZ(i1) + N.getZ(i2);
+    if (b.dot(n) < 0) {
+      I.setX(t + 1, i2);
+      I.setX(t + 2, i1);
+    }
+  }
+  I.needsUpdate = true;
+}
+/* la simplification laisse des normales d'origine sur des sommets déplacés (mâchoire
+   et bouche sombres) : on les recalcule, lissées par-dessus les coutures de texture */
+function smoothNormals(g) {
+  g.computeVertexNormals();
+  const P = g.attributes.position,
+    N = g.attributes.normal,
+    acc = new Map(),
+    key = i => P.getX(i).toFixed(4) + ',' + P.getY(i).toFixed(4) + ',' + P.getZ(i).toFixed(4);
+  for (let i = 0; i < P.count; i++) {
+    const k = key(i),
+      a = acc.get(k) || [0, 0, 0];
+    a[0] += N.getX(i);
+    a[1] += N.getY(i);
+    a[2] += N.getZ(i);
+    acc.set(k, a);
+  }
+  for (let i = 0; i < P.count; i++) {
+    const a = acc.get(key(i)),
+      l = Math.hypot(a[0], a[1], a[2]) || 1;
+    N.setXYZ(i, a[0] / l, a[1] / l, a[2] / l);
+  }
+  N.needsUpdate = true;
 }
 const GK = ['getX', 'getY', 'getZ', 'getW'];
 function dominant(SI, SW, v) {
@@ -206,6 +263,38 @@ function clothShell(body, names, test, off, color, rough, smooth) {
 }
 
 /* accroche un objet (coordonnées du modèle au repos) à un os en gardant sa place */
+/* découpes de la barbe Quaternius (repère de la tête d'homme, bouche ≈ y 1.635) */
+const BEARD_CUT = {
+  stache: c => c.y > 1.628 && c.y < 1.66 && Math.abs(c.x) < 0.04 && c.z > 0.06,
+  goatee: c =>
+    (c.y > 1.628 && c.y < 1.66 && Math.abs(c.x) < 0.035 && c.z > 0.06) ||
+    (c.y < 1.628 && Math.abs(c.x) < 0.028 && c.z > 0.04),
+};
+/* garde les triangles dont le centre passe le test */
+function cutGeometry(g, keep) {
+  const I = g.index,
+    P = g.attributes.position,
+    out = [],
+    c = new THREE.Vector3(),
+    v = new THREE.Vector3();
+  for (let t = 0; t < I.count; t += 3) {
+    c.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) c.add(v.fromBufferAttribute(P, I.getX(t + k)));
+    if (keep(c.multiplyScalar(1 / 3))) out.push(I.getX(t), I.getX(t + 1), I.getX(t + 2));
+  }
+  const ng = g.clone();
+  ng.setIndex(out);
+  return ng;
+}
+/* passe une coiffure d'une tête à l'autre : boîtes de tête alignées par le dessus */
+function refit(a, b) {
+  const sa = a.getSize(new THREE.Vector3()),
+    sb = b.getSize(new THREE.Vector3());
+  return new THREE.Matrix4()
+    .makeTranslation((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2)
+    .multiply(new THREE.Matrix4().makeScale(sb.x / sa.x, sb.y / sa.y, sb.z / sa.z))
+    .multiply(new THREE.Matrix4().makeTranslation(-(a.min.x + a.max.x) / 2, -a.max.y, -(a.min.z + a.max.z) / 2));
+}
 function attach(bone, obj, root) {
   root.updateMatrixWorld(true);
   obj.applyMatrix4(new THREE.Matrix4().copy(bone.matrixWorld).invert().multiply(root.matrixWorld));
@@ -213,15 +302,29 @@ function attach(bone, obj, root) {
 }
 
 /* coiffures du salon → coiffures réalistes ; les autres gardent la coiffure procédurale ajustée à la tête */
+/* coiffure Quaternius de base pour chaque style ; les styles marqués dans HAIR_EXTRA
+   gardent en plus leurs pièces procédurales (queue, chignon, crête…) sans la calotte */
 const HAIR_MAP = {
   buzz: 'Hair_Buzzed',
   short: 'Hair_SimpleParted',
   sidepart: 'Hair_SimpleParted',
   slick: 'Hair_SimpleParted',
+  spiky: 'Hair_SimpleParted',
+  mullet: 'Hair_SimpleParted',
+  manbun: 'Hair_SimpleParted',
+  pony: 'Hair_SimpleParted',
+  bun: 'Hair_SimpleParted',
+  braids: 'Hair_SimpleParted',
+  curly: 'Hair_Buzzed',
+  afro: 'Hair_Buzzed',
+  mohawk: 'Hair_Buzzed',
   long: 'Hair_Long',
   bob: 'Hair_Long',
   pigtails: 'Hair_Buns',
 };
+const HAIR_EXTRA = { mullet: 1, manbun: 1, pony: 1, bun: 1, braids: 1, curly: 1, mohawk: 1 };
+/* coiffures modelées pour la tête de femme (les autres le sont pour l'homme) */
+const FEM_HAIR = { Hair_Long: 1, Hair_Buns: 1, Hair_BuzzedFemale: 1 };
 /* passes de lissage des vêtements (modèle allégé : peu de sommets, trop lisser replie les triangles) */
 const SMOOTH = { shirt: 30, pants: 24, shoe: 10 };
 const SHIRT_B = /spine|clavicle|pelvis/,
@@ -252,6 +355,8 @@ export function dressBody(p, L) {
   const skinMat = b0.material.clone();
   skinMat.color.set(L.skin);
   if (skinMat.normalScale) skinMat.normalScale.set(0.45, 0.45); /* muscles moins marqués */
+  skinMat.vertexColors = false;
+  skinMat.side = THREE.FrontSide; /* cache l’intérieur de la bouche qui ressort après simplification */
   bodies.forEach(b => (b.material = skinMat));
   if (brows) {
     brows.material = brows.material.clone();
@@ -272,6 +377,10 @@ export function dressBody(p, L) {
   for (const b of bodies) {
     const add = (m, role) => {
       if (!m) return;
+      /* là où les couches se croisent (taille, hanches), la chemise passe devant le
+         pantalon, qui passe devant la peau */
+      const po = { shirt: -2, pants: -1 }[role];
+      if (po) Object.assign(m.material, { polygonOffset: true, polygonOffsetFactor: po, polygonOffsetUnits: po * 2 });
       b.parent.add(m);
       mats[role] = m.material;
     };
@@ -343,26 +452,44 @@ export function dressBody(p, L) {
   /* cheveux et barbe réalistes */
   const head = bone('Head'),
     hp = p.userData.headParts || {},
-    real = !L.fem || L.style !== 'buzz' ? HAIR_MAP[L.style] : 'Hair_BuzzedFemale';
-  const addHair = name => {
+    real = L.fem && L.style === 'buzz' ? 'Hair_BuzzedFemale' : HAIR_MAP[L.style];
+  const addHair = (name, keep, opacity) => {
     const n = BODY.hair.getObjectByName(name);
     if (!n) return;
-    const h = n.clone(true);
+    const h = n.clone(true),
+      from = BODY[FEM_HAIR[name] ? 'f' : 'm'];
+    if (from !== src) h.applyMatrix4(refit(from.head, src.head));
     h.traverse(o => {
       if (o.isMesh) {
         o.material = o.material.clone();
         o.material.color.set(L.hair);
-        o.castShadow = true;
+        o.castShadow = !opacity;
+        if (keep) o.geometry = cutGeometry(o.geometry, keep);
+        if (opacity) Object.assign(o.material, { transparent: true, opacity, depthWrite: false });
       }
     });
     attach(head, h, root);
   };
   if (real) addHair(real);
+  if (L.style === 'afro') {
+    /* boule de cheveux autour du crâne, ouverte sur le visage */
+    const hb = src.head,
+      hs = hb.getSize(new THREE.Vector3()),
+      g = new THREE.SphereGeometry(0.5, 24, 16, Math.PI / 2 + 1, Math.PI * 2 - 2, 0, Math.PI * 0.66),
+      m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: L.hair, roughness: 0.95, side: THREE.DoubleSide }));
+    m.scale.set(hs.x * 1.7, hs.y * 1.3, hs.z * 1.55);
+    m.position.set((hb.min.x + hb.max.x) / 2, hb.max.y - hs.y * 0.3, (hb.min.z + hb.max.z) / 2 - hs.z * 0.1);
+    m.castShadow = true;
+    attach(head, m, root);
+  }
   if (L.beard === 'full' || L.beard === true) addHair('Hair_Beard');
+  else if (L.beard === 'stubble') addHair('Hair_Beard', null, 0.35);
+  else if (L.beard) addHair('Hair_Beard', BEARD_CUT[L.beard]);
+  const hairs = hp.hair || [],
+    cap = hairs.findIndex(q => q.role === 'hair'); /* 1re pièce = calotte, remplacée par la vraie coiffure */
   /* pièces procédurales (autres coiffures, barbes, chapeaux, lunettes, boucles) ajustées à la vraie tête */
   const keep = [
-    ...(hp.hair || []).filter(q => !real || q.role !== 'hair'),
-    ...(L.beard === 'full' || L.beard === true ? [] : hp.beard || []),
+    ...hairs.filter((q, i) => q.role !== 'hair' || (HAIR_EXTRA[L.style] && (!real || i !== cap))),
     ...(hp.hat || []),
   ];
   if (keep.length) {
