@@ -29,7 +29,7 @@ export function updatePoolDive() {
     { arms, legs } = PV.player.userData,
     k = Math.min(1, (PV.t - PV.pdive.t0) / 0.85);
   p.x = 59.4 - k * 4.2;
-  p.z = 28;
+  p.z = 29.3; /* bout du tremplin (beach.js) */
   p.y = ROOF.y + 0.6 + 1.6 * Math.sin(k * PI) - k * 1.45;
   PV.player.rotation.y = PV.face = -PI / 2;
   PV.swimTilt = k * 2.2;
@@ -107,10 +107,18 @@ export function updateFireworks(dt) {
       sparks.splice(i, 1);
     }
   }
+  if (PV.roof && PV.pose && PV.pose.extra === 'spa') {
+    /* bras posés sur le rebord, comme dans le spa des suites */
+    const A = PV.player.userData.arms;
+    A[0].rotation.x = -0.3;
+    A[0].rotation.z = -0.9;
+    A[1].rotation.z = 0.9;
+  }
+  if (PV.roof && SPA.wt) SPA.wt.position.y = SPA.y - 0.01 + Math.sin(PV.t * 6) * 0.01;
   if (PV.roof && PV.t > PV.spaT) {
     PV.spaT = PV.t + 0.12;
     const a = Math.random() * PI * 2,
-      r = Math.random() * 0.9,
+      r = Math.random() * 1,
       m = new THREE.Mesh(
         gc('bub', () => new THREE.SphereGeometry(0.05, 6, 4)),
         M(0xe0f7fa, 0.2),

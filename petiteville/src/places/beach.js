@@ -9,7 +9,7 @@ import { fade } from './doors.js';
 import { hotelLift } from './hotel.js';
 import { buildAphrodite, buildPartyIsland } from './islands.js';
 import { buildMiniPutt } from './minigolf.js';
-import { dust } from '../player/eat.js';
+import { dust, setFx } from '../player/eat.js';
 import { endEmote, launchFireworks, startEmote } from '../player/emotes.js';
 import { setPose } from '../player/player.js';
 import { startDive } from '../player/swim.js';
@@ -28,7 +28,7 @@ export const carCol = [];
 export const buoys = [];
 export const TOWER = { x0: 48, x1: 64, z0: 22, z1: 34, h: 18 },
   ROOF = { y: 18.2, x0: 48.7, x1: 63.3, z0: 22.7, z1: 33.3, pool: { x0: 49.6, x1: 57.4, z0: 26, z1: 30 } };
-export const SPA = { x: 0, z: 0, y: 0 },
+export const SPA = { x: 0, z: 0, y: 0, wt: null },
   fireRockets = [],
   sparks = [];
 export let beam = null;
@@ -784,6 +784,7 @@ export function buildParty(still) {
   for (const x of [50.2, 52.2, 54.2, 56.2]) {
     box(0.75, 0.35, 2, 0xffffff, x, Y, 31.6);
     box(0.7, 0.12, 1.9, 0xf06292, x, Y + 0.35, 31.6);
+    colliders.push({ x0: x - 0.4, x1: x + 0.4, z0: 30.6, z1: 32.6, roofOnly: true }); /* solide */
     spots.push({
       x,
       z: 30.4,
@@ -804,6 +805,7 @@ export function buildParty(still) {
     );
     pole.position.set(x, Y + 1.25, z);
     scene.add(pole);
+    colliders.push({ x0: x - 0.12, x1: x + 0.12, z0: z - 0.12, z1: z + 0.12, roofOnly: true });
     const can = new THREE.Mesh(
       gc('canopy', () => new THREE.ConeGeometry(1.5, 0.55, 16, 1, true)),
       TM(T.stripes('#111111', '#ffffff'), 'canbw', { side: THREE.DoubleSide, roughness: 0.8 }),
@@ -815,11 +817,12 @@ export function buildParty(still) {
   box(3.2, 0.08, 1, 0xd4af37, 61, Y + 1.1, 31.4);
   spots.push({ x: 61, z: 30.4, r: 1.3, where: -1, roof: true, label: 'Commander', act: () => openMenu('bar') });
   /* tremplin */
-  box(2.2, 0.08, 0.5, 0xffffff, 58.5, Y + 0.55, 28);
-  box(0.4, 0.55, 0.4, 0xb0bec5, 59.3, Y, 28);
+  box(2.2, 0.08, 0.5, 0xffffff, 58.5, Y + 0.55, 29.3);
+  box(0.4, 0.55, 0.4, 0xb0bec5, 59.3, Y, 29.3);
+  colliders.push({ x0: 59.1, x1: 59.5, z0: 29.1, z1: 29.5, roofOnly: true });
   spots.push({
     x: 59.9,
-    z: 28,
+    z: 29.3,
     r: 0.9,
     where: -1,
     roof: true,
@@ -847,37 +850,72 @@ export function buildParty(still) {
       toast('Le party lève! Tout le monde danse!');
     },
   });
-  /* spa */
+  /* spa : coin est, à côté du tremplin (dégage le passage entre l'ascenseur et le DJ) ; on y entre par le nord
+     ou par l'ouest et on s'assoit au bord, dans l'eau, comme le spa des suites de l'hôtel */
   {
-    const sx = 56,
-      sz = 24.1;
-    const tub = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.2, 0.6, 28), M(0xf5f5f5, 0.4));
+    const sx = 61.85,
+      sz = 27.9,
+      R = 1.3;
+    const tub = new THREE.Mesh(
+      new THREE.CylinderGeometry(R, R - 0.05, 0.6, 32, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.35, side: THREE.DoubleSide }),
+    );
     tub.position.set(sx, Y + 0.3, sz);
     tub.castShadow = true;
     scene.add(tub);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(R - 0.14, R + 0.02, 32), M(0xf5f5f5, 0.35));
+    rim.rotation.x = -PI / 2;
+    rim.position.set(sx, Y + 0.601, sz);
+    scene.add(rim);
+    const fl = new THREE.Mesh(new THREE.CircleGeometry(R - 0.05, 32), M(0x80deea, 0.3));
+    fl.rotation.x = -PI / 2;
+    fl.position.set(sx, Y + 0.03, sz);
+    scene.add(fl);
     const wt = new THREE.Mesh(
-      new THREE.CircleGeometry(1.08, 28),
-      new THREE.MeshStandardMaterial({ color: 0x4dd0e1, emissive: 0x00838f, emissiveIntensity: 0.5, roughness: 0.1 }),
+      new THREE.CircleGeometry(R - 0.14, 32),
+      new THREE.MeshStandardMaterial({
+        color: 0x4dd0e1,
+        emissive: 0x00838f,
+        emissiveIntensity: 0.5,
+        roughness: 0.05,
+        transparent: true,
+        opacity: 0.88,
+      }),
     );
     wt.rotation.x = -PI / 2;
     wt.position.set(sx, Y + 0.56, sz);
     scene.add(wt);
-    colliders.push({ x0: sx - 1.2, x1: sx + 1.2, z0: sz - 1.2, z1: sz + 1.2, roofOnly: true });
+    const lb = label('SPA', '#00838f', '#ffffff', 0.9, 0.3);
+    lb.position.set(sx + R + 0.02, Y + 0.32, sz);
+    lb.rotation.y = PI / 2;
+    colliders.push({ x0: sx - R, x1: sx + R, z0: sz - R, z1: sz + R, roofOnly: true });
     SPA.x = sx;
     SPA.z = sz;
     SPA.y = Y + 0.57;
-    spots.push({
-      x: sx,
-      z: sz + 1.6,
-      r: 1.1,
-      where: -1,
-      roof: true,
-      label: 'Relaxer dans le spa',
-      act: () => {
-        setPose('sit', sx, sz + 0.3, PI, 'spa', [sx, sz + 1.8], Y + 0.15);
-        toast('Ahhh... les bulles!');
-      },
-    });
+    SPA.wt = wt;
+    for (const [a, lab] of [
+      [PI, 'nord'],
+      [-PI / 2, 'ouest'],
+    ]) {
+      const ix = sx + Math.sin(a) * (R - 0.45),
+        iz = sz + Math.cos(a) * (R - 0.45),
+        ex = sx + Math.sin(a) * (R + 0.7),
+        ez = sz + Math.cos(a) * (R + 0.7);
+      spots.push({
+        x: ex,
+        z: ez,
+        r: 1,
+        where: -1,
+        roof: true,
+        label: 'Entrer dans le spa (côté ' + lab + ')',
+        act: () => {
+          setPose('sit', ix, iz, a + PI, 'spa', [ex, ez], Y + 0.15);
+          setFx(1.2, 40, 'Détendu');
+          toast('Ahhh... les bulles chaudes!');
+          noise(2, 500, 0.2);
+        },
+      });
+    }
   }
   /* feux d'artifice */
   spots.push({
@@ -938,10 +976,10 @@ export function buildParty(still) {
   still(P(false, { top: 't', build: 'fit' }), 'dance', 61, 23.75, 0, { baseY: Y });
   still(P(true, { top: 'tank' }), 'idle', 61, 32.2, PI, { baseY: Y });
   for (let k = 0; k < 5; k++) {
-    const a = (k / 5) * PI * 2,
-      x = 60.4 + Math.cos(a) * 1.8,
-      z = 27.6 + Math.sin(a) * 1.6;
-    still(P(k % 2 === 0, { swim: k === 2 }), 'dance', x, z, Math.atan2(60.4 - x, 27.6 - z), { baseY: Y });
+    /* piste de danse devant les platines */
+    const x = 57.9 + k * 0.55,
+      z = 26.1 + (k % 2) * 0.6;
+    still(P(k % 2 === 0, { swim: k === 2 }), 'dance', x, z, Math.atan2(61 - x, 24.4 - z), { baseY: Y });
   }
   chatGroup(still, 58.5, 30.6, 3, Y, k => P(k === 1));
   for (const x of [52, 55.5]) {
