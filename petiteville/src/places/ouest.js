@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { kaching, noise, tone } from '../audio.js';
 import { addLoose, carry, pickBall } from '../balls.js';
-import { SKINS, gc, person } from '../characters.js';
+import { SKINS, gc, partyLook, person } from '../characters.js';
 import { KIDS, PI, scene } from '../core/engine.js';
 import { M, T, TM, blob, box, checker, chrome, colliders, emit, label } from '../core/textures.js';
 import { SONGS, playSong, songMenu } from '../music.js';
@@ -198,17 +198,15 @@ export function buildOuest() {
       [0.3, -0.4],
       [-2.8, 0.4],
       [1, 2.6],
+      [-3.4, -2.6],
+      [3.3, -0.4],
+      [-0.7, -2.7],
+      [3.4, 2.5],
+      [-3.3, 2.4],
     ];
     dancers.forEach(([x, z], k) => {
-      const p = npc(
-        x,
-        z,
-        Math.random() * 6,
-        { top: ['tank', 't', 'dress', 'jacket', 'long'][k % 5] },
-        k % 2 === 0,
-        [0xff4081, 0x00e5ff, 0xffeb3b, 0x76ff03, 0xaa00ff, 0xffffff, 0xff6d00][k],
-        0x111111,
-      );
+      const [sh, pa, po] = partyLook(k % 2 === 0, k);
+      const p = npc(x, z, Math.random() * 6, po, k % 2 === 0, sh, pa);
       const ph = k * 1.3;
       anim(() => {
         const q = Math.sin(PV.t * 7 + ph);
@@ -222,7 +220,7 @@ export function buildOuest() {
     });
     f(1.2, 1.1, 7, 0x2a0a3a, 8.6, -1);
     f(1.4, 0.08, 7.2, 0x00e5ff, 8.6, -1, 1.1, false);
-    npc(9.9, -1, -PI / 2, { top: 't' }, true, 0x111111, 0x111111);
+    npc(9.9, -1, -PI / 2, partyLook(true, 0)[2], true, 0x111111, 0x111111);
     spot(7.4, -1, 'Commander au bar', () => openMenu('bar'), 1.4);
     for (const z of [-3, -1, 1]) {
       const st = new THREE.Mesh(
@@ -238,7 +236,8 @@ export function buildOuest() {
       seat(-9.8, z, PI / 2, 0.45, [-8.8, z]);
     }
     for (const z of [-5.6, 3.6]) {
-      const p = npc(-9.8, z, PI / 2, {}, z > 0, 0x26a69a, 0x1b1b1b);
+      const [sh, pa, po] = partyLook(z > 0, z > 0 ? 2 : 3);
+      const p = npc(-9.8, z, PI / 2, po, z > 0, sh, pa);
       p.position.y = 0.45 - 0.8 * p.userData.hs;
       p.userData.legs.forEach(l => (l.rotation.x = -PI / 2));
     }

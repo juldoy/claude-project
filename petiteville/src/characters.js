@@ -58,6 +58,26 @@ export function partsMesh(parts) {
   return m;
 }
 export const SKINS = [0xf1d2b6, 0xe8bf9c, 0xdeaa80, 0xcd9466, 0xbb7d52];
+/* tenue de soirée (bar, discothèque) : robe courte ou camisole + mini-jupe, chemise ajustée ; couleurs de party.
+   Renvoie [haut, bas, options de person()] */
+const PARTY_F = [0x111111, 0xc2185b, 0xd4af37, 0xb71c1c, 0xe0e0e0, 0x6a1b9a, 0x00897b, 0xff4081];
+const PARTY_M = [0x111111, 0xfafafa, 0x1a237e, 0x4a148c, 0x263238, 0x8b0000, 0x37474f];
+export function partyLook(fem, k = Math.floor(Math.random() * 8)) {
+  if (fem) {
+    const dress = k % 3 !== 1,
+      c = PARTY_F[k % PARTY_F.length];
+    return [
+      c,
+      dress ? c : 0x111111,
+      { party: true, top: dress ? 'dress' : 'tank', skirt: true, hoops: true, bracelet: true },
+    ];
+  }
+  return [
+    PARTY_M[k % PARTY_M.length],
+    k % 2 ? 0x15151a : 0x2b2b33,
+    { party: true, top: ['t', 'long', 'tank', 'long'][k % 4], chain: k % 3 === 0, hat: false, shades: false },
+  ];
+}
 export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = false, o = {}) {
   const g = new THREE.Group(),
     R = Math.random;
@@ -834,6 +854,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       swim,
       bikini,
       uniform: o.uniform || null,
+      party: !!o.party,
       build,
       skin,
       hair,

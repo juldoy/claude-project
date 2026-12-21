@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildAirport } from './airport.js';
 import { PV } from '../core/state.js';
 import { kaching, sizzle, tone } from '../audio.js';
-import { SKINS, gc, person, walkAnim } from '../characters.js';
+import { SKINS, gc, partyLook, person, walkAnim } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, box, checker, chrome, colliders, emit, glassMat, label, merged, tex } from '../core/textures.js';
 import { songMenu } from '../music.js';
@@ -482,10 +482,12 @@ export function buildPlaces() {
       if (x !== -2.5 && x !== 2.5) seat(x, -3.7, PI, 0.72, [x, -2.7]);
     }
     {
-      const p = npc(-2.5, -3.7, PI, { top: 'jacket' }, false, 0x8d6e63);
+      const [ms, mp, mo] = partyLook(false, 1),
+        [fs, fp, fo] = partyLook(true, 1);
+      const p = npc(-2.5, -3.7, PI, mo, false, ms, mp);
       p.position.y = 0.72 - 0.8 * p.userData.hs;
       p.userData.legs.forEach(l => (l.rotation.x = -PI / 2));
-      const q2 = npc(2.5, -3.7, PI, {}, true, 0x8e5aa8);
+      const q2 = npc(2.5, -3.7, PI, fo, true, fs, fp);
       q2.position.y = 0.72 - 0.8 * q2.userData.hs;
       q2.userData.legs.forEach(l => (l.rotation.x = -PI / 2));
     }
