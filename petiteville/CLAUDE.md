@@ -85,7 +85,10 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   - Zoo de Petiteville (savane, lions, tigres, ours, pandas, singes, pingouins, spectacle marin, aquarium, vivarium,
     restos Safari Grill et Resto de la Jungle).
   - Centre commercial « Galeries de la Plage » (`buildMall`) : 5 boutiques profondes, aire de restauration,
-    arcade, cinéma. Plage avec volley, casino Royal (machines à sous, roulette, blackjack), mini-golf.
+    arcade, cinéma. Arcade = vrais jeux plein écran (`places/arcade.js` : panneau `#arc`, canevas 360×540, `openArcade(id)`,
+    `updateArcade(dt)` remplace la boucle 3D tant qu'il est ouvert ; jeux dans `arcadeGames.js` / `arcadeGames2.js` :
+    bolides, danse, souris gloutonne, panier, robots, hockey ; records dans `localStorage.pv_arcade_best`).
+    Cinéma : 2 films en alternance (`herofilm.js` Capitaine Éclair, `piratefilm.js` Le Trésor de l'île Corail). Plage avec volley, casino Royal (machines à sous, roulette, blackjack), mini-golf.
   - Stade de la Baie (`places/stadium.js`, match dans `places/baseball.js`, écran géant dans `places/jumbotron.js`) :
     à l'est du centre commercial, marbre au nord, champ extérieur face à la mer (circuits dans la baie, kayaks).
     Repère local du terrain (u vers le champ centre, v vers le champ droit) → monde avec `L2W` ; éléments fixes dans

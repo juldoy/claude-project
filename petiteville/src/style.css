@@ -851,3 +851,69 @@ body {
 #fbrk.on {
   background: #ff5252;
 }
+/* arcade du centre commercial : jeu plein écran (places/arcade.js) */
+#arc {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #0b0016;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: env(safe-area-inset-top) 8px env(safe-area-inset-bottom);
+  font-family: Nunito, sans-serif;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#arc[hidden] {
+  display: none;
+}
+#arcbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 480px);
+  font-size: 13px;
+}
+#arcbar b {
+  color: var(--arc, #fff);
+  font-size: 16px;
+  white-space: nowrap;
+}
+#arcbar span {
+  flex: 1;
+  text-align: right;
+  opacity: 0.85;
+}
+#arcbar button,
+#arcbtn button {
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font:
+    800 15px Nunito,
+    sans-serif;
+  background: #311b92;
+  color: #fff;
+}
+#arccv {
+  height: min(calc(100dvh - 130px), calc((100vw - 16px) * 1.5));
+  aspect-ratio: 2 / 3;
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px var(--arc, #fff);
+  touch-action: none;
+}
+#arcbtn {
+  display: flex;
+  gap: 10px;
+}
+#arcbtn[hidden] {
+  display: none;
+}
+#arcbtn #arcgo {
+  background: var(--arc, #e91e63);
+  color: #000;
+}

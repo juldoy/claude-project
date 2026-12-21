@@ -8,7 +8,9 @@ import { insideAnims, placeBld, shell } from './buildings.js';
 import { panel } from './casino.js';
 import { B, cars, npcs } from './city.js';
 import { stripeTex } from './industrie.js';
-import { drawHeroFilm } from './herofilm.js';
+import { arcGames, arcScreen, openArcade } from './arcade.js';
+import { HERO_LEN, drawHeroFilm } from './herofilm.js';
+import { PIRATE_LEN, drawPirateFilm } from './piratefilm.js';
 import { mapLabels, zEll } from './zoo.js';
 import { hold, setFx } from '../player/eat.js';
 import { hud, toast } from '../ui/hud.js';
@@ -1039,57 +1041,31 @@ export function buildMall() {
   }
   f(10.8, 0.02, 12.6, 0, 11.5, 10.6, 0.01, false, { mat: checker('#311b92', '#4527a0'), ts: 2, shadow: false });
   {
-    const ac2 = [0xe91e63, 0x00e5ff, 0xffeb3b, 0x76ff03, 0xff9100],
-      games = ['Course de bolides', 'Danse rythmée', 'Pac-glouton', 'Tir au panier', 'Robot-combat'];
-    const scr = [];
-    games.forEach((gm, k) => {
-      const x = 7.4 + k * 2.1;
+    /* bornes : vrais jeux jouables à l'écran (arcade.js) */
+    const games = ['racer', 'dance', 'maze', 'hoops', 'robots'],
+      scr = [];
+    games.forEach((id, k) => {
+      const x = 7.4 + k * 2.1,
+        S2 = arcScreen(id);
       f(1.5, 2.2, 1, 0x212121, x, 16.2);
-      const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), emit(ac2[k]));
+      const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), new THREE.MeshBasicMaterial({ map: S2.tx }));
       sc.position.set(ox + x, 1.55, oz + 15.68);
       sc.rotation.y = PI;
       scene.add(sc);
-      scr.push(sc);
-      spot(
-        x,
-        14.6,
-        'Jouer : ' + gm + ' (1 $)',
-        () => {
-          if (PV.money < 1) return toast('Il te faut 1 $.');
-          PV.money -= 1;
-          hud();
-          for (let j = 0; j < 6; j++) tone(400 + Math.random() * 900, 0.08, j * 0.09, 'square', 0.05);
-          const sc2 = Math.floor(Math.random() * 90000) + 1000;
-          setTimeout(() => toast(gm + ' : ' + sc2 + ' points!' + (sc2 > 80000 ? ' NOUVEAU RECORD!' : '')), 600);
-        },
-        0.9,
-      );
+      scr.push(S2);
+      spot(x, 14.6, 'Jouer : ' + arcGames()[id].name + ' (1 $)', () => openArcade(id), 0.9);
     });
-    anim(() => scr.forEach((s, k) => (s.material.emissiveIntensity = 0.6 + Math.abs(Math.sin(PV.t * 3 + k)) * 0.8)));
+    let blk = 0;
+    anim(() => {
+      const on = Math.floor(PV.t * 2) % 2 === 0;
+      if (on !== blk) scr.forEach(S2 => S2.blink(on));
+      blk = on;
+    });
     f(2.4, 0.9, 1.4, 0x1b5e20, 11.5, 9.6, 0, true);
     const pk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 16), M(0xe53935, 0.4));
     scene.add(pk);
     anim(() => pk.position.set(ox + 11.5 + Math.sin(PV.t * 3.1) * 0.95, 0.93, oz + 9.6 + Math.sin(PV.t * 2.3) * 0.5));
-    spot(
-      11.5,
-      7.9,
-      "Hockey sur coussin d'air (1 $)",
-      () => {
-        if (PV.money < 1) return toast('Il te faut 1 $.');
-        PV.money -= 1;
-        hud();
-        const a = Math.floor(Math.random() * 8),
-          b = Math.floor(Math.random() * 8);
-        toast(
-          a > b
-            ? 'Tu gagnes ' + a + ' à ' + b + '!'
-            : a < b
-              ? 'Tu perds ' + a + ' à ' + b + '…'
-              : 'Égalité ' + a + ' à ' + b + '!',
-        );
-      },
-      1.2,
-    );
+    spot(11.5, 7.9, "Hockey sur coussin d'air (1 $)", () => openArcade('hockey'), 1.2);
   }
   /* cinéma (sud-est) */
   front(17.12, 28.88, 4.3, 22.5, 0xb71c1c);
@@ -1117,17 +1093,27 @@ export function buildMall() {
         f(0.8, 0.8, 0.15, 0xb71c1c, x, z - 0.42, 0, true);
         seat(x, z, 0, 0.45, [x, z - 1.2], "S'asseoir au cinéma");
       }
-    /* film de super-héros « Capitaine Éclair » (~4 min en boucle), redessiné ~20 fois par seconde */
+    /* deux films en alternance (~4 min chacun) : « Capitaine Éclair » (super-héros) puis
+       « Le Trésor de l'île Corail » (pirates) ; redessinés ~20 fois par seconde */
     let fx = 0,
       nx = 0;
-    drawHeroFilm(cg, 0);
+    const film = t => {
+      const u = t % (HERO_LEN + PIRATE_LEN);
+      if (u < HERO_LEN) drawHeroFilm(cg, u);
+      else drawPirateFilm(cg, u - HERO_LEN);
+    };
+    film(0);
     anim(dt => {
       fx += dt;
       if (fx < nx) return;
       nx = fx + 0.05;
-      drawHeroFilm(cg, fx);
+      film(fx);
       ctx2.needsUpdate = true;
     });
+    /* affiche à l'entrée de la salle */
+    const aff = label('2 FILMS À L’AFFICHE', '#1a0000', '#ffd54f', 3.2, 0.8);
+    aff.position.set(ox + 22.5, 4.1, oz + 16.75);
+    aff.rotation.y = PI;
     f(1.4, 1, 0.8, 0xffeb3b, 26.6, 5.6, 0, true);
     spot(
       25.2,

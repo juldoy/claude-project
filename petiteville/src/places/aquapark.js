@@ -45,6 +45,8 @@ export const AQ = {
 };
 const RIVER = { x0: -347, x1: -321, z0: -145, z1: -45, rc: 8, hw: 2.5 };
 const WAVE = { x0: -306, x1: -266, z0: -78, z1: -40 };
+/* chaises longues occupées par des PNJ (index dans la liste de buildLoungers) */
+const AQ_TANNED = [1, 6, 10, 16, 20];
 
 export function aqWaterMat() {
   if (!AQ.waterM)
@@ -695,35 +697,39 @@ export function buildWaterPlay() {
 }
 /* ---------- chaises longues, parasols, palmiers ---------- */
 export function buildLoungers() {
+  /* [x, z, rot] : rot = PI → on regarde vers -z (piscine à vagues, bassins des glissades au nord) ;
+     rot = 0 → vers +z (rivière lente au sud de l'île) */
   const L = [];
-  for (let k = 0; k < 12; k++) L.push([-304 + k * 3.3, -34.5]);
-  for (let k = 0; k < 10; k++) L.push([-259 + k * 3.6, -67.5]);
-  for (let k = 0; k < 5; k++) L.push([-341 + k * 3.2, -57]);
-  for (let k = 0; k < 6; k++) L.push([-252 + k * 3.4, -60]);
+  for (let k = 0; k < 12; k++) L.push([-304 + k * 3.3, -34.5, PI]);
+  for (let k = 0; k < 10; k++) L.push([-259 + k * 3.6, -67.5, PI]);
+  for (let k = 0; k < 5; k++) L.push([-341 + k * 3.2, -57, 0]);
+  for (let k = 0; k < 6; k++) L.push([-252 + k * 3.4, -60, PI]);
   const G = loungerGeos(),
     fr = new THREE.InstancedMesh(G.frame, M(0xffffff, 0.5), L.length),
     pd = new THREE.InstancedMesh(G.pad, M(0xffffff, 0.8), L.length),
     mt = new THREE.Matrix4(),
     q = new THREE.Quaternion(),
     v = new THREE.Vector3(),
+    up = new THREE.Vector3(0, 1, 0),
     one = new THREE.Vector3(1, 1, 1),
     col = new THREE.Color(),
     cc = [0x29b6f6, 0xff7043, 0xffca28, 0x66bb6a, 0xec407a];
-  L.forEach(([x, z], k) => {
-    mt.compose(v.set(x, 0, z), q.identity(), one);
+  L.forEach(([x, z, rot], k) => {
+    mt.compose(v.set(x, 0, z), q.setFromAxisAngle(up, rot), one);
     fr.setMatrixAt(k, mt);
     pd.setMatrixAt(k, mt);
     pd.setColorAt(k, col.setHex(cc[k % 5]));
-    loungerCollider(x, 0, z, 0);
-    if (k % 3 === 0)
-      spots.push({
-        x: x + 0.9,
-        z,
-        r: 0.9,
-        where: -1,
-        label: 'Chaise longue : se faire bronzer',
-        act: () => reclineOn(x, 0, z, 0, 'tan', [x + 0.9, z]),
-      });
+    loungerCollider(x, 0, z, rot);
+    /* chaque chaise longue libre (pas celles des PNJ au soleil) */
+    if (AQ_TANNED.includes(k)) return;
+    spots.push({
+      x: x + 0.9,
+      z,
+      r: 0.9,
+      where: -1,
+      label: 'Chaise longue : s’allonger au soleil',
+      act: () => reclineOn(x, 0, z, rot, 'tan', [x + 0.9, z]),
+    });
   });
   for (const m of [fr, pd]) {
     m.castShadow = true;
@@ -820,15 +826,10 @@ export function buildSwimmers() {
     AQ.swimmers.push({ g, x, z, ph: k * 0.9, tube: k % 3 === 0 });
   });
   /* gens au soleil sur les chaises longues */
-  for (const [x, z, k] of [
-    [-304 + 3.3, -34.5, 1],
-    [-304 + 6 * 3.3, -34.5, 2],
-    [-304 + 10 * 3.3, -34.5, 3],
-    [-259 + 4 * 3.6, -67.5, 4],
-    [-259 + 8 * 3.6, -67.5, 5],
-  ]) {
-    reclinePerson(mk(k + 10, { shades: true }), x, 0, z, 0);
-  }
+  AQ_TANNED.forEach((n, k) => {
+    const [x, z] = n < 12 ? [-304 + n * 3.3, -34.5] : [-259 + (n - 12) * 3.6, -67.5];
+    reclinePerson(mk(k + 11, { shades: true }), x, 0, z, PI);
+  });
   /* sauveteurs sur leurs chaises hautes */
   for (const [x, z, ry] of [
     [-308.5, -60, PI / 2],

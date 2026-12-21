@@ -21,6 +21,7 @@ import { updateCasino } from './places/casino.js';
 import { seatMenu, updateStadium } from './places/stadium.js';
 import { arenaCamClamp, arenaSeatMenu, crowdAt, updateArena } from './places/arena.js';
 import { updateCruise } from './places/cruise.js';
+import { ARC, updateArcade } from './places/arcade.js';
 import { updateChocoOut } from './places/chocolaterie.js';
 import { B, buildCity, cars, coins, npcs, spots } from './places/city.js';
 import { enter, exitTo, setIndoor } from './places/doors.js';
@@ -1103,6 +1104,8 @@ export function loop() {
   requestAnimationFrame(loop);
   let dt = Math.min(clock.getDelta(), 0.05);
   if (performance.now() < hitStop) dt *= 0.08;
+  /* jeu d'arcade plein écran : la ville est en pause (et n'est pas redessinée) */
+  if (ARC.st !== 'off') return updateArcade(dt);
   PV.t += dt;
   update(dt);
   updateBatches();
