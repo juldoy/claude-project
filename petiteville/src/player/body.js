@@ -728,7 +728,6 @@ export function dressBody(p, L, lite = false) {
     hy = y => (y - y0) / H,
     HIP = 0.5,
     swim = !!L.swim,
-    topless = !!L.topless && !!L.fem,
     top = L.uniform ? 'long' : swim ? 'none' : L.top,
     skirt = !swim && (top === 'dress' || L.skirt),
     party = !!L.party /* tenue de soirée : robe courte et ajustée, camisole courte (nombril), tissus satinés */,
@@ -777,7 +776,7 @@ export function dressBody(p, L, lite = false) {
     }
     if (!skirt) {
       /* pantalon jusque dans la chaussure : sinon les longs triangles de la cheville (modèle allégé) sont exclus → fente */
-      const low = swim ? (L.fem ? 0.48 : 0.4) : 0.03, /* femmes : bas de maillot (plus la texture seule) */
+      const low = swim ? (L.fem ? 0.48 : 0.4) : 0.03 /* femmes : bas de maillot (plus la texture seule) */,
         hi = HIP + (swim ? 0.125 : 0.1);
       if (low < 1)
         add(
