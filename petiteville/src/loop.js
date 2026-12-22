@@ -1012,6 +1012,12 @@ export function update(dt) {
     dist = RIDE.cam.d;
     hgt = RIDE.cam.h;
   }
+  /* engin haut (chargeuse, bétonnière) : caméra plus haute qui regarde devant, pour voir par-dessus la cabine */
+  const vcam = PV.driving && !RIDE ? PV.car.userData.cam : null;
+  if (vcam) {
+    dist = vcam.d;
+    hgt = vcam.h;
+  }
   const tx = p.x,
     tz = p.z;
   const gy =
@@ -1070,8 +1076,8 @@ export function update(dt) {
     look.set(gb.x + Math.sin(golf.aim) * 1.6, gb.y - 0.12, gb.z + Math.cos(golf.aim) * 1.6);
   } else if (PV.CAMLOOK) look.copy(PV.CAMLOOK);
   else {
-    const ah = (RIDE && RIDE.cam && RIDE.cam.a) || 0;
-    look.set(tx + Math.sin(PV.camYaw) * ah, 1.3 + cy, tz + Math.cos(PV.camYaw) * ah);
+    const ah = (RIDE && RIDE.cam && RIDE.cam.a) || (vcam ? vcam.a : 0);
+    look.set(tx + Math.sin(PV.camYaw) * ah, (vcam ? vcam.ly : 1.3) + cy, tz + Math.cos(PV.camYaw) * ah);
   }
   camera.lookAt(look);
   if (window.__cc) window.__cc(camera);
