@@ -170,6 +170,15 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     la scène, calculée au 1er embarquement ; `userData.noGrid` pour exclure un objet). Panneau `#fly` (horizon artificiel,
     barre GAZ, volets, freins, vue). Clavier : WASD manche, R/F gaz, B freins, V volets, C vue, Z/X palonnier.
     En sortant de l'avion : `endFlight()` remet brouillard, `camera.far`, `camera.up`.
+  - Hôpital de Petiteville (`places/hospital.js`, `HOSP`) : entre la pizzeria et l'école (x -82..-52, z 13..29, porte au nord ;
+    les arbres au hasard de `buildCity` évitent cette zone). 3 étages = 3 intérieurs reliés par `hpLift` (comme l'hôtel) :
+    rez-de-chaussée (accueil, salle d'attente avec télé, distributrices, pharmacie, 3 boxes d'urgence, salle d'examen
+    avec consultation animée `extra:'consult'`, vestiaire du personnel, boutique de cadeaux), `hospitalFloors.js` : 2e
+    (radiographie `xray`, IRM `mri` avec `CAMFN`, bloc opératoire + mini-jeu des instruments, labo) et 3e (pouponnière,
+    chambres 301-302, poste des infirmières, cafétéria). Modèles partagés : `hpBed`, `hpMonitor` (bips près du moniteur),
+    `hpChair`, `hpStaff`, `hpGlass` (vitre intérieure claire : `glassMat` paraît noire vue de haut).
+    Ambulance conduisible (type `ambulance`, sirène) sous la marquise est : `userData.act` = missions d'appel d'urgence
+    (faisceau rouge, embarquer le patient, déposer aux urgences, argent selon le temps).
   - Parc d'attractions Fantasia (en face de l'école ; `buildFantasia`, `buildFantasia2`) : montagne russe avec loop,
     grande roue, carrousel, tours de chute, chaises volantes, simulateur 4D, bateau pirate, tasses tournantes,
     autos tamponneuses, Mission Galactique (manège intérieur où on tire sur des cibles), jeux de toutous,

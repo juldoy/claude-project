@@ -114,7 +114,7 @@ export function updateRadio() {
   updateJail();
   const show = PV.driving && !wk;
   $('radio').style.display = show ? 'block' : 'none';
-  const em = PV.driving && !wk && ['police', 'pompier'].includes(PV.car.userData.type);
+  const em = PV.driving && !wk && ['police', 'pompier', 'ambulance'].includes(PV.car.userData.type);
   $('siren').style.display = em ? 'block' : 'none';
   if (!em && PV.siren) {
     PV.siren = false;

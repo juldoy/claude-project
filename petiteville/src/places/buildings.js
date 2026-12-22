@@ -14,6 +14,7 @@ import { B, gableRoof, makeWindow, spots } from './city.js';
 import { buildFantasia, buildSimulator } from './fantasia.js';
 import { buildFantasia2 } from './fantasia2.js';
 import { buildHotelFloors } from './hotel.js';
+import { buildHospital } from './hospital.js';
 import { buildIndusInteriors, buildIndustrie } from './industrie.js';
 import { buildMall } from './mall.js';
 import { buildStadium } from './stadium.js';
@@ -882,6 +883,7 @@ export function buildPlaces() {
   buildAquapark();
   buildAirport();
   buildQuarry();
+  buildHospital();
   for (const k in insideAnims) {
     try {
       (insideAnims[k] || []).forEach(fn => fn(0));
