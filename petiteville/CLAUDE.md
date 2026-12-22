@@ -255,7 +255,10 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
 ## Pièges déjà rencontrés (ne pas répéter)
 
 - **Trottoirs** : surfaces marchables = `box(..., { step: true })` → `steps` / `stepH(x, z)` (textures.js). Le joueur
-  et les autos à deux roues montent dessus ; tout nouveau trottoir surélevé doit avoir `step: true`.
+  et les motos montent dessus ; les autos aussi, roue par roue (hauteur moyenne + tangage/roulis amortis, `physics.js`).
+  Tout nouveau trottoir surélevé doit avoir `step: true`.
+- **Gel en frappant un objet** : un objet regroupé qui bouge sort de son lot (`batch.js`). Ne jamais refusionner tout
+  le lot pour ça (5 à 30 ms) : `eject` rend ses triangles dégénérés (indices à 0). Pas de `concat` de `colliders` par image.
 - **Objets de rue** (boîtes aux lettres, poteaux) : `addProp()` (world/props.js) les rend solides et les fait revoler
   quand une auto les frappe.
 
