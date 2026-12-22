@@ -262,7 +262,7 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
    - `--json fichier.json` sauve le journal (argent, lieu, position, nb d'objets… après chaque action) : deux versions
      du code doivent donner le même journal (comparer avec `cmp`). `--url` pour viser un serveur déjà lancé (ex. `npm run dev`).
    - `--grep texte` : seulement les actions dont l'étiquette ou le bâtiment contient « texte » (~20 s au lieu de ~1 min).
-   - Les actions sont réparties sur plusieurs pages en parallèle (`--shards n`, défaut cœurs − 1, max 3) et le journal
+   - Les actions sont réparties sur plusieurs pages en parallèle (`--shards n`, défaut cœurs − 1, max 3 ; 1 en CI, où le parallèle ralentit) et le journal
      est allégé ; `--json` remet le journal complet (comparer deux versions avec les mêmes options, ex. `--shards 1`).
    - Rapidité : le WebGL logiciel est très lent en CI, donc le harnais ne dessine que la dernière image de chaque lot
      de `frames(n)` et aucune pendant les actions ; chaque action = un seul `page.evaluate`. Garder ces règles

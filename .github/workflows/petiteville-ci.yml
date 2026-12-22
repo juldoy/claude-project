@@ -28,7 +28,8 @@ jobs:
       - run: npm run check
       # jeu sans écran : démarrage + chaque action, échoue à la moindre erreur JS.
       # Chrome est déjà installé sur les runners : pas de téléchargement de Chromium (~40 s gagnées).
-      - run: npm run smoke
+      # une seule page : en parallèle, les pages se ralentissent entre elles sur le runner (WebGL logiciel partagé)
+      - run: npm run smoke -- --shards 1
         env:
           PV_CHROME_CHANNEL: chrome
       - uses: actions/upload-artifact@v4
