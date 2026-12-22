@@ -93,7 +93,7 @@ export function buildIndustrie() {
     rd.receiveShadow = true;
     scene.add(rd);
     for (let z = -98; z > -154; z -= 6) box(0.2, 0.01, 2.4, 0xf2cc3a, 0, 0.03, z, { shadow: false });
-    for (const x of [-5.5, 5.5]) box(3, 0.15, 58, 0, x, 0, -124, { mat: cm, ts: 3, shadow: false });
+    for (const x of [-5.5, 5.5]) box(3, 0.15, 58, 0, x, 0, -124, { mat: cm, step: true, ts: 3, shadow: false });
     const l = label('ZONE INDUSTRIELLE', '#455a64', '#ffeb3b', 4.4, 0.8);
     l.position.set(7.4, 2.6, -97);
     l.rotation.y = -PI / 2;

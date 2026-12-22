@@ -63,7 +63,9 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   (characters.js) = registre de tous les `person()`. Coques de vêtements et barbes mises en cache (partagées) :
   habiller un PNJ coûte ~1 ms. Modèles allégés chargés avec ceux du joueur (le démarrage les attend).
   Vêtements/cheveux des PNJ sans ombre portée (perf). Tenue de soirée : `partyLook(fem, k)` (characters.js) → `look.party`
-  (robe courte satinée, camisole courte + mini-jupe) ; utilisée à la discothèque et au bar. Foules (InstancedMesh) non concernées.
+  (robe courte satinée, camisole courte + mini-jupe) ; utilisée à la discothèque et au bar. Police réaliste :
+  `policeKit()` (chemise bleu pâle rentrée, ceinturon collé au corps, insigne/radio/étui/écussons = pièces rigides
+  fixées aux os, « POLICE » dans le dos). Foules (InstancedMesh) non concernées.
 - **Démarrage** : pas d'écran d'accueil (retiré à la demande de Jul) ; « Chargement de la ville… » disparaît au départ.
   Argent à ramasser = liasses de billets (`addCoin` dans `islands.js`, nom historique).
 - **Joueur** : `player`, `face` (orientation), `camYaw`, `pose`/`setPose`/`standUp`, `emote`/`startEmote`/`endEmote`.
@@ -226,6 +228,11 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
 4. `npm run check` puis `npm run smoke` (le nombre d'actions testées augmente : normal) et regarder `/tmp/pv_smoke.png`.
 
 ## Pièges déjà rencontrés (ne pas répéter)
+
+- **Trottoirs** : surfaces marchables = `box(..., { step: true })` → `steps` / `stepH(x, z)` (textures.js). Le joueur
+  et les autos à deux roues montent dessus ; tout nouveau trottoir surélevé doit avoir `step: true`.
+- **Objets de rue** (boîtes aux lettres, poteaux) : `addProp()` (world/props.js) les rend solides et les fait revoler
+  quand une auto les frappe.
 
 - **Tout siège créé doit être assoyable** (chaise, fauteuil, banc, sofa, gradin) : un `seat`/spot par place libre, à la bonne
   hauteur ; un PNJ assis l'est toujours sur un vrai siège ; une table a toujours ses chaises.

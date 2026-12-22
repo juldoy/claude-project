@@ -18,9 +18,9 @@ export function buildServices() {
   const cw = PV.curWhere;
   PV.curWhere = -1;
   const cm = TM(T.concrete(), 'cc');
-  box(70, 0.15, 2.6, 0, -107, 0, 5.3, { mat: cm, ts: 3, shadow: false });
-  box(3, 0.15, 8.2, 0, -100, 0, 10.2, { mat: cm, ts: 3, shadow: false });
-  box(2.6, 0.15, 6, 0, -122, 0, 8.5, { mat: cm, ts: 3, shadow: false });
+  box(70, 0.15, 2.6, 0, -107, 0, 5.3, { mat: cm, step: true, ts: 3, shadow: false });
+  box(3, 0.15, 8.2, 0, -100, 0, 10.2, { mat: cm, step: true, ts: 3, shadow: false });
+  box(2.6, 0.15, 6, 0, -122, 0, 8.5, { mat: cm, step: true, ts: 3, shadow: false });
   const i0 = B.length;
   B.push({ n: 'Poste de police', k: 'police' }, { n: 'Caserne de pompiers', k: 'caserne' });
   const [IP, IC] = [i0, i0 + 1];
@@ -74,9 +74,9 @@ export function buildServices() {
     rd.receiveShadow = true;
     scene.add(rd);
     for (let z = -78; z > -94; z -= 6) box(0.2, 0.01, 2.4, 0xf2cc3a, 0, 0.03, z, { shadow: false });
-    for (const x of [-5.5, 5.5]) box(3, 0.15, 20, 0, x, 0, -85, { mat: cm, ts: 3, shadow: false });
+    for (const x of [-5.5, 5.5]) box(3, 0.15, 20, 0, x, 0, -85, { mat: cm, step: true, ts: 3, shadow: false });
   }
-  box(22, 0.15, 2.4, 0, -18, 0, -41.2, { mat: cm, ts: 3, shadow: false });
+  box(22, 0.15, 2.4, 0, -18, 0, -41.2, { mat: cm, step: true, ts: 3, shadow: false });
   {
     const l = label('MINI-PUTT →', '#2e7d32', '#ffffff', 2.4, 0.6);
     l.position.set(-7.6, 2.2, -39.6);

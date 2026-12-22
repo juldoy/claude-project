@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PV } from '../core/state.js';
-import { partsMesh } from '../characters.js';
+import { gc, partsMesh } from '../characters.js';
+import { label } from '../core/textures.js';
 import { rebuildPlayer } from './player.js';
 
 export const BODY = { m: null, f: null, hair: null, ml: null, fl: null };
@@ -170,7 +171,7 @@ function shellGeometry(body, names, test, off, smooth) {
     SW = g.attributes.skinWeight,
     I = g.index;
   const ok = new Uint8Array(P.count);
-  for (let v = 0; v < P.count; v++) ok[v] = test(names[dominant(SI, SW, v)], P.getY(v)) ? 1 : 0;
+  for (let v = 0; v < P.count; v++) ok[v] = test(names[dominant(SI, SW, v)], P.getY(v), P.getX(v), P.getZ(v)) ? 1 : 0;
   const idx = [];
   for (let t = 0; t < I.count; t += 3) {
     const a = I.getX(t),
@@ -316,6 +317,77 @@ function attach(bone, obj, root) {
   bone.add(obj);
 }
 
+let POLICE_TAG = null;
+/* uniforme de police sur le corps réaliste : ceinturon (bande collée au corps), insigne doré, radio, étui et
+   écussons d'épaule (petites pièces rigides fixées aux os, posées sur la peau au repos) */
+function policeKit(b, src, hy, HIP, add, root, bone) {
+  const P = b.geometry.attributes.position,
+    cx = (src.all.min.x + src.all.max.x) / 2,
+    W = src.all.max.x - src.all.min.x /* bras compris (pose en T) */,
+    side = x => (x - cx) / W;
+  const belt = clothShell(
+    b,
+    src.names,
+    (n, y) => /pelvis|spine_01|thigh/.test(n) && hy(y) > HIP + 0.02 && hy(y) < HIP + 0.085,
+    0.06,
+    0x111111,
+    0.45,
+    0,
+    'pol-belt',
+  );
+  if (belt) add(belt, 'acc');
+  /* point de la peau le plus en avant (ou le plus haut, ou le plus à l'extérieur) près de (côté, hauteur) */
+  const surf = (sx, h, axis, sign = 1) => {
+    let best = null,
+      bv = -1e9;
+    for (let v = 0; v < P.count; v++) {
+      const x = P.getX(v),
+        y = P.getY(v),
+        z = P.getZ(v);
+      if (Math.abs(side(x) - sx) > 0.03 || Math.abs(hy(y) - h) > 0.03) continue;
+      const q = sign * [x, y, z][axis];
+      if (q > bv) [bv, best] = [q, new THREE.Vector3(x, y, z)];
+    }
+    return best;
+  };
+  const piece = (bn, at, w, h, d, color, off, metal = 0) => {
+    if (!at) return;
+    const m = new THREE.Mesh(
+      gc('pk' + w + h + d, () => new THREE.BoxGeometry(w, h, d)),
+      new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.3 : 0.6, metalness: metal }),
+    );
+    m.position.copy(at).add(off);
+    attach(bone(bn), m, root);
+  };
+  piece('spine_03', surf(0.06, 0.765, 2), 0.05, 0.06, 0.012, 0xe0b23a, new THREE.Vector3(0, 0, 0.05), 0.8);
+  piece('spine_03', surf(-0.06, 0.765, 2), 0.045, 0.085, 0.03, 0x111111, new THREE.Vector3(0, 0, 0.06));
+  piece('pelvis', surf(0.085, HIP + 0.01, 0), 0.07, 0.17, 0.11, 0x161616, new THREE.Vector3(0.04, -0.04, 0));
+  {
+    /* « POLICE » dans le dos */
+    const at = surf(0, 0.75, 2, -1);
+    if (at) {
+      if (!POLICE_TAG) {
+        POLICE_TAG = label('POLICE', '#1d2b4a', '#ffffff', 0.26, 0.07);
+        POLICE_TAG.removeFromParent(); /* modèle partagé (une seule texture) */
+      }
+      const l = POLICE_TAG.clone();
+      l.position.copy(at).add(new THREE.Vector3(0, 0, -0.06));
+      l.rotation.y = Math.PI;
+      attach(bone('spine_03'), l, root);
+    }
+  }
+  for (const s of [1, -1])
+    piece(
+      Math.sign(src.shoulder.x - cx) === s ? 'upperarm_l' : 'upperarm_r',
+      surf(s * 0.16, 0.79, 1),
+      0.09,
+      0.01,
+      0.1,
+      0x1d2b4a,
+      new THREE.Vector3(0, 0.05, 0),
+    );
+}
+
 /* coiffures du salon → coiffures réalistes ; les autres gardent la coiffure procédurale ajustée à la tête */
 /* coiffure Quaternius de base pour chaque style ; les styles marqués dans HAIR_EXTRA
    gardent en plus leurs pièces procédurales (queue, chignon, crête…) sans la calotte */
@@ -422,16 +494,21 @@ export function dressBody(p, L, lite = false) {
     skirt = !swim && (top === 'dress' || L.skirt),
     party = !!L.party /* tenue de soirée : robe courte et ajustée, camisole courte (nombril), tissus satinés */,
     shirtHi = party && L.fem ? 0.835 : 0.865 /* décolleté */,
-    shirtLo = party && L.fem && top !== 'dress' ? 0.6 : HIP + 0.035 /* camisole courte */,
-    shirtC = L.uniform === 'police' ? 0x1d2b4a : L.uniform === 'waiter' ? 0xf4f4f4 : L.shirt,
-    pantsC = L.uniform === 'police' ? 0x1a1f2b : L.uniform === 'waiter' ? 0x15151a : L.pants,
+    shirtLo =
+      party && L.fem && top !== 'dress'
+        ? 0.6 /* camisole courte */
+        : L.uniform === 'police'
+          ? HIP + 0.07 /* chemise rentrée sous le ceinturon */
+          : HIP + 0.035,
+    shirtC = L.uniform === 'police' ? 0x8fb8e0 : L.uniform === 'waiter' ? 0xf4f4f4 : L.shirt,
+    pantsC = L.uniform === 'police' ? 0x1b2440 : L.uniform === 'waiter' ? 0x15151a : L.pants,
     mats = { skin: skinMat, shirt: null, pants: null, shoe: null };
   for (const b of bodies) {
     const add = (m, role) => {
       if (!m) return;
       /* là où les couches se croisent (taille, hanches), la chemise passe devant le
          pantalon, qui passe devant la peau */
-      const po = { shirt: -2, pants: -1 }[role];
+      const po = { shirt: -2, pants: -1, acc: -4 }[role];
       if (po) Object.assign(m.material, { polygonOffset: true, polygonOffsetFactor: po, polygonOffsetUnits: po * 2 });
       b.parent.add(m);
       mats[role] = m.material;
@@ -481,6 +558,7 @@ export function dressBody(p, L, lite = false) {
         clothShell(b, src.names, (n, y) => hy(y) < 0.08, 0.03, L.shoe ?? 0x2b2b2b, 0.5, SMOOTH.shoe, 'shoe'),
         'shoe',
       );
+    if (L.uniform === 'police') policeKit(b, src, hy, HIP, add, root, bone);
   }
   /* jupe ou robe : cône rigide autour des hanches (comme la jupe procédurale) */
   if (skirt) {
