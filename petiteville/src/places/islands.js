@@ -9,6 +9,8 @@ import { coins, npcs, spots } from './city.js';
 import { fade } from './doors.js';
 import { mapLabels } from './zoo.js';
 import { hold } from '../player/eat.js';
+import { reclinePerson } from './lounger.js';
+import { setPose } from '../player/player.js';
 import { endEmote, startEmote } from '../player/emotes.js';
 import { docks, landH, waveY } from '../player/swim.js';
 import { hud, toast } from '../ui/hud.js';
@@ -1284,19 +1286,37 @@ export function buildAphrodite(sandT, still) {
   ])
     addCoin(X + dx, Z + dz, -1);
   for (const c of coins.slice(-3)) c.by = landH(A, c.x, c.z) + 0.9;
-  /* les habitantes de l'île */
-  const robes = [0xffffff, 0xf6ecd9, 0xcfe3f5, 0xe2d4f0, 0xf8d9c9, 0xd8efd9],
-    hairs = [0x2a1a10, 0x8a5a2b, 0xc9a55a, 0x111111, 0x6b3a1a, 0xe0c27a];
+  /* les nymphes de l'île : courte tunique blanche, cheveux lilas en haut chignon panache, bandeau blanc,
+     peau dorée, bijoux d'or ; elles chantent, dansent et se prélassent sur de grands coussins */
+  const lilas = [0x9c7fd0, 0xae93dc, 0x8a6cc4, 0xb8a2e3],
+    peaux = [0xe7a982, 0xdf9f78, 0xeab48e];
   let hi = 0;
-  const W = (o = {}) =>
-    person(
-      robes[hi % 6],
-      robes[(hi + 2) % 6],
-      SKINS[hi % 5],
-      hairs[hi++ % 6],
+  const W = (o = {}) => {
+    const k = hi++;
+    return person(
+      0xfdfbf6,
+      0xfdfbf6,
+      peaux[k % 3],
+      lilas[k % 4],
       true,
-      Object.assign({ greek: true, plain: true, style: ['long', 'pony', 'bun', 'long'][hi % 4] }, o),
+      Object.assign(
+        {
+          party: true,
+          top: 'dress',
+          skirt: true,
+          hoops: true,
+          bracelet: true,
+          plain: true,
+          style: 'plume',
+          shoe: 0xd9b77a /* sandales */,
+          build: 'thin',
+          hat: false,
+          shades: false,
+        },
+        o,
+      ),
     );
+  };
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * PI * 2,
       x = X + Math.cos(a) * 2.3,
@@ -1311,12 +1331,7 @@ export function buildAphrodite(sandT, still) {
     still(g, 'sit', x, z, PI, { baseY: 1.2 });
     npcs[npcs.length - 1].home[3] = 1.2 - 0.8 * g.userData.hs + 0.04;
   }
-  for (const dx of [-3, 3]) {
-    const x = X + dx,
-      z = Z - 20,
-      y = landH(A, x, z);
-    still(W(), 'idle', x, z, PI, { baseY: y });
-  }
+  aphCushions(A, X + 9.5, Z - 10.5, W);
   for (let k = 0; k < 4; k++) {
     const g = W();
     npcs.push({
@@ -1393,6 +1408,105 @@ export function buildAphrodite(sandT, still) {
         hold('grapes');
         toast('Une grappe de raisins sucrés...');
       },
+    });
+  }
+}
+/* coin des coussins de l'île d'Aphrodite (cx, cz) : grands coussins colorés, nymphes allongées ou assises,
+   une joue de la lyre ; chaque coussin libre est assoyable */
+export function aphCushions(A, cx, cz, W) {
+  const cols = [0x4a63c9, 0x6a3fa0, 0xd9a441, 0x3f7f9c, 0x8e5cc2],
+    geo = gc('cushion', () => new THREE.SphereGeometry(0.5, 18, 10));
+  const cushion = (dx, dz, rot, k, sx = 1.6, sz = 1.0) => {
+    const x = cx + dx,
+      z = cz + dz,
+      y = landH(A, x, z),
+      m = new THREE.Mesh(geo, M(cols[k % cols.length], 0.85));
+    m.scale.set(sx, 0.55, sz);
+    m.rotation.y = rot;
+    m.position.set(x, y + 0.2, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+    const hw = (Math.abs(Math.cos(rot)) * sx + Math.abs(Math.sin(rot)) * sz) / 2,
+      hd = (Math.abs(Math.sin(rot)) * sx + Math.abs(Math.cos(rot)) * sz) / 2;
+    colliders.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, h: y + 0.45 });
+    return [x, y, z];
+  };
+  /* allongées (dos vers le temple), assises en tailleur, joueuse de lyre */
+  const lie = (dx, dz, rot, k) => {
+    const [x, y, z] = cushion(dx, dz, rot, k, 1.0, 2.0);
+    const g = W();
+    reclinePerson(g, x, y - 0.12, z, rot);
+    g.userData.arms[1].rotation.set(-0.4, 0, 0.5); /* une main posée sur le coussin */
+  };
+  const sitOn = (dx, dz, rot, k) => {
+    const [x, y, z] = cushion(dx, dz, rot, k, 1.1, 1.1);
+    const g = W();
+    g.position.set(x, y + 0.42 - 0.8 * g.userData.hs, z);
+    g.rotation.y = rot;
+    g.userData.legs.forEach(l => (l.rotation.x = -PI / 2));
+    return g;
+  };
+  lie(-2.2, 0.4, PI * 0.95, 0);
+  lie(2.4, 0.2, -PI * 0.9, 1);
+  sitOn(-0.9, -1.6, PI, 3);
+  sitOn(1.1, -1.7, PI * 1.08, 4);
+  {
+    /* joueuse de lyre : lyre dorée tenue devant elle */
+    const g = sitOn(0, 1.0, PI, 2),
+      ud = g.userData;
+    ud.arms[0].rotation.set(-1.0, 0, -0.25);
+    ud.arms[1].rotation.set(-1.0, 0, 0.25);
+    ud.arms.forEach(a => a.userData.fore && (a.userData.fore.rotation.x = -0.6));
+    const gold = M(0xe0b43c, 0.35, 0.7),
+      ly = new THREE.Group();
+    for (const s2 of [-1, 1]) {
+      const arm = new THREE.Mesh(
+        gc('lyreArm', () => new THREE.TorusGeometry(0.11, 0.014, 6, 14, PI * 0.8)),
+        gold,
+      );
+      arm.position.set(s2 * 0.07, 0.12, 0);
+      arm.rotation.z = s2 > 0 ? -0.2 : PI * 0.2 + 0.2;
+      ly.add(arm);
+    }
+    const bar = new THREE.Mesh(
+      gc('lyreBar', () => new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6)),
+      gold,
+    );
+    bar.rotation.z = PI / 2;
+    bar.position.y = 0.24;
+    ly.add(bar);
+    const base = new THREE.Mesh(
+      gc('lyreBase', () => new THREE.BoxGeometry(0.16, 0.05, 0.05)),
+      gold,
+    );
+    ly.add(base);
+    for (let k = 0; k < 5; k++) {
+      const st = new THREE.Mesh(
+        gc('lyreStr', () => new THREE.CylinderGeometry(0.002, 0.002, 0.22, 3)),
+        M(0xfff8e1, 0.4),
+      );
+      st.position.set(-0.05 + k * 0.025, 0.13, 0);
+      ly.add(st);
+    }
+    ly.position.set(g.position.x, g.position.y + 0.95 * ud.hs, g.position.z - 0.32);
+    ly.rotation.y = PI;
+    ly.userData.lyre = true; /* reste à part du regroupement (core/batch.js) */
+    scene.add(ly);
+  }
+  /* coussins libres pour le joueur */
+  for (const [dx, dz, rot, k] of [
+    [-2.6, -2.4, PI, 1],
+    [2.8, -2.6, PI, 0],
+  ]) {
+    const [x, , z] = cushion(dx, dz, rot, k, 1.1, 1.1);
+    spots.push({
+      x,
+      z: z - 0.9,
+      r: 1,
+      where: -1,
+      label: "S'asseoir sur un coussin",
+      act: () => setPose('sit', x, z, rot, 'chair', [x, z - 1.1], landH(A, x, z) + 0.42),
     });
   }
 }

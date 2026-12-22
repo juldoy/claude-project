@@ -287,6 +287,8 @@ const BEARD_CUT = {
 };
 let CUTS = null; /* découpes de barbe déjà faites */
 /* garde les triangles dont le centre passe le test */
+/* carré (bob) = cheveux longs coupés sous le menton (sinon identique à « Longue ») */
+const BOB_CUT = c => c.y > 1.6;
 function cutGeometry(g, keep) {
   const I = g.index,
     P = g.attributes.position,
@@ -401,15 +403,14 @@ const HAIR_MAP = {
   manbun: 'Hair_SimpleParted',
   pony: 'Hair_SimpleParted',
   bun: 'Hair_SimpleParted',
+  plume: 'Hair_SimpleParted',
   braids: 'Hair_SimpleParted',
-  curly: 'Hair_Buzzed',
-  afro: 'Hair_Buzzed',
   mohawk: 'Hair_Buzzed',
   long: 'Hair_Long',
   bob: 'Hair_Long',
   pigtails: 'Hair_Buns',
 };
-const HAIR_EXTRA = { mullet: 1, manbun: 1, pony: 1, bun: 1, braids: 1, curly: 1, mohawk: 1 };
+const HAIR_EXTRA = { mullet: 1, manbun: 1, pony: 1, bun: 1, plume: 1, braids: 1, mohawk: 1 };
 /* coiffures modelées pour la tête de femme (les autres le sont pour l'homme) */
 const FEM_HAIR = { Hair_Long: 1, Hair_Buns: 1, Hair_BuzzedFemale: 1 };
 /* passes de lissage des vêtements (modèle allégé : peu de sommets, trop lisser replie les triangles) */
@@ -617,18 +618,7 @@ export function dressBody(p, L, lite = false) {
     });
     attach(head, h, root);
   };
-  if (real) addHair(real);
-  if (L.style === 'afro') {
-    /* boule de cheveux autour du crâne, ouverte sur le visage */
-    const hb = src.head,
-      hs = hb.getSize(new THREE.Vector3()),
-      g = new THREE.SphereGeometry(0.5, 24, 16, Math.PI / 2 + 1, Math.PI * 2 - 2, 0, Math.PI * 0.66),
-      m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: L.hair, roughness: 0.95, side: THREE.DoubleSide }));
-    m.scale.set(hs.x * 1.7, hs.y * 1.3, hs.z * 1.55);
-    m.position.set((hb.min.x + hb.max.x) / 2, hb.max.y - hs.y * 0.3, (hb.min.z + hb.max.z) / 2 - hs.z * 0.1);
-    m.castShadow = true;
-    attach(head, m, root);
-  }
+  if (real) addHair(real, L.style === 'bob' ? BOB_CUT : null);
   if (L.beard === 'full' || L.beard === true) addHair('Hair_Beard');
   else if (L.beard === 'stubble') addHair('Hair_Beard', null, 0.35);
   else if (L.beard) addHair('Hair_Beard', BEARD_CUT[L.beard]);

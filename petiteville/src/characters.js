@@ -57,6 +57,8 @@ export function partsMesh(parts) {
   m.castShadow = true;
   return m;
 }
+/* coiffures retirées du salon (laides ou identiques à une autre avec le corps réaliste) → coiffure équivalente */
+const HAIR_ALIAS = { slick: 'short', sidepart: 'short', spiky: 'short', curly: 'short', afro: 'buzz' };
 export const SKINS = [0xf1d2b6, 0xe8bf9c, 0xdeaa80, 0xcd9466, 0xbb7d52];
 /* tenue de soirée (bar, discothèque) : robe courte ou camisole + mini-jupe, chemise ajustée ; couleurs de party.
    Renvoie [haut, bas, options de person()] */
@@ -106,7 +108,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
           pick(fem ? ['t', 'long', 'tank', 'dress', 'jacket', 't'] : ['t', 'long', 'tank', 'hoodie', 'jacket', 't']);
   const skirt =
       !swim && (top === 'dress' || (o.skirt !== undefined ? !!o.skirt && !o.uniform : fem && !o.uniform && R() < 0.4)),
-    style = o.style || (fem ? pick(['long', 'pony', 'bun']) : pick(['short', 'buzz', 'slick']));
+    style0 = o.style || (fem ? pick(['long', 'pony', 'bun']) : pick(['short', 'buzz', 'slick'])),
+    style = HAIR_ALIAS[style0] || style0;
   let beard = !fem && R() < 0.35,
     hat = !fem && R() < 0.3,
     shades = R() < (swim ? 0.5 : 0.15),
@@ -369,7 +372,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
   const iHair = body.length;
   {
     const capK = { buzz: 0.5, mohawk: 0.45, spiky: 0.5 }[style] || 0.56;
-    if (style !== 'bald' && style !== 'afro')
+    if (style !== 'bald')
       body.push(
         at(
           gc('cap3' + capK, () => new THREE.SphereGeometry(0.127, 22, 14, 0, PI * 2, 0, PI * capK)),
@@ -422,6 +425,22 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         ),
       );
     if (style === 'bun') body.push(at(S(0.058), hd(0, 0.13, -0.055), 1, 1, 1, hair, 'hair'));
+    if (style === 'plume')
+      /* chignon en panache : grosse masse bouffante relevée et rejetée vers l'arrière, retenue par un ruban blanc */
+      body.push(
+        at(S(0.1), hd(0, 0.13, -0.07), 1.05, 0.7, 1.15, hair, 'hair', -0.4),
+        at(S(0.1), hd(0, 0.21, -0.18), 0.85, 1.1, 0.95, hair, 'hair', -1.05),
+        at(
+          gc('hband', () => new THREE.TorusGeometry(0.085, 0.016, 6, 22)),
+          hd(0, 0.16, -0.11),
+          1,
+          1,
+          1,
+          0xffffff,
+          'hair',
+          PI / 2 - 0.55,
+        ),
+      );
     if (style === 'manbun') body.push(at(S(0.045), hd(0, 0.095, -0.115), 1, 1, 1, hair, 'hair'));
     if (style === 'mohawk') body.push(at(S(0.05), hd(0, 0.12, -0.005), 0.42, 1.15, 2.5, hair, 'hair', -0.25));
     if (style === 'spiky')
@@ -442,29 +461,6 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
           ),
         );
       }
-    if (style === 'curly')
-      for (let k = 0; k < 16; k++) {
-        const a = (k / 16) * PI * 2,
-          up = k % 2,
-          r = up ? 0.085 : 0.118;
-        if (!up && Math.sin(a) > 0.6) continue;
-        body.push(
-          at(S(0.043, 10, 8), hd(Math.cos(a) * r, up ? 0.105 : 0.05, Math.sin(a) * r - 0.012), 1, 1, 1, hair, 'hair'),
-        );
-      }
-    if (style === 'afro')
-      body.push(
-        at(
-          gc('afro2', () => new THREE.SphereGeometry(0.165, 22, 16, PI / 2 + 1.05, PI * 2 - 2.1, 0, PI * 0.62)),
-          hd(0, 0.04, -0.035),
-          1,
-          1,
-          1,
-          hair,
-          'hair',
-        ),
-        at(S(0.17, 22, 16), hd(0, 0.115, -0.04), 1, 0.72, 1, hair, 'hair'),
-      );
     if (style === 'mullet')
       body.push(
         at(
