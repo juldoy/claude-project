@@ -8,18 +8,21 @@ import { spots } from './city.js';
 import { fade } from './doors.js';
 import { mapLabels } from './zoo.js';
 import { lounger, reclineOn, reclinePerson } from './lounger.js';
-import { setPose } from '../player/player.js';
 import { docks, landH } from '../player/swim.js';
 import { hud, toast } from '../ui/hud.js';
+import { seaBlocks } from '../vehicles/boats.js';
+import { noise } from '../audio.js';
+import { plook } from './buildings.js';
+import { rebuildPlayer, setPose } from '../player/player.js';
 import { openMenu } from '../ui/menus.js';
 
 /* ---------- ÎLE PARADIS ----------
    Petite île tranquille loin au sud-ouest : palmiers, bar de plage (comptoir), chaises longues sous les parasols,
    serviettes, hamac, baigneurs allongés et couples qui marchent main dans la main sur le sable. */
-export const PAR = { x: -250, z: 340, r: 20, R: 24, cy: -0.8, n: "l'île Paradis" };
-/* couples qui marchent : { a: [g, g], ang, sp, rp, ph } ; RP = rayon du sentier sur le sable */
+/* slide : le bateau glisse sur 4 m de sable avant d'être arrêté (au lieu de 1,2 m) */
+export const PAR = { x: -250, z: 340, r: 20, R: 24, cy: -0.8, n: "l'île Paradis", slide: 4 };
+/* couples qui marchent : { a: [g, g], ang, sp, rp, ph } ; chacun son sentier (rp) pour ne jamais se croiser */
 const COUPLES = [];
-const RP = 15.5;
 
 export function buildParadise(sandT, still) {
   const X = PAR.x,
@@ -43,6 +46,8 @@ export function buildParadise(sandT, still) {
     return person(cols[i % 9], cols[(i + 5) % 9], SKINS[(i * 3) % 5], hairs[i % 7], fem, {
       swim: true,
       bikini: fem && i % 3 === 0,
+      build: fem ? 'fit' : 'muscle',
+      shape: fem ? 'curvy' : 'toned',
     });
   };
 
@@ -256,13 +261,47 @@ export function buildParadise(sandT, still) {
     colliders.push({ x0: x - s, x1: x + s, z0: z - s, z1: z + s });
   }
 
+  /* cabine de plage pour se mettre en maillot (ouverte vers l'ouest, rideau) */
+  {
+    const cx = X + 10.5,
+      cz = Z - 1.5,
+      y = H(cx, cz),
+      st = [0xffffff, 0x26a69a];
+    box(0.08, 2.2, 1.6, st[1], cx + 0.8, y - 0.05, cz, { col: true });
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 4; k++)
+        box(0.4, 2.2, 0.08, st[k % 2], cx - 0.6 + k * 0.4, y - 0.05, cz + s * 0.8, { col: k === 0 });
+      colliders.push({ x0: cx - 0.8, x1: cx + 0.84, z0: cz + s * 0.8 - 0.05, z1: cz + s * 0.8 + 0.05 });
+    }
+    box(1.9, 0.1, 1.9, 0x26a69a, cx, y + 2.15, cz);
+    const cu = new THREE.Mesh(
+      gc('parCurtain', () => new THREE.BoxGeometry(0.04, 1.8, 0.7)),
+      M(0xff7043, 0.9),
+    );
+    cu.position.set(cx - 0.8, y + 1.15, cz + 0.42);
+    scene.add(cu);
+    spots.push({
+      x: cx,
+      z: cz,
+      r: 0.9,
+      where: -1,
+      label: () => (plook.swim ? 'Cabine : remettre tes vêtements' : 'Cabine : mettre ton maillot de bain'),
+      act: () => {
+        plook.swim = !plook.swim;
+        rebuildPlayer();
+        noise(0.3, 1800, 0.06);
+        toast(plook.swim ? 'Te voilà en maillot!' : 'Te revoilà habillé.');
+      },
+    });
+  }
+
   /* couples qui marchent main dans la main autour de l'île */
   [
-    [true, false, 0.2, 1],
-    [true, true, 2.3, 1],
-    [false, true, 4.1, -1],
-  ].forEach(([fa, fb, ang, dir], k) => {
-    COUPLES.push({ a: [P(fa), P(fb)], ang, sp: dir * (0.85 + k * 0.08), ph: rnd() * 6 });
+    [true, false, 0.2, 1, 16.8],
+    [true, true, 2.3, 1, 15.7],
+    [false, true, 4.1, -1, 14.6],
+  ].forEach(([fa, fb, ang, dir, rp], k) => {
+    COUPLES.push({ a: [P(fa), P(fb)], ang, rp, sp: dir * (0.85 + k * 0.08), ph: rnd() * 6 });
   });
   placeCouples(0);
 
@@ -270,6 +309,11 @@ export function buildParadise(sandT, still) {
   const dz0 = Z - PAR.r + 1;
   box(3, 0.3, 8, 0x8d6e4a, X, 0.3, dz0 - 3, { shadow: false });
   docks.push({ x0: X - 1.5, x1: X + 1.5, z0: dz0 - 7, z1: dz0 + 1 });
+  /* quai et bateau-taxi solides pour les bateaux */
+  seaBlocks.push(
+    { x0: X - 1.7, x1: X + 1.7, z0: dz0 - 7.2, z1: dz0 + 1 },
+    { x0: X + 1.7, x1: X + 3.9, z0: dz0 - 6.4, z1: dz0 - 1.6 },
+  );
   for (const s of [-1, 1])
     for (let k = 0; k < 4; k++)
       box(0.25, 1.4, 0.25, 0x6d4c41, X + s * 1.4, -0.8, dz0 - 6.5 + k * 2.2, { shadow: false });
@@ -329,11 +373,11 @@ export function buildParadise(sandT, still) {
 /* place les couples sur le sentier ; main intérieure de chacun tendue vers l'autre */
 function placeCouples(dt) {
   for (const c of COUPLES) {
-    c.ang += (c.sp * dt) / RP;
+    c.ang += (c.sp * dt) / c.rp;
     const ca = Math.cos(c.ang),
       sa = Math.sin(c.ang),
-      cx = PAR.x + ca * RP,
-      cz = PAR.z + sa * RP,
+      cx = PAR.x + ca * c.rp,
+      cz = PAR.z + sa * c.rp,
       s = Math.sign(c.sp),
       tx = -sa * s,
       tz = ca * s,

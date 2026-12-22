@@ -194,7 +194,8 @@ export function boatBlocked(x, z, b) {
     const px = x + fx * u.L * s,
       pz = z + fz * u.L * s;
     if (px < -380 || px > 380 || pz < 57.6 || pz > 398) return true;
-    for (const I of ISLES) if (Math.hypot(px - I.x, pz - I.z) < (I.edge ? I.edge - 1.2 : I.r - 3.6)) return true;
+    for (const I of ISLES)
+      if (Math.hypot(px - I.x, pz - I.z) < (I.edge ? I.edge - (I.slide || 1.2) : I.r - 3.6)) return true;
     for (const R of ROCKS) if (Math.hypot(px - R.x, pz - R.z) < R.r) return true;
     if (px > 53.3 && px < 57.1 && pz < 74.8) return true;
     for (const r of seaBlocks) if (px > r.x0 && px < r.x1 && pz > r.z0 && pz < r.z1) return true;
