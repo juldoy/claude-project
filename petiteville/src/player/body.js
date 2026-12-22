@@ -728,7 +728,6 @@ export function dressBody(p, L, lite = false) {
     hy = y => (y - y0) / H,
     HIP = 0.5,
     swim = !!L.swim,
-    topless = !!L.topless && !!L.fem,
     top = L.uniform ? 'long' : swim ? 'none' : L.top,
     skirt = !swim && (top === 'dress' || L.skirt),
     party = !!L.party /* tenue de soirée : robe courte et ajustée, camisole courte (nombril), tissus satinés */,
