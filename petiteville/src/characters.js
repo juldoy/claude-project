@@ -93,7 +93,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
     pants = 0x15151a;
   }
   const build =
-    o.build || (fem ? pick(['fit', 'avg', 'thin']) : pick(['fit', 'avg', 'big', 'thin', 'muscle', 'muscle']));
+    o.build ||
+    (fem ? pick(['fit', 'avg', 'fit']) : pick(['fit', 'fit', 'avg', 'muscle'])); /* adultes : silhouettes standard */
   const swim = !!o.swim,
     bikini = swim && fem && !!o.bikini;
   const top = o.greek
@@ -132,8 +133,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         : pick([0x2b2b2b, 0x6b4a33, 0xf2f2f2, 0x1f3a5f, 0xb3261e]);
   const bx = { fit: 1.08, big: 1.15, muscle: 1.25, thin: 0.88, avg: 1 }[build] * 1.2,
     bel = build === 'big' ? 0.05 : build === 'thin' ? -0.015 : 0;
-  let hp = fem ? 0.2 : 0.19,
-    wa = (fem ? 0.15 : 0.162) + bel,
+  let hp = fem ? 0.212 : 0.19 /* femmes : hanches plus rondes, taille plus fine (sablier) */,
+    wa = (fem ? 0.14 : 0.158) + bel,
     ch = fem ? (build === 'thin' ? 0.16 : 0.172) : { fit: 0.205, muscle: 0.238, thin: 0.175 }[build] || 0.19,
     sh = fem ? (build === 'thin' ? 0.185 : 0.198) : { fit: 0.25, muscle: 0.278, thin: 0.21 }[build] || 0.228,
     H = 1.6;
@@ -857,7 +858,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       bikini,
       uniform: o.uniform || null,
       party: !!o.party,
-      shape: o.shape || null /* 'curvy' | 'toned' : silhouette du corps réaliste (île Paradis) */,
+      /* silhouette du corps réaliste : sablier (femmes) / athlétique (hommes) pour les adultes ; 'toned' sur l'île Paradis */
+      shape: o.shape || (hs >= 0.8 ? (fem ? 'curvy' : 'athletic') : null),
       build,
       skin,
       hair,
