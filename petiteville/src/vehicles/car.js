@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
-import { M, chrome, emit, glassMat, label } from '../core/textures.js';
+import { M, blob, chrome, emit, glassMat, label } from '../core/textures.js';
 import { makeBike } from './bikes.js';
 
 /* ---------- autos (carrosserie extrudée et arrondie) ---------- */
@@ -444,6 +444,62 @@ export function init() {
     ],
     deco: decoBus,
   };
+  /* carrière : chargeuse sur roues (godet à l'avant) et camion bétonnière (tambour qui tourne) */
+  CARS.chargeuse = {
+    n: 'Chargeuse',
+    out: 'Descendre de la chargeuse',
+    max: 8,
+    acc: 4,
+    L: 7,
+    W: 2.4,
+    wr: 0.75,
+    wz: 1.4,
+    rad: 1.3,
+    mass: 2.5,
+    top: [
+      [2.05, 0.75],
+      [2.1, 1.95],
+      [0.5, 2.0],
+      [-1.0, 2.1],
+      [-2.55, 2.1],
+      [-2.65, 0.75],
+    ],
+    cab: [
+      [0.5, 2.0],
+      [0.4, 3.4],
+      [-0.9, 3.4],
+      [-1.0, 2.0],
+    ],
+    deco: decoLoader,
+  };
+  CARS.betonniere = {
+    n: 'Bétonnière',
+    out: 'Sortir de la bétonnière',
+    max: 15,
+    acc: 5,
+    L: 6.4,
+    W: 2.3,
+    wr: 0.5,
+    wz: 2.1,
+    rad: 1.2,
+    mass: 2,
+    top: [
+      [3.2, 0.62],
+      [3.25, 1.5],
+      [2.95, 1.75],
+      [2.4, 1.8],
+      [2.35, 1.3],
+      [-3.2, 1.3],
+      [-3.22, 0.62],
+    ],
+    cab: [
+      [2.95, 1.7],
+      [2.65, 2.45],
+      [1.8, 2.5],
+      [1.75, 1.7],
+    ],
+    deco: decoMixer,
+  };
 }
 /* réservoir de carburant d'avion sur le châssis du camion-citerne */
 function decoCiterne(g, S, bodyMat, bx) {
@@ -523,4 +579,110 @@ function decoBus(g, S, bodyMat, bx) {
   sign.position.set(0, 2.65, S.L / 2 + 0.06);
   bx(S.W + 0.04, 0.16, 0.24, M(0x222222, 0.6), 0, 0.66, S.L / 2);
   bx(S.W + 0.04, 0.16, 0.24, M(0x222222, 0.6), 0, 0.66, -S.L / 2);
+}
+/* chargeuse : bras articulés (groupe « arm », pivot devant la cabine) et godet (« bucket ») avec son chargement (« load ») */
+function decoLoader(g, S, bodyMat, bx) {
+  const dk = M(0x263238, 0.6),
+    steel = M(0x5f6368, 0.5, 0.6);
+  bx(2.0, 0.5, 1.4, dk, 0, 2.35, -1.9);
+  for (const sx of [-0.5, 0.5]) bx(0.14, 0.9, 0.14, dk, sx, 2.9, -2.2);
+  bx(S.W + 0.1, 0.12, 0.5, dk, 0, 0.95, -2.5);
+  const arm = new THREE.Group();
+  arm.name = 'arm';
+  arm.position.set(0, 2.3, 0.6);
+  g.add(arm);
+  const len = Math.hypot(1.75, 2.4),
+    ang = Math.atan2(1.75, 2.4);
+  for (const sx of [-0.85, 0.85]) {
+    const a = new THREE.Mesh(
+      gc('ld_arm', () => new THREE.BoxGeometry(0.22, 0.42, len)),
+      bodyMat,
+    );
+    a.position.set(sx, -0.875, 1.2);
+    a.rotation.x = ang;
+    a.castShadow = true;
+    arm.add(a);
+  }
+  const cross = new THREE.Mesh(
+    gc('ld_cross', () => new THREE.BoxGeometry(1.9, 0.3, 0.3)),
+    bodyMat,
+  );
+  cross.position.set(0, -1.1, 1.5);
+  arm.add(cross);
+  const bucket = new THREE.Group();
+  bucket.name = 'bucket';
+  bucket.position.set(0, -1.75, 2.4);
+  arm.add(bucket);
+  const part = (w, h, d, x, y, z) => {
+    const o = new THREE.Mesh(
+      gc('ld_b' + w + h + d, () => new THREE.BoxGeometry(w, h, d)),
+      steel,
+    );
+    o.position.set(x, y, z);
+    o.castShadow = true;
+    bucket.add(o);
+  };
+  part(2.7, 1.0, 0.08, 0, 0.05, 0.05);
+  part(2.7, 0.08, 1.15, 0, -0.42, 0.6);
+  part(2.7, 0.06, 0.14, 0, -0.44, 1.2);
+  for (const sx of [-1.33, 1.33]) part(0.06, 0.85, 1.1, sx, -0.02, 0.58);
+  for (let k = 0; k < 6; k++) part(0.1, 0.1, 0.22, -1.1 + k * 0.44, -0.44, 1.32);
+  const load = new THREE.Mesh(
+    gc('ld_load', () => blob(0.6, 1)),
+    M(0x8d8577, 0.95),
+  );
+  load.name = 'load';
+  load.scale.set(2.1, 0.75, 0.9);
+  load.position.set(0, -0.1, 0.55);
+  load.visible = false;
+  bucket.add(load);
+}
+/* bétonnière : tambour incliné (groupe « drum ») avec bandes peintes pour voir la rotation, goulotte à l'arrière */
+function decoMixer(g, S, bodyMat, bx) {
+  const dk = M(0x263238, 0.6);
+  const tilt = new THREE.Group();
+  tilt.position.set(0, 2.55, -0.85);
+  tilt.rotation.x = 0.16;
+  g.add(tilt);
+  const drum = new THREE.Group();
+  drum.name = 'drum';
+  tilt.add(drum);
+  const body = new THREE.Mesh(
+    gc('mix_drum', () =>
+      new THREE.LatheGeometry(
+        [
+          [0.42, -2.35],
+          [0.5, -2.2],
+          [1.1, -1.3],
+          [1.25, -0.4],
+          [1.25, 0.6],
+          [1.0, 1.6],
+          [0.35, 2.15],
+          [0.01, 2.2],
+        ].map(([r, y]) => new THREE.Vector2(r, y)),
+        18,
+      ).rotateX(PI / 2),
+    ),
+    M(0xeceff1, 0.4, 0.3),
+  );
+  body.castShadow = true;
+  drum.add(body);
+  const red = M(0xc62828, 0.5);
+  for (let k = 0; k < 3; k++) {
+    const st = new THREE.Mesh(
+      gc('mix_st', () => new THREE.BoxGeometry(0.3, 0.06, 2.0)),
+      red,
+    );
+    const a = (k * 2 * PI) / 3;
+    st.position.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0.1);
+    st.rotation.z = a + PI / 2;
+    drum.add(st);
+  }
+  /* supports, goulotte, échelle */
+  bx(0.25, 1.4, 0.25, dk, 0, 1.9, 1.45);
+  for (const sx of [-0.6, 0.6]) bx(0.2, 1.6, 0.2, dk, sx, 2.0, -2.7);
+  const ch = bx(0.5, 0.12, 1.2, M(0x9e9e9e, 0.5, 0.4), 0, 1.75, -3.55);
+  ch.rotation.x = -0.35;
+  for (const sx of [-0.22, 0.22]) bx(0.05, 0.05, 1.2, M(0x9e9e9e, 0.5, 0.4), sx, 1.85, -3.55).rotation.x = -0.35;
+  for (let k = 0; k < 5; k++) bx(0.5, 0.04, 0.04, dk, 0.95, 1.45 + k * 0.35, -2.95);
 }
