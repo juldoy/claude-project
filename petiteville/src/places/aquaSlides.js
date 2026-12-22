@@ -4,6 +4,7 @@ import { noise, tone } from '../audio.js';
 import { person } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, box, colliders, label } from '../core/textures.js';
+import { propSign } from '../world/props.js';
 import { spots } from './city.js';
 import { fade } from './doors.js';
 import { scream } from './fantasia.js';
@@ -439,7 +440,8 @@ export function slideSpot(sl, x, z, sign) {
     const l = label(sl.name.toUpperCase(), sign[0], sign[1], 3.6, 0.6);
     l.position.set(x, 2.4, z + (sign[2] || 0));
     l.rotation.y = sign[3] || 0;
-    box(0.1, 2.1, 0.1, 0x607d8b, x, 0, z + (sign[2] || 0) - 0.05);
+    const p = box(0.1, 2.1, 0.1, 0x607d8b, x, 0, z + (sign[2] || 0) - 0.05);
+    propSign([l, p], [p], 0.06);
   }
   mapLabels.push({ n: sl.name, door: { x, z } });
 }

@@ -207,3 +207,35 @@ export function addBench(x, z, rot = 0, wood = 0x7a5236, leg = 0x2a2a2a) {
   piece(0.1, 0.45, 0.5, leg, -0.8, 0.225, 0);
   piece(0.1, 0.45, 0.5, leg, 0.8, 0.225, 0);
 }
+/* pancarte qui revole quand un véhicule la frappe : `parts` = meshes déjà posés dans la scène (affiche, poteaux…),
+   regroupés autour de leur centre ; `posts` (optionnel) = poteaux : l'obstacle au sol se limite à leur emprise
+   (on ne bute pas sur l'affiche qui dépasse en hauteur) */
+export function propSign(parts, posts = null, mass = 0.08) {
+  const g = new THREE.Group();
+  let sx = 0,
+    sz = 0;
+  for (const p of parts) {
+    sx += p.position.x;
+    sz += p.position.z;
+  }
+  g.position.set(sx / parts.length, 0, sz / parts.length);
+  scene.add(g);
+  for (const p of parts) {
+    if (p.parent) p.parent.remove(p);
+    p.position.x -= g.position.x;
+    p.position.z -= g.position.z;
+    g.add(p);
+  }
+  const P = addProp(g, mass, { snd: 420, bounce: 0.3 });
+  if (posts && posts.length) {
+    const b = new THREE.Box3(),
+      c = P.c;
+    for (const m of posts) b.expandByObject(m);
+    c.x0 = b.min.x;
+    c.x1 = b.max.x;
+    c.z0 = b.min.z;
+    c.z1 = b.max.z;
+    Object.assign(P.home.c, { x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1 });
+  }
+  return P;
+}

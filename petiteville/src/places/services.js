@@ -4,6 +4,7 @@ import { kaching, tone } from '../audio.js';
 import { SKINS, person } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, box, checker, chrome, colliders, emit, label } from '../core/textures.js';
+import { propSign } from '../world/props.js';
 import { placeBld, plook, shell } from './buildings.js';
 import { B, cars, makeWindow } from './city.js';
 import { exitTo, fade } from './doors.js';
@@ -82,8 +83,9 @@ export function buildServices() {
     const l = label('MINI-PUTT →', '#2e7d32', '#ffffff', 2.4, 0.6);
     l.position.set(-7.6, 2.2, -39.6);
     l.rotation.y = PI / 2;
-    box(0.1, 2, 0.1, 0x5d4037, -7.6, 0, -38.6);
-    box(0.1, 2, 0.1, 0x5d4037, -7.6, 0, -40.6);
+    const p1 = box(0.1, 2, 0.1, 0x5d4037, -7.6, 0, -38.6);
+    const p2 = box(0.1, 2, 0.1, 0x5d4037, -7.6, 0, -40.6);
+    propSign([l, p1, p2], [p1, p2]);
   }
   /* intérieur police */
   {

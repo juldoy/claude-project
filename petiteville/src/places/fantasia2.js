@@ -4,6 +4,7 @@ import { noise, tone } from '../audio.js';
 import { SKINS, person } from '../characters.js';
 import { PI, camera, scene } from '../core/engine.js';
 import { M, blob, box, checker, colliders, emit, label } from '../core/textures.js';
+import { propSign } from '../world/props.js';
 import { insideAnims, placeBld, shell } from './buildings.js';
 import { B, spots } from './city.js';
 import { PARK, RIDE, _rv, rideBoard, rideEnd, rider, scream } from './fantasia.js';
@@ -68,14 +69,13 @@ export function queueLine(bx, bz, ang, name, spotRef, lat = 1) {
   const sg2 = label("FILE D'ATTENTE", '#2e7d32', '#ffffff', 2.4, 0.5);
   sg2.position.set(ex, 2.2, ez);
   sg2.rotation.y = ang + PI;
-  {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2, 8), pm);
-    m.position.set(ex, 1, ez);
-    scene.add(m);
-  }
+  const qm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2, 8), pm);
+  qm.position.set(ex, 1, ez);
+  scene.add(qm);
   const ar = label('▼ ENTRÉE ▼', '#ffeb3b', '#1b1b1b', 1.6, 0.4);
   ar.position.set(ex, 1.6, ez);
   ar.rotation.y = ang;
+  propSign([sg, sg2, qm, ar], [qm], 0.06);
   const [ox2, oz2] = P(0.2, 0);
   const sg3 = label('EMBARQUEMENT', '#c62828', '#ffffff', 2.2, 0.45);
   sg3.position.set(ox2, 2.4, oz2);
@@ -204,7 +204,8 @@ export function buildFantasia2() {
     {
       const l = label('LE BATEAU PIRATE', '#4e342e', '#ffd54f', 5, 0.8);
       l.position.set(C.x + 6.5, 3, C.z + 5.2);
-      box(0.12, 2.6, 0.12, 0x5d4037, C.x + 6.5, 0, C.z + 5.1);
+      const p = box(0.12, 2.6, 0.12, 0x5d4037, C.x + 6.5, 0, C.z + 5.1);
+      propSign([l, p], [p]);
     }
     box(2, 0.35, 8, 0x8d6e63, C.x + 2.6, 0, C.z, { shadow: false });
     const PS = { piv, seats, ph: 0 };
@@ -276,7 +277,8 @@ export function buildFantasia2() {
     {
       const l = label('TASSES TOURNANTES', '#8e24aa', '#ffffff', 5, 0.8);
       l.position.set(C.x - 7.5, 2.6, C.z + 5);
-      box(0.12, 2.2, 0.12, 0x5d4037, C.x - 7.5, 0, C.z + 4.9);
+      const p = box(0.12, 2.2, 0.12, 0x5d4037, C.x - 7.5, 0, C.z + 4.9);
+      propSign([l, p], [p]);
     }
     const TC = { top, cups, ph: 0, C };
     PARK.cups = TC;
