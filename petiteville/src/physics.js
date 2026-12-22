@@ -288,15 +288,30 @@ export function physics(dt, ix, iy) {
     }
   }
 }
+/* distance du joueur à la carrosserie (rectangle L × W orienté) : un long véhicule (autobus, camion) se prend
+   aussi par ses coins et son milieu, pas seulement près de son centre */
+function bodyDist(k, x, z) {
+  const u = k.userData,
+    dx = x - k.position.x,
+    dz = z - k.position.z,
+    df = dx * Math.sin(u.h) + dz * Math.cos(u.h),
+    dl = dx * Math.cos(u.h) - dz * Math.sin(u.h);
+  return Math.hypot(Math.max(0, Math.abs(df) - (u.len || u.L) / 2), Math.max(0, Math.abs(dl) - u.W / 2));
+}
 export function nearCar() {
   let b = null,
     bd = 3.4;
+  const px = PV.player.position.x,
+    pz = PV.player.position.z;
   for (const k of cars) {
     if (k.userData.sink) continue;
-    const d =
+    const c =
       k.userData.len > 6
-        ? Math.min(...carCircles(k).map(c => Math.hypot(PV.player.position.x - c[0], PV.player.position.z - c[1])))
-        : Math.hypot(PV.player.position.x - k.position.x, PV.player.position.z - k.position.z);
+        ? Math.min(...carCircles(k).map(c => Math.hypot(px - c[0], pz - c[1])))
+        : Math.hypot(px - k.position.x, pz - k.position.z);
+    /* à moins de 1,8 m de la carrosserie, compte comme tout près (le plus proche l'emporte) */
+    const e = bodyDist(k, px, pz),
+      d = e < 1.8 ? Math.min(c, e) : c;
     if (d < bd) {
       bd = d;
       b = k;
@@ -310,9 +325,26 @@ export function toggleCar() {
     const lx = Math.cos(PV.car.userData.h),
       lz = -Math.sin(PV.car.userData.h);
     let ok = false;
-    for (const s of [1, -1]) {
-      const x = PV.car.position.x + lx * 2.5 * s,
-        z = PV.car.position.z + lz * 2.5 * s;
+    const u = PV.car.userData,
+      fx = Math.sin(u.h),
+      fz = Math.cos(u.h),
+      side = Math.max(2.5, u.W / 2 + 1),
+      end = (u.len || u.L) / 2 + 1;
+    /* côtés d'abord (comme avant), puis plus loin sur les côtés, puis devant et derrière */
+    for (const [a, l] of [
+      [0, side],
+      [0, -side],
+      [0, side + 1.2],
+      [0, -side - 1.2],
+      [end, 0],
+      [-end, 0],
+      [end * 0.6, side],
+      [-end * 0.6, side],
+      [end * 0.6, -side],
+      [-end * 0.6, -side],
+    ]) {
+      const x = PV.car.position.x + fx * a + lx * l,
+        z = PV.car.position.z + fz * a + lz * l;
       if (!blocked(x, z, 0.5, PV.car)) {
         PV.player.position.set(x, 0, z);
         ok = true;
