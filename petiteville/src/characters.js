@@ -857,6 +857,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       bikini,
       uniform: o.uniform || null,
       party: !!o.party,
+      shape: o.shape || null /* 'curvy' | 'toned' : silhouette du corps réaliste (île Paradis) */,
       build,
       skin,
       hair,

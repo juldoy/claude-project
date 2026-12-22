@@ -147,6 +147,77 @@ function dominant(SI, SW, v) {
 
 /* coque de vêtement : triangles choisis, sommets soudés, lissage de Taubin (efface les muscles), poussés vers
    l'extérieur de `off` m. Même squelette que le corps. */
+/* silhouettes : copie du corps déformée une seule fois par modèle et par forme (partagée entre PNJ) ;
+   les coques de vêtements suivent (cache par géométrie). Le déplacement est pondéré par les poids de peau des os
+   concernés, donc continu d'une zone à l'autre. 'toned' : torse, épaules et bras gonflés ; 'curvy' : poitrine. */
+let SHAPES = null;
+function shapeGeo(g0, src, shape) {
+  SHAPES = SHAPES || new Map();
+  const ck = g0.uuid + shape;
+  if (SHAPES.has(ck)) return SHAPES.get(ck);
+  const g = g0.clone(),
+    P = g.attributes.position,
+    N = g.attributes.normal,
+    SI = g.attributes.skinIndex,
+    SW = g.attributes.skinWeight,
+    H = src.all.max.y - src.all.min.y,
+    y0 = src.all.min.y,
+    amt = {};
+  const set = (n, a) => (amt[src.names.indexOf(n)] = a * H);
+  if (shape === 'toned') {
+    set('spine_03', 0.011);
+    set('spine_02', 0.007);
+    set('clavicle_l', 0.012);
+    set('clavicle_r', 0.012);
+    set('upperarm_l', 0.009);
+    set('upperarm_r', 0.009);
+    set('lowerarm_l', 0.005);
+    set('lowerarm_r', 0.005);
+    set('neck_01', 0.004);
+    set('thigh_l', 0.004);
+    set('thigh_r', 0.004);
+  } else {
+    set('spine_03', 1);
+    set('spine_02', 1);
+  }
+  const w = i => {
+    let a = 0;
+    for (let k = 0; k < 4; k++) a += (amt[SI[GK[k]](i)] || 0) * SW[GK[k]](i);
+    return a;
+  };
+  if (shape === 'toned') {
+    for (let i = 0; i < P.count; i++) {
+      const a = w(i);
+      if (a) P.setXYZ(i, P.getX(i) + N.getX(i) * a, P.getY(i) + N.getY(i) * a, P.getZ(i) + N.getZ(i) * a);
+    }
+  } else {
+    /* sommet de chaque sein = point le plus avancé du torse entre 68 et 78 % de la hauteur */
+    const ap = [null, null];
+    for (let i = 0; i < P.count; i++) {
+      const hy = (P.getY(i) - y0) / H,
+        x = P.getX(i);
+      if (hy < 0.68 || hy > 0.78 || Math.abs(x) < 0.02 * H || Math.abs(x) > 0.11 * H || !w(i)) continue;
+      const s = x < 0 ? 0 : 1;
+      if (!ap[s] || P.getZ(i) > ap[s][2]) ap[s] = [x, P.getY(i), P.getZ(i)];
+    }
+    const sg = 0.042 * H,
+      A = 0.02 * H;
+    for (let i = 0; i < P.count; i++) {
+      const a = w(i),
+        c = ap[P.getX(i) < 0 ? 0 : 1];
+      if (!a || !c || N.getZ(i) < 0.1) continue;
+      const dx = P.getX(i) - c[0],
+        dy = P.getY(i) - c[1] + 0.01 * H,
+        f = A * a * Math.exp(-(dx * dx + dy * dy) / (2 * sg * sg));
+      P.setXYZ(i, P.getX(i) + N.getX(i) * f * 0.4, P.getY(i) - f * 0.15, P.getZ(i) + f);
+    }
+  }
+  P.needsUpdate = true;
+  smoothNormals(g);
+  g.computeBoundingSphere();
+  SHAPES.set(ck, g);
+  return g;
+}
 let SHELLS = null; /* géométries de vêtements déjà calculées, partagées entre personnages */
 function clothShell(body, names, test, off, color, rough, smooth, ck) {
   SHELLS = SHELLS || new Map();
@@ -454,6 +525,7 @@ export function dressBody(p, L, lite = false) {
     if (/superhero/i.test(o.material.name)) bodies.push(o);
     else if (/hair/i.test(o.material.name)) brows = o;
   });
+  if (L.shape) for (const b of bodies) b.geometry = shapeGeo(b.geometry, src, L.shape);
   const b0 = bodies[0],
     bones = b0.skeleton.bones,
     bone = n => bones[src.names.indexOf(n)];
@@ -464,7 +536,8 @@ export function dressBody(p, L, lite = false) {
       color: L.skin,
       map: src0.map,
       normalMap: src0.normalMap,
-      normalScale: new THREE.Vector2(0.35, 0.35) /* muscles moins marqués */,
+      normalScale:
+        L.shape === 'toned' ? new THREE.Vector2(0.8, 0.8) : new THREE.Vector2(0.35, 0.35) /* muscles moins marqués */,
       roughness: lite ? 0.5 : 0.42,
       metalness: 0,
       emissive: new THREE.Color(0x1a0804),
