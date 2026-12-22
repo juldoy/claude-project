@@ -865,6 +865,48 @@ export function dressBody(p, L, lite = false) {
     if (top !== 'dress') mats.pants = sk.material;
     b0.parent.add(sk);
   }
+  if (topless) {
+    const areolaMat = new THREE.MeshStandardMaterial({
+      color: 0xb07a6a,
+      roughness: 0.85,
+      metalness: 0,
+    });
+    const tipMat = new THREE.MeshStandardMaterial({
+      color: 0x9a5f55,
+      roughness: 0.7,
+      metalness: 0,
+    });
+    const chest = bone('spine_03') || bone('spine_02');
+    if (chest) {
+      const nipples = [];
+      for (const sx of [-1, 1]) {
+        const gN = new THREE.Group();
+        /* calibrage initial — ajuste si trop haut / bas / écarté */
+        gN.position.set(sx * 0.075 * k, 0.05 * k, 0.095 * k);
+
+        const areola = new THREE.Mesh(
+          new THREE.SphereGeometry(0.022 * k, 12, 10),
+          areolaMat,
+        );
+        areola.scale.set(1.25, 0.9, 0.55);
+
+        const tip = new THREE.Mesh(
+          new THREE.SphereGeometry(0.01 * k, 10, 8),
+          tipMat,
+        );
+        tip.position.z = 0.012 * k;
+
+        gN.add(areola, tip);
+        chest.add(gN);
+        nipples.push(gN);
+      }
+      /* pour les retirer proprement dans undressBody */
+      if (!RIG) {
+        /* RIG n’existe pas encore ici : on stocke sur root */
+        root.userData.nipples = nipples;
+      }
+    }
+  }
 
   /* cheveux et barbe réalistes */
   const head = bone('Head'),
@@ -965,6 +1007,7 @@ export function dressBody(p, L, lite = false) {
     };
   }
   ud.rig = RIG;
+  if (root.userData.nipples) RIG.nipples = root.userData.nipples;
   /* recolor (bronzage, etc.) vise aussi le corps réaliste */
   const rc = ud.recolor;
   ud.recolor = (role, c) => {
@@ -978,6 +1021,10 @@ export function undressBody(p) {
   const ud = p.userData,
     R = ud.rig;
   if (!R) return;
+  if (R.nipples) {
+    R.nipples.forEach(n => n.parent && n.parent.remove(n));
+    R.nipples = null;
+  }
   p.remove(R.root);
   ud.legs.forEach(l => (l.children[0].visible = true));
   ud.arms.forEach((a, i) => {
