@@ -35,7 +35,7 @@ export function landH(I, x, z) {
   const d = Math.hypot(x - I.x, z - I.z);
   return Math.max(0.35, I.cy + 0.07 * I.R * Math.sqrt(Math.max(0, 1 - (d / I.R) ** 2)));
 }
-/* quais supplémentaires {x0,x1,z0,z1} (ex. quai des croisières) : dessus à y=0.55 */
+/* quais supplémentaires {x0,x1,z0,z1} (ex. quai des croisières) : dessus à y=0.55, ou à `top` s'il est donné */
 export const docks = [];
 /* hauteur d'un quai carrossable (d.y défini) sous (x, z), ou -1 : les autos roulent dessus au lieu de couler */
 export function dockY(x, z) {
@@ -47,7 +47,8 @@ export const waterZones = [];
 export function waterState(p) {
   if (PV.inside >= 0 || PV.driving) return null;
   if (p.x > 53.8 && p.x < 56.6 && p.z > 55.5 && p.z < 74.2) return { dock: true, depth: 0 };
-  for (const d of docks) if (p.x > d.x0 && p.x < d.x1 && p.z > d.z0 && p.z < d.z1) return { dock: true, depth: 0 };
+  for (const d of docks)
+    if (p.x > d.x0 && p.x < d.x1 && p.z > d.z0 && p.z < d.z1) return { dock: true, depth: 0, top: d.top ?? d.y };
   {
     const I = ISLES.find(
       I =>
@@ -143,7 +144,7 @@ export function updateSwim(dt, mag, ws) {
       toast(ws.y ? 'Tu arrives sur une île' : 'Tu remontes sur le quai');
     }
     PV.swimTilt *= Math.exp(-dt * 8);
-    p.y += ((ws.y ?? 0.55) - p.y) * Math.min(1, dt * 12);
+    p.y += ((ws.y ?? ws.top ?? 0.55) - p.y) * Math.min(1, dt * 12);
     return;
   }
   if (ws.depth < 1) {

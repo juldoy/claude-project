@@ -479,7 +479,7 @@ export function buildRiver() {
       for (let k = -2; k <= 2; k++)
         box(0.08, 0.85, 0.08, 0xffffff, R.x1 + k * 2, 0.57, z + s * 1.25, { shadow: false });
     }
-    docks.push({ x0: R.x1 - 4.3, x1: R.x1 + 4.3, z0: z - 1.3, z1: z + 1.3 });
+    docks.push({ x0: R.x1 - 4.3, x1: R.x1 + 4.3, z0: z - 1.3, z1: z + 1.3, top: 0.57 });
   }
   /* grotte + cascade (côté ouest) */
   {

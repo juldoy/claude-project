@@ -217,6 +217,8 @@ export function buildBeach(still) {
         z = 35 + rnd() * 6;
       if (Math.abs(x) < 9) continue;
       tc.setHSL(0.2 + rnd() * 0.06, 0.45, 0.3 + rnd() * 0.1);
+      /* pas de touffes dans l'allée de l'hôtel ni devant le casino (après les tirages : le reste de la ville ne bouge pas) */
+      if ((x > 51.5 && x < 60.5) || (x > 31 && x < 37)) continue;
       tufts.push({
         g: null,
         m: new THREE.Matrix4().compose(
@@ -609,7 +611,7 @@ export function buildBeach(still) {
       mode: 'walk',
       beach: true,
       alongX: true,
-      fix: 56.2,
+      fix: 55 /* devant le bout du quai (planches dès z=55,8) : ils ne le traversent plus */,
       p: x,
       c: 40,
       lim: 24,
@@ -793,7 +795,8 @@ export function buildParty(still) {
     const e = label('ENTRÉE', '#d4af37', '#111111', 1.8, 0.4);
     e.position.set(56, 2.75, TW.z1 + 2.02);
   }
-  box(1.6, 0.02, 5, 0x8e2430, 56, 0.03, TW.z1 + 2.6, { shadow: false });
+  /* tapis rouge posé SUR le béton (dessus à 0,07 ; le béton finit à 0,05) : plus de scintillement */
+  box(1.6, 0.02, 5, 0x8e2430, 56, 0.05, TW.z1 + 2.6, { shadow: false });
   {
     const l = label('HÔTEL PETITEVILLE', '#111111', '#f2c27b', 6, 0.9);
     l.position.set(56, 4.2, TW.z1 + 0.12);

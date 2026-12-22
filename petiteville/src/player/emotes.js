@@ -18,9 +18,10 @@ export const baseY = () => {
   if (PV.lh) return LH.top + 0.2;
   if (PV.loftOn) return 2.75;
   if (PV.inside >= 0) return PV.deckY;
-  if (PV.inside < 0 && PV.player.position.z > 59) {
+  /* sur un quai (y compris sa partie au-dessus du sable) : on marche sur les planches, pas au travers */
+  if (PV.inside < 0) {
     const w = waterState(PV.player.position);
-    if (w && w.dock) return w.y ?? 0.55;
+    if (w && w.dock) return w.y ?? w.top ?? 0.55;
   }
   return stepH(PV.player.position.x, PV.player.position.z);
 };
