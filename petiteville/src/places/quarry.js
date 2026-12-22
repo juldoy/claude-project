@@ -8,6 +8,7 @@ import { cars, npcs } from './city.js';
 import { mapLabels } from './zoo.js';
 import { makeCar } from '../vehicles/car.js';
 import { hud, toast } from '../ui/hud.js';
+import { addProp } from '../world/props.js';
 
 /* ---------- Carrière Sable et Pierre (au nord de la ferme, x -652..-500, z -165..-52) ----------
    Boucle de jeu : la chargeuse prend de la roche au pied de la falaise → concasseur → convoyeurs → tas de sable et de
@@ -317,13 +318,146 @@ function concretePlant() {
   drawQBoard();
 }
 
+/* talus de terre (prisme trapézoïdal) le long de x0..x1 à z, avec collider */
+function berm(x0, x1, z) {
+  const sh = new THREE.Shape();
+  sh.moveTo(-2.6, 0);
+  sh.lineTo(-0.9, 1.7);
+  sh.lineTo(0.9, 1.7);
+  sh.lineTo(2.6, 0);
+  sh.closePath();
+  const L = x1 - x0,
+    geo = new THREE.ExtrudeGeometry(sh, { depth: L, bevelEnabled: false });
+  geo.rotateY(PI / 2);
+  const m = new THREE.Mesh(geo, M(0x8a7a5f, 1));
+  m.position.set(x0, 0, z);
+  m.castShadow = m.receiveShadow = true;
+  scene.add(m);
+  /* touffes d'herbe sur le dessus */
+  for (let x = x0 + 2; x < x1 - 1; x += 3.3) {
+    const t = new THREE.Mesh(
+      gc('q_tuft', () => blob(0.45, 0)),
+      M(0x6b8e3a, 0.95),
+    );
+    t.position.set(x + Math.sin(x) * 0.8, 1.75, z + Math.cos(x * 1.3) * 0.5);
+    t.scale.y = 0.6;
+    scene.add(t);
+  }
+  colliders.push({ x0, x1, z0: z - 1.8, z1: z + 1.8 });
+}
+/* cône orange qui revole quand on le frappe */
+function cone(x, z) {
+  const g = new THREE.Group(),
+    c = new THREE.Mesh(
+      gc('q_cone', () => new THREE.ConeGeometry(0.22, 0.7, 10)),
+      M(0xff6d00, 0.6),
+    );
+  c.position.y = 0.38;
+  const st = new THREE.Mesh(
+    gc('q_cone_s', () => new THREE.CylinderGeometry(0.14, 0.17, 0.12, 10)),
+    M(0xffffff, 0.5),
+  );
+  st.position.y = 0.42;
+  const base = new THREE.Mesh(
+    gc('q_cone_b', () => new THREE.BoxGeometry(0.5, 0.05, 0.5)),
+    M(0xe65100, 0.7),
+  );
+  base.position.y = 0.025;
+  g.add(c, st, base);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  addProp(g, 0.05, { snd: 300, bounce: 0.4 });
+}
+/* entrée : chemin de gravier bordé, portique d'acier avec l'enseigne, barrière levée, guérite (guichet), talus */
+function quarryEntrance() {
+  const X = -565,
+    Z = -52;
+  box(7, 0.035, 48, 0x8f8068, X, 0, -28, { shadow: false });
+  /* bordures de pierres le long du chemin */
+  for (let z = -8; z > -50; z -= 3.1)
+    for (const sx of [-1, 1]) {
+      const b = new THREE.Mesh(
+        gc('q_edge', () => blob(0.35, 0)),
+        M(0x9e958a, 0.95),
+      );
+      b.position.set(X + sx * (4 + Math.sin(z) * 0.2), 0.16, z);
+      b.rotation.y = z;
+      scene.add(b);
+    }
+  /* portique */
+  const st = M(0x37474f, 0.5, 0.6),
+    yl = 0xf9a825;
+  for (const sx of [-1, 1]) {
+    box(0.5, 6.2, 0.5, 0, X + sx * 4.6, 0, Z, { mat: st, col: true });
+    box(1.1, 0.4, 1.1, 0x757575, X + sx * 4.6, 0, Z, { shadow: false });
+  }
+  box(10, 0.45, 0.45, 0, X, 5.8, Z, { mat: st });
+  box(9.2, 0.12, 0.12, yl, X, 5.55, Z + 0.25, { shadow: false });
+  const l = label('CARRIÈRE SABLE ET PIERRE', '#5d4037', '#ffe082', 7.2, 1.4);
+  l.position.set(X, 4.75, Z + 0.26);
+  const l2 = label('CARRIÈRE SABLE ET PIERRE', '#5d4037', '#ffe082', 7.2, 1.4);
+  l2.position.set(X, 4.75, Z - 0.26);
+  l2.rotation.y = PI;
+  for (const sx of [-2.8, 2.8]) box(0.06, 0.6, 0.06, 0x212121, X + sx, 5.25, Z, { shadow: false });
+  /* barrière levée (rayures jaunes et noires) */
+  box(0.5, 1.1, 0.5, yl, X + 3.9, 0, Z + 1.2, { col: true });
+  const arm = new THREE.Group();
+  arm.position.set(X + 3.9, 1.0, Z + 1.2);
+  arm.rotation.z = -1.35;
+  scene.add(arm);
+  for (let k = 0; k < 6; k++) {
+    const sg = new THREE.Mesh(
+      gc('q_boom', () => new THREE.BoxGeometry(0.62, 0.12, 0.12)),
+      M(k % 2 ? 0x212121 : yl, 0.5),
+    );
+    sg.position.set(-0.35 - k * 0.62, 0, 0);
+    arm.add(sg);
+  }
+  /* guérite (guichet vitré) */
+  const gx = X + 7.4,
+    gz = Z + 2;
+  box(2.4, 0.15, 2.4, 0x9e9e9e, gx, 0, gz, { shadow: false });
+  box(2.2, 1.0, 2.2, 0xeceff1, gx, 0.15, gz, { col: true });
+  box(2.2, 1.0, 0.06, 0, gx, 1.15, gz + 1.07, { mat: M(0x80cbc4, 0.1, 0.6) });
+  box(0.06, 1.0, 2.2, 0, gx - 1.07, 1.15, gz, { mat: M(0x80cbc4, 0.1, 0.6) });
+  for (const [dx, dz] of [
+    [1.05, 1.05],
+    [-1.05, -1.05],
+    [1.05, -1.05],
+  ])
+    box(0.1, 1.0, 0.1, 0xeceff1, gx + dx, 1.15, gz + dz, { shadow: false });
+  box(2.6, 0.18, 2.6, yl, gx, 2.15, gz);
+  {
+    const g = label('PESÉE · ACCUEIL', '#263238', '#ffffff', 2.2, 0.4);
+    g.position.set(gx, 1.85, gz + 1.32);
+  }
+  /* talus de part et d'autre de l'entrée (ferment le sud de la carrière) */
+  berm(-650, X - 6, Z + 0.5);
+  berm(X + 10, -501, Z + 0.5);
+  /* blocs de béton et cônes */
+  for (const sx of [-1, 1])
+    for (let k = 0; k < 3; k++) box(0.6, 0.8, 1.8, 0xbdbdbd, X + sx * 4.6, 0, Z + 3 + k * 2.1, { col: true });
+  for (const [dx, dz] of [
+    [-3.2, 1.5],
+    [3.0, 9],
+    [-3.2, 12],
+    [-3.2, -6],
+    [3.2, -9],
+  ])
+    cone(X + dx, Z + dz);
+  /* panneau de sécurité */
+  const ps = label('CASQUE OBLIGATOIRE', '#fdd835', '#212121', 2.4, 0.6);
+  ps.position.set(X - 6.5, 1.8, Z + 3.5);
+  box(0.1, 1.5, 0.1, 0x546e7a, X - 6.5, 0, Z + 3.45, { shadow: false });
+}
+
 export function buildQuarry() {
   scene.userData.qDummy = new THREE.Object3D();
   box(152, 0.025, 113, 0x9c8d74, -576, 0, -108.5, { shadow: false });
-  box(6, 0.035, 48, 0x918268, -565, 0, -28, { shadow: false });
+  quarryEntrance();
   /* traces de roues plus foncées */
   for (const [x, z, w, d] of [
-    [-565, -80, 5, 50],
+    [-565, -78, 6, 50],
     [-585, -95, 40, 4],
     [-600, -122, 4, 30],
     [-545, -110, 4, 38],
@@ -391,13 +525,6 @@ export function buildQuarry() {
     s.userData.slab = 1;
     scene.add(s);
     QUARRY.slabs.push({ m: s, t: -1 });
-  }
-  /* enseigne à l'entrée */
-  {
-    const l = label('CARRIÈRE SABLE ET PIERRE', '#5d4037', '#ffe082', 6, 1.1);
-    l.position.set(-571, 3.2, -50.5);
-    box(0.15, 3.8, 0.15, 0x4e342e, -573.9, 0, -50.6);
-    box(0.15, 3.8, 0.15, 0x4e342e, -568.1, 0, -50.6);
   }
   /* travailleurs (casque jaune, chemise orange) */
   for (const [x, z, r, k] of [

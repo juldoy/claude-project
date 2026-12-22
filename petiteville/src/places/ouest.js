@@ -564,13 +564,7 @@ export function buildOuest() {
   const DX = FARM_DX,
     FX = -292 + DX;
   box(42, 0.03, 46, 0xb8a27a, FX, 0, 0, { shadow: false });
-  {
-    const l = label("FERME LES CHAMPS D'OR", '#795548', '#fff8e1', 6, 1);
-    l.position.set(-268 + DX, 3, -6.2);
-    l.rotation.y = PI / 2;
-    box(0.15, 2.6, 0.15, 0x5d4037, -268 + DX, 0, -8.8);
-    box(0.15, 2.6, 0.15, 0x5d4037, -268 + DX, 0, -3.6);
-  }
+  farmGate(-269 + DX);
   placeBld(IF, FX, -22, 0, 12, 10, (g, w, d) => {
     const P = { parent: g };
     const wm = TM(T.siding(0xfafafa), 'wsfarm');
@@ -1087,4 +1081,76 @@ export function updateOuest(dt) {
     PV.player.position.y = 0;
   }
   updateAnimals(dt);
+}
+
+/* entrée de la ferme : arche en rondins au-dessus de la route avec l'enseigne suspendue, clôture blanche le long du
+   terrain (ouverte sur la route et sur le chemin de la carrière), tonneaux fleuris, balles de foin */
+function farmGate(X) {
+  const wood = M(0x6d4c41, 0.85);
+  for (const sz of [-1, 1]) {
+    const m = new THREE.Mesh(
+      gc('fg_log', () => new THREE.CylinderGeometry(0.28, 0.32, 6, 10)),
+      wood,
+    );
+    m.position.set(X, 3, sz * 4.9);
+    m.castShadow = true;
+    scene.add(m);
+    colliders.push({ x0: X - 0.35, x1: X + 0.35, z0: sz * 4.9 - 0.35, z1: sz * 4.9 + 0.35 });
+    /* jambes de force */
+    const br = new THREE.Mesh(
+      gc('fg_br', () => new THREE.CylinderGeometry(0.12, 0.12, 1.6, 8)),
+      wood,
+    );
+    br.position.set(X, 5.1, sz * 4.3);
+    br.rotation.x = sz * 0.75;
+    scene.add(br);
+  }
+  const beam = new THREE.Mesh(
+    gc('fg_beam', () => new THREE.CylinderGeometry(0.26, 0.26, 11.4, 10)),
+    wood,
+  );
+  beam.rotation.x = PI / 2;
+  beam.position.set(X, 5.75, 0);
+  beam.castShadow = true;
+  scene.add(beam);
+  for (const sz of [-1.6, 1.6]) box(0.04, 0.75, 0.04, 0x3e2723, X, 4.85, sz, { shadow: false });
+  box(0.16, 1.25, 4.3, 0x5d4037, X, 3.65, 0);
+  for (const sx of [-1, 1]) {
+    const l = label("FERME LES CHAMPS D'OR", '#795548', '#fff8e1', 4.1, 1.05);
+    l.position.set(X + sx * 0.09, 4.28, 0);
+    l.rotation.y = (sx * PI) / 2;
+  }
+  /* clôture blanche côté route (le chemin de la carrière part au nord-est de l'arche) */
+  fenceLine(X - 1.6, -5.2, X - 1.6, -22.5);
+  fenceLine(X - 1.6, 5.2, X - 1.6, 22.5);
+  /* tonneaux fleuris au pied de l'arche */
+  for (const sz of [-1, 1]) {
+    const b = new THREE.Mesh(
+      gc('fg_barrel', () => new THREE.CylinderGeometry(0.42, 0.38, 0.8, 12)),
+      M(0x8d6e4a, 0.8),
+    );
+    b.position.set(X - 0.8, 0.4, sz * 5.9);
+    b.castShadow = true;
+    scene.add(b);
+    const fl = new THREE.Mesh(
+      gc('fg_flow', () => blob(0.45, 0)),
+      M(sz > 0 ? 0xe53935 : 0xfdd835, 0.8),
+    );
+    fl.position.set(X - 0.8, 0.95, sz * 5.9);
+    fl.scale.y = 0.6;
+    scene.add(fl);
+    colliders.push({ x0: X - 1.25, x1: X - 0.35, z0: sz * 5.9 - 0.45, z1: sz * 5.9 + 0.45, h: 0.8 });
+  }
+  /* balles de foin du côté sud (au nord, c'est le chemin de la carrière) */
+  for (const dz of [6.6, 8.2]) {
+    const hb = new THREE.Mesh(
+      gc('fg_hay', () => new THREE.CylinderGeometry(0.7, 0.7, 1.1, 14)),
+      M(0xd4b04c, 0.95),
+    );
+    hb.rotation.x = PI / 2;
+    hb.position.set(X + 1.6, 0.7, dz);
+    hb.castShadow = true;
+    scene.add(hb);
+    colliders.push({ x0: X + 0.9, x1: X + 2.3, z0: dz - 0.55, z1: dz + 0.55, h: 1.4 });
+  }
 }

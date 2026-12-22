@@ -448,6 +448,7 @@ export function init() {
   CARS.chargeuse = {
     n: 'Chargeuse',
     out: 'Descendre de la chargeuse',
+    cam: { d: 10, h: 6.8, a: 5, ly: 1 },
     max: 8,
     acc: 4,
     L: 7,
@@ -475,6 +476,7 @@ export function init() {
   CARS.betonniere = {
     n: 'Bétonnière',
     out: 'Sortir de la bétonnière',
+    cam: { d: 12.5, h: 8.5, a: 6, ly: 1 },
     max: 15,
     acc: 5,
     L: 6.4,
