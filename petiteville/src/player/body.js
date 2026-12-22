@@ -347,6 +347,21 @@ function shapeGeo(g0, src, shape) {
   SHAPES.set(ck, g);
   return g;
 }
+/* signe x des sommets de la cuisse gauche (repère du modèle), pour lier la jupe à la bonne cuisse */
+function thighSide(src) {
+  if (src.thighSide) return src.thighSide;
+  let b = null;
+  src.scene.traverse(o => {
+    if (!b && o.isSkinnedMesh && /superhero/i.test(o.material.name)) b = o;
+  });
+  const g = b.geometry,
+    P = g.attributes.position,
+    il = src.names.indexOf('thigh_l');
+  let sx = 0;
+  for (let i = 0; i < P.count; i++)
+    if (dominant(g.attributes.skinIndex, g.attributes.skinWeight, i) === il) sx += P.getX(i);
+  return (src.thighSide = sx >= 0 ? 1 : -1);
+}
 let SHELLS = null; /* géométries de vêtements déjà calculées, partagées entre personnages */
 function clothShell(body, names, test, off, color, rough, smooth, ck) {
   SHELLS = SHELLS || new Map();
@@ -522,7 +537,7 @@ function attach(bone, obj, root) {
 let POLICE_TAG = null;
 /* uniforme de police sur le corps réaliste : ceinturon (bande collée au corps), insigne doré, radio, étui et
    écussons d'épaule (petites pièces rigides fixées aux os, posées sur la peau au repos) */
-function policeKit(b, src, hy, HIP, add, root, bone) {
+function policeKit(b, src, hy, HIP, add, root, bone, fem) {
   const P = b.geometry.attributes.position,
     cx = (src.all.min.x + src.all.max.x) / 2,
     W = src.all.max.x - src.all.min.x /* bras compris (pose en T) */,
@@ -561,8 +576,10 @@ function policeKit(b, src, hy, HIP, add, root, bone) {
     m.position.copy(at).add(off);
     attach(bone(bn), m, root);
   };
-  piece('spine_03', surf(0.06, 0.765, 2), 0.05, 0.06, 0.012, 0xe0b23a, new THREE.Vector3(0, 0, 0.05), 0.8);
-  piece('spine_03', surf(-0.06, 0.765, 2), 0.045, 0.085, 0.03, 0x111111, new THREE.Vector3(0, 0, 0.06));
+  /* femmes : insigne et radio au-dessus de la poitrine (sinon ils flottent devant) */
+  const ch = fem ? 0.81 : 0.765;
+  piece('spine_03', surf(0.06, ch, 2), 0.05, 0.06, 0.012, 0xe0b23a, new THREE.Vector3(0, 0, fem ? 0.035 : 0.05), 0.8);
+  piece('spine_03', surf(-0.06, ch, 2), 0.045, 0.085, 0.03, 0x111111, new THREE.Vector3(0, 0, fem ? 0.045 : 0.06));
   piece('pelvis', surf(0.085, HIP + 0.01, 0), 0.07, 0.17, 0.11, 0x161616, new THREE.Vector3(0.04, -0.04, 0));
   {
     /* « POLICE » dans le dos */
@@ -767,45 +784,72 @@ export function dressBody(p, L, lite = false) {
         clothShell(b, src.names, (n, y) => hy(y) < 0.08, 0.03, L.shoe ?? 0x2b2b2b, 0.5, SMOOTH.shoe, 'shoe'),
         'shoe',
       );
-    if (L.uniform === 'police') policeKit(b, src, hy, HIP, add, root, bone);
+    if (L.uniform === 'police') policeKit(b, src, hy, HIP, add, root, bone, L.fem);
   }
-  /* jupe ou robe : cône rigide autour des hanches (comme la jupe procédurale) */
+  /* jupe ou robe : cône autour des hanches, lié au squelette (bassin en haut, cuisses vers l'ourlet) : il suit
+     les jambes en marchant, assis, en conduisant ou en dansant au lieu d'être traversé */
   if (skirt) {
     const wy = y0 + H * (HIP + 0.08),
       ky = y0 + H * (party ? 0.415 : top === 'dress' ? 0.3 : 0.36) /* soirée : mi-cuisse */,
       hb = src.hip,
       hk = HIP_K[shape] || [1, 1],
       rx = ((hb.max.x - hb.min.x) / 2) * hk[0] + 0.02,
-      rz = ((hb.max.z - hb.min.z) / 2) * hk[1] + 0.02;
+      rz = ((hb.max.z - hb.min.z) / 2) * hk[1] + 0.02,
+      cz = (hb.max.z + hb.min.z) / 2;
     const geo = new THREE.LatheGeometry(
       [
         [0.001, ky - 0.001],
-        [party ? 1.08 : 1.22, ky],
-        [party ? 1.04 : 1.06, (wy + ky) / 2],
+        [party ? 1.08 : 1.16, ky],
+        [party ? 1.07 : 1.1, (wy + ky) / 2] /* un peu d'aisance : la cuisse en mouvement reste dessous */,
         /* sablier : la jupe épouse les hanches puis se resserre à la taille */
         ...(HIP_K[shape]
           ? [
-              [1, y0 + H * (HIP + 0.025)],
+              [1.04, y0 + H * (HIP + 0.025)],
               [0.82, wy],
             ]
           : [[1, wy]]),
         [0, wy + 0.01],
       ].map(([a, b]) => new THREE.Vector2(a, b)),
-      24,
+      32,
+      Math.PI / 2 /* couture au dos : le devant reste continu */,
     );
-    const sk = new THREE.Mesh(
+    geo.scale(rx, 1, rz);
+    geo.translate(0, 0, cz);
+    const sP = geo.attributes.position,
+      n = sP.count,
+      si = new Uint16Array(n * 4),
+      sw = new Float32Array(n * 4),
+      ip = src.names.indexOf('pelvis'),
+      side = thighSide(src),
+      il = src.names.indexOf('thigh_l'),
+      ir = src.names.indexOf('thigh_r');
+    for (let i = 0; i < n; i++) {
+      const x = sP.getX(i),
+        t = Math.min(1, Math.max(0, (wy - sP.getY(i)) / (wy - ky) / 0.4)) /* plein effet dès 40 % de la hauteur */,
+        back = sP.getZ(i) < cz,
+        /* part des cuisses : nulle à la taille, forte à l'ourlet (moins au dos, qui reste sous le siège) */
+        k = t * t * (3 - 2 * t) * (back ? 0.55 : 1),
+        u = Math.min(1, Math.max(-1, (x * side) / (rx * 0.3))) /* +1 côté cuisse gauche */,
+        wl = k * (0.5 + 0.5 * u);
+      si.set([ip, il, ir, 0], i * 4);
+      sw.set([1 - k, wl, k - wl, 0], i * 4);
+    }
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    const sk = new THREE.SkinnedMesh(
       geo,
       new THREE.MeshStandardMaterial({
         color: top === 'dress' ? shirtC : pantsC,
         roughness: party ? 0.38 : 0.85,
         metalness: party ? 0.12 : 0,
+        side: THREE.DoubleSide /* l'intérieur se voit quand la jupe se soulève (assis) */,
       }),
     );
-    sk.scale.set(rx, 1, rz);
-    sk.position.z = (hb.max.z + hb.min.z) / 2;
+    sk.bind(b0.skeleton, b0.bindMatrix);
+    sk.frustumCulled = false;
     sk.castShadow = true;
     if (top !== 'dress') mats.pants = sk.material;
-    root.add(sk);
+    b0.parent.add(sk);
   }
 
   /* cheveux et barbe réalistes */
@@ -887,6 +931,8 @@ export function dressBody(p, L, lite = false) {
       [bone('thigh_l'), bone('calf_l'), bone('foot_l')],
     ],
     rest: new Map(),
+    /* jupe ou robe : bras au repos un peu écartés pour que les mains ne traversent pas le tissu */
+    armOut: skirt ? (party ? 0.05 : 0.08) : 0,
   };
   for (const b of [...RIG.arms.flat(), ...RIG.legs.flat()]) RIG.rest.set(b, b.quaternion.clone());
   /* proportions du bras du modèle : le squelette de commande les adopte (épaule, coude, paume) et l'IK
@@ -1058,7 +1104,11 @@ export function updateBody(p) {
     /* paume voulue : coude (0,-l1,0) + rotation de l'avant-bras·(0,-l2,0) dans le repère du bras
        (toute la rotation, pas seulement x : le salut plie l'avant-bras vers le haut en z) */
     if (rest)
-      T.t.set(0, -D.l2 * Math.cos(0.22), D.l2 * Math.sin(0.22)); /* coude un peu plié au repos : pose détendue */
+      T.t.set(
+        (i ? 1 : -1) * R.armOut,
+        -D.l2 * Math.cos(0.22),
+        D.l2 * Math.sin(0.22),
+      ); /* coude un peu plié au repos : pose détendue */
     else T.t.set(0, -D.l2, 0).applyQuaternion(fo.quaternion);
     T.t.y -= D.l1;
     arm.updateMatrixWorld(true);
