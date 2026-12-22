@@ -66,7 +66,7 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   (robe courte satinée, camisole courte + mini-jupe) ; utilisée à la discothèque et au bar. Police réaliste :
   `policeKit()` (chemise bleu pâle rentrée, ceinturon collé au corps, insigne/radio/étui/écussons = pièces rigides
   fixées aux os, « POLICE » dans le dos). Foules (InstancedMesh) non concernées.
-  Silhouettes (`shapeGeo`, body.js) : adultes (`hs ≥ 0.8`) par défaut `look.shape` = `'athletic'` (hommes) / `'curvy'`
+  Silhouettes (`shapeGeo`, body.js) : adultes (`hs ≥ 0.8`) par défaut `look.shape` = selon la carrure `'muscled'`/`'athletic'`/`'natural'` (hommes) / `'curvy'`
   (femmes, sablier ; jupe/robe élargies par `HIP_K`) ; `'toned'` sur l'île Paradis ; enfants sans forme.
 - **Démarrage** : pas d'écran d'accueil (retiré à la demande de Jul) ; « Chargement de la ville… » disparaît au départ.
   Argent à ramasser = liasses de billets (`addCoin` dans `islands.js`, nom historique).
