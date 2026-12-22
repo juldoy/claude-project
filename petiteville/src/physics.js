@@ -107,7 +107,7 @@ export function physics(dt, ix, iy) {
         u.sink = null;
         toast('Une ' + u.n.toLowerCase() + ' a été remorquée à son stationnement');
       }
-    } else if (k.position.z > 60.6 && k.position.x > -400 && dockY(k.position.x, k.position.z) < 0) {
+    } else if (k.position.z > 60.6 && dockY(k.position.x, k.position.z) < 0) {
       u.sink = { t0: PV.t };
       splash(new THREE.Vector3(k.position.x, 0, k.position.z), true);
       if (PV.driving && k === PV.car) toast("Ton auto prend l'eau!");

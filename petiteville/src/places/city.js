@@ -562,13 +562,14 @@ export function buildCity() {
   colliders.push(
     { x0: -700, x1: -470, z0: -178, z1: -165 }, // (nord ouvert de x=-470 à 440 : route de l'aéroport, voir airport.js)
     { x0: -720, x1: -660, z0: -178, z1: 62 }, // limite ouest (après la ferme, x≈-570..-650)
-    { x0: -660, x1: -272, z0: 52, z1: 62 }, // (plage ouverte de x=-272 à -69 : quai des croisières)
+    // côte ouverte sur toute la longueur : la mer couvre tout le sud (x -850..450, voir buildBeach)
+    { x0: -870, x1: -660, z0: 40, z1: 57 }, // rivage au-delà de la limite ouest (pas d'accès à la zone hors carte)
     { x0: 320, x1: 500, z0: -178, z1: 59.5 }, // limite est (après le Stade de la Baie)
     // (zone au nord du stade ouverte : Aréna Petiteville, x≈216-288, z≈-160..-88)
     { x0: 69, x1: 176.5, z0: -178, z1: -160.5 },
-    { x0: -500, x1: 500, z0: 405, z1: 420 },
-    { x0: -420, x1: -400, z0: 62, z1: 420 },
-    { x0: 400, x1: 420, z0: -80, z1: 420 },
+    { x0: -870, x1: 470, z0: 405, z1: 420 }, // limites de la mer
+    { x0: -870, x1: -850, z0: 40, z1: 420 },
+    { x0: 450, x1: 470, z0: -80, z1: 420 },
   );
   const cpos = [
     [-28, 5.5],
