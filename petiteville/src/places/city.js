@@ -482,8 +482,8 @@ export function buildCity() {
     )
       continue;
     n++;
-    /* emplacement de l'hôpital (entre la pizzeria et l'école) : pas d'arbre */
-    if (x > -90 && x < -43 && z > 5 && z < 33) continue;
+    /* hôpital (entre la pizzeria et l'école) et devant lui, de l'autre côté de la rue : pas d'arbre (vue dégagée) */
+    if (x > -92 && x < -40 && z > -24 && z < 34) continue;
     const sz = 0.8 + rnd() * 0.6,
       pine = rnd() < 0.5;
     const th = pine ? 1.6 * sz : 2.2 * sz;

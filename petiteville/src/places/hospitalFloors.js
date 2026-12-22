@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { kaching, noise, tone } from '../audio.js';
-import { SKINS, gc } from '../characters.js';
+import { gc } from '../characters.js';
 import { $, PI, scene } from '../core/engine.js';
 import { M, checker, chrome, emit, label } from '../core/textures.js';
 import { shell } from './buildings.js';
@@ -19,6 +19,7 @@ import {
   hpSitNpc,
   hpStaff,
 } from './hospital.js';
+import { buildMaternity } from './hospitalMaternity.js';
 import { setFx } from '../player/eat.js';
 import { setPose } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
@@ -52,7 +53,7 @@ function hpFloorLift(S, txt) {
   );
 }
 /* mur intérieur le long de z avec une ouverture de porte (de x0 à x1, porte centrée en dx, largeur 1.4) */
-function wallX(S, x0, x1, z, dx, c, glass = null) {
+export function wallX(S, x0, x1, z, dx, c, glass = null) {
   const { f } = S,
     h = 3;
   const a = dx - 0.7,
@@ -67,7 +68,7 @@ function wallX(S, x0, x1, z, dx, c, glass = null) {
   }
 }
 /* 2,98 m : sous le dessus des murs en x qu'il croise (dessus au même niveau = scintillement) */
-function wallZ(S, z0, z1, x, c) {
+export function wallZ(S, z0, z1, x, c) {
   S.f(0.15, 2.98, z1 - z0, c, x, (z0 + z1) / 2, 0, true);
 }
 
@@ -388,74 +389,8 @@ function buildFloor3(i) {
   S.where = i;
   const { f, spot, seat, npc, anim, ox, oz } = S;
   hpFloorLift(S, 'ASCENSEUR · 3E ÉTAGE');
-  /* ----- pouponnière derrière une vitre ----- */
-  f(9, 0.9, 0.15, 0xf8bbd0, -11.5, -1, 0, true);
-  f(9, 1.5, 0.05, 0, -11.5, -1, 0.9, false, { mat: hpGlass() });
-  f(9, 0.6, 0.15, 0xf8bbd0, -11.5, -1, 2.4, false);
-  wallZ(S, -10, -1, -7, 0xf8bbd0);
-  {
-    const l = label('POUPONNIÈRE · MATERNITÉ', '#ec407a', '#ffffff', 3.4, 0.45);
-    l.position.set(ox - 11.5, 2.75, oz - 0.9);
-  }
-  const babies = [];
-  for (let r = 0; r < 2; r++)
-    for (let k = 0; k < 3; k++) {
-      const x = -14 + k * 2.5,
-        z = -7.2 + r * 2.8;
-      f(0.7, 0.62, 0.45, 0xeceff1, x, z, 0, true);
-      f(0.66, 0.26, 0.42, 0, x, z, 0.62, false, { mat: hpGlass() });
-      const c = [0xf8bbd0, 0x90caf9, 0xfff59d][(r + k) % 3],
-        bb = new THREE.Group();
-      bb.position.set(ox + x, 0.74, oz + z);
-      bb.userData.baby = 1;
-      const bd = new THREE.Mesh(
-        gc('hpbaby', () => new THREE.CapsuleGeometry(0.09, 0.2, 4, 8).rotateX(PI / 2)),
-        M(c, 0.8),
-      );
-      const hd = new THREE.Mesh(
-        gc('hpbhd', () => new THREE.SphereGeometry(0.075, 10, 8)),
-        M(SKINS[(r * 3 + k) % 5], 0.7),
-      );
-      hd.position.z = -0.19;
-      bb.add(bd, hd);
-      scene.add(bb);
-      babies.push(bb);
-    }
-  /* infirmière qui berce un bébé dans la berceuse */
-  f(0.6, 0.45, 0.6, 0x8d6e63, -9, -2.3, 0, true);
-  f(0.6, 0.8, 0.06, 0x8d6e63, -9, -2.6, 0.45, false);
-  const rk = hpSitNpc(hpStaff(S, -9, -2.3, 0, 'nurse', true), 0.47);
-  const held = new THREE.Mesh(gc('hpbaby'), M(0x90caf9, 0.8));
-  held.position.set(ox - 9, 1.0, oz - 2.0);
-  held.rotation.y = PI / 2;
-  held.userData.baby = 1;
-  scene.add(held);
-  let wave = 0;
-  spot(
-    -11.5,
-    0.2,
-    'Regarder les bébés',
-    () => {
-      wave = 4;
-      [523, 659, 784].forEach((n, k) => tone(n * 1.5, 0.12, k * 0.15, 'sine', 0.04));
-      toast(
-        [
-          'Areuh areuh! Un bébé te fait un sourire.',
-          'Le petit bébé bleu bâille… trop mignon!',
-          'Bienvenue au monde, petits Petitevillois!',
-        ][Math.floor(Math.random() * 3)],
-      );
-    },
-    1.4,
-  );
-  anim(dt => {
-    wave = Math.max(0, wave - dt);
-    babies.forEach((b, k) => (b.rotation.y = Math.sin(PV.t * (wave > 0 ? 6 : 0.8) + k) * (wave > 0 ? 0.25 : 0.06)));
-    const q = Math.sin(PV.t * 1.4) * 0.06;
-    rk.rotation.x = q;
-    rk.userData.arms.forEach(a => (a.rotation.x = -1.2));
-    held.position.y = 1.0 + q * 0.4;
-  });
+  /* ----- maternité : pouponnière, soins des bébés, salle de naissance (hospitalMaternity.js) ----- */
+  buildMaternity(S);
   /* ----- chambres 301 et 302 ----- */
   wallZ(S, -10, -2.5, 2, 0xfff3e0);
   wallZ(S, -10, -2.5, 10, 0xfff3e0);
