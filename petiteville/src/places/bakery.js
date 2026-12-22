@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
-import { PI, scene } from '../core/engine.js';
+import { $, PI, scene } from '../core/engine.js';
+import { gc } from '../characters.js';
+import { indoorPeople } from '../npcs/indoor.js';
 import { M, box, chrome, colliders, emit, label } from '../core/textures.js';
 import { kaching, noise, tone } from '../audio.js';
 import { blocked } from '../physics.js';
@@ -41,6 +43,7 @@ export const BAK = {
   bumpT: 0,
   beepT: 0,
   cam: null,
+  dockLt: null,
 };
 /* recettes : couleur de la pâte, de la croûte, proportions du pain */
 export const RECIPES = [
@@ -185,11 +188,9 @@ export function consoleMenu() {
     ],
     ['Quitter le panneau', () => standUp()],
   );
-  crPick(
-    'Panneau de contrôle',
-    opts,
-    `<p>${U.on ? '🟢 En marche' : '🔴 Arrêtée'} · cadence x${U.speed.toFixed(1)} · four ${BAK.temp} °C · ${R.n}</p>`,
-  );
+  crPick('Panneau · ' + (U.on ? '🟢' : '🔴') + ' x' + U.speed.toFixed(1) + ' · ' + BAK.temp + ' °C · ' + R.n, opts);
+  /* liste compacte en bas de l'écran : la ligne et le tableau restent visibles */
+  $('menu').classList.add('tvm');
 }
 function recipeMenu() {
   crPick(
@@ -205,6 +206,7 @@ function recipeMenu() {
       },
     ]),
   );
+  $('menu').classList.add('tvm');
 }
 function buildConsole(S) {
   const { f, spot, anim, ox, oz } = S,
@@ -386,12 +388,12 @@ function buildFork(S) {
   }
   scene.add(fk);
   BAK.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), h: 0 };
-  const F = { g: fk, fork, bc, x: ox - 12, z: oz + 7.6, h: PI / 2, v: 0, lift: 0.08, liftT: 0.08, driving: false };
+  const F = { g: fk, fork, bc, x: ox + 12.5, z: oz + 8.6, h: -PI / 2, v: 0, lift: 0.08, liftT: 0.08, driving: false };
   F.col = { x0: 0, x1: 0, z0: 0, z1: 0 };
   colliders.push(F.col);
   BAK.fork = F;
   placeFork();
-  S.spot(-12, 7.6, 'Conduire le chariot élévateur', forkGo, 1.9);
+  S.spot(12.5, 8.6, 'Conduire le chariot élévateur', forkGo, 1.9);
   BAK.spot = spots[spots.length - 1];
 }
 /* centres des cercles de collision du chariot (corps) ; `forks` ajoute la pointe des fourches */
@@ -404,6 +406,18 @@ function forkCircles(x, z, h, forks) {
     ];
   if (forks) out.push([x + s * 1.45, z + c * 1.45, 0.5]);
   return out;
+}
+/* le chariot touche-t-il un mur, une machine ou un travailleur ? (le siège ne doit jamais atteindre la porte) */
+function forkHit(x, z, h) {
+  if (z - Math.cos(h) * 0.4 > BAK.oz + 10.9) return true;
+  const C = forkCircles(x, z, h, false);
+  if (C.some(([cx, cz, r]) => blocked(cx, cz, r))) return true;
+  for (const o of indoorPeople) {
+    if (o.where !== PV.inside) continue;
+    const p = o.g.position;
+    if (C.some(([cx, cz, r]) => Math.hypot(p.x - cx, p.z - cz) < r + 0.3)) return true;
+  }
+  return false;
 }
 function placeFork() {
   const F = BAK.fork;
@@ -434,6 +448,7 @@ function forkGo() {
   F.driving = true;
   F.v = 0;
   BAK.cam.h = F.h;
+  BAK.cam.yaw0 = PV.camYaw;
   Object.assign(PV.pose, { joy: true, cam: true, btn: forkBtn });
   PV.CAMFN = forkCam;
   tone(110, 0.4, 0, 'sawtooth', 0.05);
@@ -452,7 +467,7 @@ function forkBtn() {
   return { label: 'Descendre du chariot', act: forkLeave };
 }
 function inZone(x, z) {
-  return Math.abs(x - (BAK.ox + 14)) < 1.8 && Math.abs(z - (BAK.oz + 10.3)) < 1.4;
+  return Math.abs(x - (BAK.ox - 17.6)) < 1.8 && Math.abs(z - (BAK.oz + 8)) < 1.4;
 }
 function forkLift() {
   const P = BAK.pal,
@@ -516,6 +531,9 @@ function forkLeave() {
   if (PV.pose) PV.pose.back = ok;
   F.driving = false;
   standUp();
+  /* caméra remise comme avant de monter (orientation d'origine, sans balayer à travers les murs) */
+  PV.camYaw = BAK.cam.yaw0;
+  PV.snap = true;
   placeFork();
 }
 function forkCam() {
@@ -550,9 +568,17 @@ function updateFork(dt) {
       nx = F.x + Math.sin(nh) * F.v * dt,
       nz = F.z + Math.cos(nh) * F.v * dt;
     F.col.x0 = F.col.x1 = 1e9;
-    /* le siège ne doit jamais atteindre la porte (sinon on sortirait de l'usine en chariot) */
-    const hit =
-      nz - Math.cos(nh) * 0.4 > BAK.oz + 10.9 || forkCircles(nx, nz, nh, false).some(([x, z, r]) => blocked(x, z, r));
+    const hit0 = forkHit(F.x, F.z, F.h);
+    let hit = forkHit(nx, nz, nh);
+    if (hit && !hit0) {
+      /* glisser : essayer seulement d'avancer, ou seulement de tourner */
+      const tx = F.x + Math.sin(F.h) * F.v * dt,
+        tz = F.z + Math.cos(F.h) * F.v * dt;
+      if (!forkHit(tx, tz, F.h)) {
+        F.x = tx;
+        F.z = tz;
+      } else if (!forkHit(F.x, F.z, nh)) F.h = nh;
+    } else hit = false;
     if (hit) {
       if (Math.abs(F.v) > 0.6 && PV.t - BAK.bumpT > 0.8) {
         BAK.bumpT = PV.t;
@@ -582,6 +608,7 @@ function updateFork(dt) {
   placeFork();
   /* palette livrée : le camion l'emporte, une palette vide revient au robot */
   const P = BAK.pal;
+  BAK.dockLt.visible = !P.ship || Math.sin(PV.t * 10) > 0;
   if (P.ship && PV.t - P.ship > 2.5) {
     P.ship = 0;
     P.home = true;
@@ -618,31 +645,37 @@ function buildPallet(S) {
   setPalCol();
   /* socle du robot palettiseur : solide */
   colliders.push({ x0: ox + 15, x1: ox + 16, z0: oz + 5.7, z1: oz + 6.7 });
-  /* zone d'expédition et arrière du camion (derrière le muret avant) */
-  f(3.6, 0.012, 2.8, 0xfdd835, 14, 10.3, 0.005, false, { shadow: false });
-  f(3.2, 0.014, 2.4, 0x9e9e9e, 14, 10.3, 0.006, false, { shadow: false });
+  /* zone d'expédition à l'autre bout de l'usine (côté ouest) : quai avec la porte du camion */
+  f(3.6, 0.012, 2.8, 0xfdd835, -17.6, 8, 0.005, false, { shadow: false });
+  f(3.2, 0.014, 2.4, 0x9e9e9e, -17.6, 8, 0.006, false, { shadow: false });
   {
     const l = label('EXPÉDITION · DÉPOSER LA PALETTE ICI', '#fdd835', '#263238', 3.4, 0.4);
-    l.position.set(ox + 14, 0.03, oz + 8.8);
+    l.position.set(ox - 17.6, 0.03, oz + 6.2);
     l.rotation.x = -PI / 2;
   }
-  const tk = new THREE.Group();
-  tk.position.set(ox + 14, 0, oz + 15.4);
-  scene.add(tk);
-  box(2.5, 2.4, 5, 0xffffff, 0, 1.1, 0, { parent: tk });
-  box(2.3, 2.1, 0.05, 0x263238, 0, 1.25, -2.52, { parent: tk });
-  for (const x of [-1.6, 1.6]) box(0.06, 2.2, 1.2, 0xeceff1, x, 1.2, -3.0, { parent: tk });
-  for (const x of [-0.9, 0.9]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 14).rotateZ(PI / 2), M(0x111111, 0.8));
-    w.position.set(x * 1.3, 0.45, -1.6);
-    tk.add(w);
+  f(0.06, 3, 3.2, 0x1c2328, -19.97, 8, 0, false, { shadow: false });
+  for (const z of [6.3, 9.7]) f(0.12, 3.2, 0.2, 0xfdd835, -19.9, z, 0, false, { shadow: false });
+  f(0.12, 0.2, 3.6, 0xfdd835, -19.9, 8, 3.1, false, { shadow: false });
+  f(1.2, 0.03, 3, 0x616161, -19.3, 8, 0.008, false, { shadow: false });
+  for (let k = 0; k < 4; k++) {
+    const cr = new THREE.Mesh(
+      gc('bakcr', () => new THREE.BoxGeometry(0.5, 0.38, 1)),
+      M(0x1565c0, 0.6),
+    );
+    cr.position.set(ox - 19.75, 0.2 + Math.floor(k / 2) * 0.4, oz + 7.2 + (k % 2) * 1.6);
+    scene.add(cr);
   }
   {
-    const l = label('ST-MÉTHODE', '#ffffff', '#1565c0', 2.4, 0.6, tk);
-    l.position.set(0, 3.0, -2.53);
-    l.rotation.y = PI;
+    const l = label('QUAI 1 · CAMION ST-MÉTHODE', '#1565c0', '#ffffff', 3.2, 0.5);
+    l.position.set(ox - 19.84, 3.7, oz + 8);
+    l.rotation.y = PI / 2;
+    const lt = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: 0x00e676 }));
+    lt.position.set(ox - 19.8, 2.6, oz + 10.1);
+    scene.add(lt);
+    BAK.dockLt = lt;
   }
-  spot(14, 10.3, "Zone d'expédition (avec le chariot)", () =>
+  colliders.push({ x0: ox - 20, x1: ox - 19.5, z0: oz + 6.7, z1: oz + 9.3 });
+  spot(-17.6, 8, "Zone d'expédition (avec le chariot)", () =>
     toast('Prends le chariot élévateur, soulève la palette pleine au robot et dépose-la ici.'),
   );
 }
@@ -847,7 +880,21 @@ function updateConsolePose() {
   A[1].rotation.x = -0.7;
 }
 
+/* machines surélevées et refroidisseur : solides (on ne passe plus au travers, ni à pied ni en chariot) */
+function buildSolids(S) {
+  const { ox, oz } = S;
+  for (const [x, z, w, d] of [
+    [-11, -8, 2, 1.6],
+    [-1, -8, 5, 1.8],
+    [1, -2, 12, 2],
+    [2, 4, 1.8, 1.6],
+    [9, 4, 2.2, 1.8],
+    [-14, 1, 2.7, 2.7],
+  ])
+    colliders.push({ x0: ox + x - w / 2, x1: ox + x + w / 2, z0: oz + z - d / 2, z1: oz + z + d / 2 });
+}
 export function buildBakery(S) {
+  buildSolids(S);
   BAK.ox = S.ox;
   BAK.oz = S.oz;
   buildConsole(S);

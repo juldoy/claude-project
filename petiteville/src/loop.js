@@ -1,3 +1,4 @@
+import { BAK } from './places/bakery.js';
 import * as THREE from 'three';
 import { PV } from './core/state.js';
 import { MASTER, ac, noise, tone } from './audio.js';
@@ -1208,6 +1209,7 @@ export function start(d) {
         return PV.CAMFN;
       },
       FLY,
+      BAK,
       PV,
       plook,
       rebuildPlayer,

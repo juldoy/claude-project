@@ -434,7 +434,7 @@ export function buildIndustrie() {
     );
     for (let k = 0; k < 4; k++) f(0.8, 2, 0.5, 0x90a4ae, -18 + k * 0.9, 10.9);
     {
-      const hn = npc(-15.5, 9.5, PI, { top: 'long', hat: 'beanie', hatC: 0xffffff }, true, 0xffffff, 0x37474f);
+      const hn = npc(-13, 10.6, PI, { top: 'long', hat: 'beanie', hatC: 0xffffff }, true, 0xffffff, 0x37474f);
     }
     for (const [x, z, r, fe] of [
       [-9, -6.4, PI, false],

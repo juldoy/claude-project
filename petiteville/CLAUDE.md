@@ -289,6 +289,12 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
 - Les PNJ projetés doivent rebondir sur les murs (sinon ils « disparaissent » dans les bâtiments).
 - Une caméra spéciale (`CAMFN`) doit toujours être remise à `null` + `camYaw=face` en sortant (beer pong, DJ, câlin).
   `updatePartyIsland` contient un garde-fou qui remet `CAMFN` à null : ajouter une exception si on en crée une nouvelle.
+- **Véhicule d'intérieur conduit (chariot élévateur de la boulangerie, `places/bakery.js`)** : tester les collisions avec
+  `colliders` **et** les gens d'intérieur (`indoorPeople`) ; toute machine posée sur une autre (`f(..., col=false)`) ou
+  décor sans collider (refroidisseur) doit recevoir un collider, sinon on passe au travers (signalé par Jul). Ne jamais
+  rester coincé : si le déplacement complet bloque, essayer seulement avancer ou seulement tourner. En descendant :
+  remettre `PV.camYaw` d'avant la montée + `PV.snap = true` (sinon la caméra repart en biais). Menu sur place
+  (panneau de contrôle) : classe `tvm` sur `#menu` pour une bande compacte qui ne couvre pas l'écran.
 - Les sons : un petit `noise` répété à chaque image crée un « toc toc » ; préférer des sons ponctuels.
 - Sur iPhone, éviter les panneaux qui couvrent tout l'écran : boutons compacts, regroupés.
 
