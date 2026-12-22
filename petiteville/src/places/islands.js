@@ -13,6 +13,7 @@ import { reclinePerson } from './lounger.js';
 import { setPose } from '../player/player.js';
 import { endEmote, startEmote } from '../player/emotes.js';
 import { docks, landH, waveY } from '../player/swim.js';
+import { boats, makeBoat } from '../vehicles/boats.js';
 import { hud, toast } from '../ui/hud.js';
 import { openMenu } from '../ui/menus.js';
 
@@ -447,22 +448,17 @@ export function buildPartyIsland(sandT, still) {
   for (const s of [-1, 1])
     for (let k = 0; k < 4; k++)
       box(0.25, 1.4, 0.25, 0x6d4c41, X + s * 1.4, -0.8, dz0 - 6.5 + k * 2.2, { shadow: false });
-  const taxi = (x, z, ry) => {
-    const g = new THREE.Group();
-    const h = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 4.5), M(0xffeb3b, 0.4));
-    g.add(h);
-    const c = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1, 1.6), M(0xffffff, 0.4));
-    c.position.set(0, 0.9, -0.6);
-    g.add(c);
-    const sg = label('TAXI', '#111111', '#ffeb3b', 1.2, 0.35, g);
-    sg.position.set(0, 1.55, -0.6);
-    sg.rotation.y = ry > 0 ? PI : 0;
-    g.position.set(x, 0.2, z);
-    g.rotation.y = ry;
-    scene.add(g);
-    return g;
-  };
-  taxi(X + 2.8, dz0 - 4, 0);
+  /* bateau-taxi amarré : on peut aussi le conduire soi-même */
+  {
+    const tb = makeBoat('boat');
+    tb.position.set(X + 2.9, 0, dz0 - 4);
+    tb.userData.h = 0;
+    tb.userData.n = 'Bateau-taxi';
+    tb.children[1].material = M(0xffeb3b, 0.3); /* bande haute de la coque en jaune taxi */
+    const sg = label('TAXI', '#111111', '#ffeb3b', 1.2, 0.35, tb);
+    sg.position.set(0, 1.9, -0.2);
+    boats.push(tb);
+  }
   spots.push({
     x: X,
     z: Z - PRT.r + 3,

@@ -346,6 +346,49 @@ export function init() {
       [2.2, 1.85],
     ],
   };
+  /* aéroport : camion-citerne (cabine de camion + réservoir) et tracteur à bagages */
+  CARS.citerne = {
+    n: 'Camion-citerne',
+    max: 16,
+    acc: 6,
+    L: 6.2,
+    W: 2.2,
+    wr: 0.5,
+    wz: 2.1,
+    top: [
+      [3.1, 0.62],
+      [3.15, 1.5],
+      [2.85, 1.75],
+      [2.3, 1.8],
+      [2.25, 1.15],
+      [-3.1, 1.15],
+      [-3.12, 0.62],
+    ],
+    cab: CARS.camion.cab,
+    deco: decoCiterne,
+  };
+  CARS.bagages = {
+    n: 'Tracteur à bagages',
+    max: 8,
+    acc: 5,
+    L: 2.6,
+    W: 1.5,
+    wr: 0.3,
+    wz: 0.85,
+    top: [
+      [1.3, 0.45],
+      [1.32, 0.9],
+      [0.25, 0.95],
+      [-1.25, 0.95],
+      [-1.3, 0.45],
+    ],
+    cab: [
+      [0.15, 0.93],
+      [0.05, 1.75],
+      [-1.0, 1.75],
+      [-1.1, 0.93],
+    ],
+  };
   CARS.police.top = CARS.berline.top;
   CARS.police.cab = CARS.berline.cab;
   /* nouveaux styles : taxi, fourgonnette, camion de crème glacée, autobus */
@@ -401,6 +444,21 @@ export function init() {
     ],
     deco: decoBus,
   };
+}
+/* réservoir de carburant d'avion sur le châssis du camion-citerne */
+function decoCiterne(g, S, bodyMat, bx) {
+  const tk = new THREE.Mesh(
+    gc('citerne_tk', () => new THREE.CylinderGeometry(1, 1, 4.6, 16).rotateX(PI / 2)),
+    M(0xf5f5f5, 0.4, 0.3),
+  );
+  tk.position.set(0, 2.15, -0.75);
+  tk.castShadow = true;
+  g.add(tk);
+  for (const sx of [-1, 1]) {
+    const l = label('AVGAS 100LL', '#c62828', '#ffffff', 3.2, 0.55, g);
+    l.position.set(sx * 1.02, 2.15, -0.75);
+    l.rotation.y = (sx * PI) / 2;
+  }
 }
 /* enseigne lumineuse sur le toit + damier sur les flancs */
 function decoTaxi(g, S, bodyMat, bx) {
