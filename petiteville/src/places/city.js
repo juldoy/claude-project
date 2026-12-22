@@ -26,6 +26,7 @@ import { addCoin } from './islands.js';
 import { setPose } from '../player/player.js';
 import { makeCar } from '../vehicles/car.js';
 import { buildScatter } from '../world/scatter.js';
+import { addProp } from '../world/props.js';
 
 /* ---------- La ville ---------- */
 export const B = [
@@ -191,8 +192,19 @@ export function buildBuilding(b, i) {
       bush.castShadow = true;
       g.add(bush);
     }
-    const mb = box(0.35, 0.35, 0.5, 0x26323a, 3.2, 1.0, F + 4.6, P);
-    box(0.08, 1.0, 0.08, 0x5d4037, 3.2, 0, F + 4.6, P);
+    /* boîte aux lettres : objet physique (solide, revole quand une auto la frappe) */
+    {
+      const mg = new THREE.Group(),
+        MP = { parent: mg };
+      box(0.35, 0.35, 0.5, 0x26323a, 0, 1.0, 0, MP);
+      box(0.08, 1.0, 0.08, 0x5d4037, 0, 0, 0, MP);
+      box(0.03, 0.22, 0.08, 0xd32f2f, 0.19, 1.1, -0.1, MP);
+      g.updateMatrixWorld(true);
+      mg.position.copy(g.localToWorld(new THREE.Vector3(3.2, 0, F + 4.6)));
+      mg.rotation.y = g.rotation.y;
+      scene.add(mg);
+      addProp(mg, 0.05, { bounce: 0.35, snd: 650 });
+    }
   } else {
     const shop = b.k,
       h = shop === 'banque' ? 7 : 5.6;
@@ -263,9 +275,15 @@ export function buildBuilding(b, i) {
       aw.rotation.x = 0.32;
       const l = label(b.sign[0], b.sign[1], b.sign[2], 7.5, 1.4, g);
       l.position.set(0, 4.75, F + 0.06);
-      const bench = box(1.8, 0.12, 0.55, 0x7a5236, -4.6, 0.45, F + 1.6, P);
+      box(1.8, 0.12, 0.55, 0x7a5236, -4.6, 0.45, F + 1.6, P);
       box(0.1, 0.45, 0.5, 0x2a2a2a, -5.35, 0, F + 1.6, P);
       box(0.1, 0.45, 0.5, 0x2a2a2a, -3.85, 0, F + 1.6, P);
+      {
+        /* banc solide (on s'y assoit par le point « S'asseoir ») */
+        g.updateMatrixWorld(true);
+        const c = g.localToWorld(new THREE.Vector3(-4.6, 0, F + 1.6));
+        colliders.push({ x0: c.x - 0.9, x1: c.x + 0.9, z0: c.z - 0.28, z1: c.z + 0.28, h: 0.57 });
+      }
     }
   }
 }
@@ -333,14 +351,14 @@ export function buildCity() {
   const cm = TM(T.concrete(), 'cc');
   const curb = M(0x9d9a94, 0.9);
   for (const s of [-1, 1]) {
-    box(66, 0.15, 3, 0, s * 39, 0, -5.5, { mat: cm, ts: 3, shadow: false });
-    box(66, 0.15, 3, 0, s * 39, 0, 5.5, { mat: cm, ts: 3, shadow: false });
+    box(66, 0.15, 3, 0, s * 39, 0, -5.5, { mat: cm, step: true, ts: 3, shadow: false });
+    box(66, 0.15, 3, 0, s * 39, 0, 5.5, { mat: cm, step: true, ts: 3, shadow: false });
     const sl = s < 0 ? 66 : 24.5,
       sc = s < 0 ? -39 : 18.25;
-    box(3, 0.15, sl, 0, -5.5, 0, sc, { mat: cm, ts: 3, shadow: false });
-    box(3, 0.15, sl, 0, 5.5, 0, sc, { mat: cm, ts: 3, shadow: false });
-    for (const z of [-4.05, 4.05]) box(66, 0.17, 0.12, 0, s * 39, 0, z, { mat: curb, shadow: false });
-    for (const x of [-4.05, 4.05]) box(0.12, 0.17, sl, 0, x, 0, sc, { mat: curb, shadow: false });
+    box(3, 0.15, sl, 0, -5.5, 0, sc, { mat: cm, step: true, ts: 3, shadow: false });
+    box(3, 0.15, sl, 0, 5.5, 0, sc, { mat: cm, step: true, ts: 3, shadow: false });
+    for (const z of [-4.05, 4.05]) box(66, 0.17, 0.12, 0, s * 39, 0, z, { mat: curb, step: true, shadow: false });
+    for (const x of [-4.05, 4.05]) box(0.12, 0.17, sl, 0, x, 0, sc, { mat: curb, step: true, shadow: false });
   }
   for (const x of [-60, -27, -9, 9, 27, 60])
     for (const z of [-6.6, 6.6]) {

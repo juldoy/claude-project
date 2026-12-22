@@ -3,7 +3,7 @@ import { PV } from '../core/state.js';
 import { noise, tone } from '../audio.js';
 import { gc, walkAnim } from '../characters.js';
 import { $, PI, scene } from '../core/engine.js';
-import { M, emit } from '../core/textures.js';
+import { M, emit, stepH } from '../core/textures.js';
 import { LH, ROOF, SPA, fireRockets, sparks } from '../places/beach.js';
 import { gymFx } from '../places/buildings.js';
 import { panel } from '../places/casino.js';
@@ -22,7 +22,7 @@ export const baseY = () => {
     const w = waterState(PV.player.position);
     if (w && w.dock) return w.y ?? 0.55;
   }
-  return 0;
+  return stepH(PV.player.position.x, PV.player.position.z);
 };
 export function updatePoolDive() {
   const p = PV.player.position,

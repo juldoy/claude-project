@@ -3,7 +3,7 @@ import { PV } from '../core/state.js';
 import { noise } from '../audio.js';
 import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
-import { M } from '../core/textures.js';
+import { M, stepH } from '../core/textures.js';
 import { APH, ISLES } from '../places/beach.js';
 import { PRT } from '../places/islands.js';
 import { crumbs } from './eat.js';
@@ -130,7 +130,7 @@ export function updateSwim(dt, mag, ws) {
       arms[1].rotation.z = 0.08;
     }
     PV.swimTilt *= Math.exp(-dt * 8);
-    const y0 = PV.inside >= 0 ? PV.deckY : 0;
+    const y0 = PV.inside >= 0 ? PV.deckY : stepH(p.x, p.z); /* trottoirs : on marche dessus */
     if (p.y !== y0 && !PV.emote && !PV.pose)
       p.y = Math.abs(p.y - y0) < 0.02 ? y0 : y0 + (p.y - y0) * Math.exp(-dt * 12);
     return;

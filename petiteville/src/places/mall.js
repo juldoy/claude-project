@@ -36,8 +36,8 @@ export function buildMall() {
     rd.receiveShadow = true;
     scene.add(rd);
     for (let x = 78; x < 180; x += 6) box(2.4, 0.01, 0.2, 0xf2cc3a, x, 0.03, 0, { shadow: false });
-    box(43, 0.15, 3, 0, 96.5, 0, 5.5, { mat: cm, ts: 3, shadow: false });
-    box(49, 0.15, 3, 0, 156.5, 0, 5.5, { mat: cm, ts: 3, shadow: false });
+    box(43, 0.15, 3, 0, 96.5, 0, 5.5, { mat: cm, step: true, ts: 3, shadow: false });
+    box(49, 0.15, 3, 0, 156.5, 0, 5.5, { mat: cm, step: true, ts: 3, shadow: false });
     const pk = am.clone();
     pk.map = am.map.clone();
     pk.map.repeat.set(20, 3);

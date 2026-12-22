@@ -84,8 +84,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
   const S = (r, w = 16, h = 12) => gc('S' + r + w, () => new THREE.SphereGeometry(r, w, h));
   const pick = a => a[Math.floor(R() * a.length)];
   if (o.uniform === 'police') {
-    shirt = 0x1d2b4a;
-    pants = 0x1a1f2b;
+    shirt = 0x8fb8e0; /* chemise bleu pâle, pantalon marine */
+    pants = 0x1b2440;
   } else if (o.uniform === 'waiter') {
     shirt = 0xf4f4f4;
     pants = 0x15151a;
@@ -120,7 +120,13 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
   if (o.hat !== undefined) hat = o.hat;
   if (o.shades !== undefined) shades = o.shades;
   if (o.chain !== undefined) chain = o.chain;
-  const shoe = swim ? skin : o.shoe != null ? o.shoe : pick([0x2b2b2b, 0x6b4a33, 0xf2f2f2, 0x1f3a5f, 0xb3261e]);
+  const shoe = swim
+    ? skin
+    : o.shoe != null
+      ? o.shoe
+      : o.uniform
+        ? 0x111111
+        : pick([0x2b2b2b, 0x6b4a33, 0xf2f2f2, 0x1f3a5f, 0xb3261e]);
   const bx = { fit: 1.08, big: 1.15, muscle: 1.25, thin: 0.88, avg: 1 }[build] * 1.2,
     bel = build === 'big' ? 0.05 : build === 'thin' ? -0.015 : 0;
   let hp = fem ? 0.2 : 0.19,

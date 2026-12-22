@@ -209,6 +209,14 @@ export function uvScale(g, w, h, d, ts) {
   uv.needsUpdate = true;
 }
 export const colliders = [];
+/* surfaces basses où l'on marche dessus (trottoirs) : {x0,x1,z0,z1,h} — voir stepH() */
+export const steps = [];
+/* hauteur du sol (trottoir) sous (x, z), 0 ailleurs */
+export function stepH(x, z) {
+  let h = 0;
+  for (const s of steps) if (s.h > h && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) h = s.h;
+  return h;
+}
 export function box(w, h, d, c, x, y, z, o = {}) {
   const g = new THREE.BoxGeometry(w, h, d),
     m0 = o.mat || mat(c);
@@ -219,6 +227,7 @@ export function box(w, h, d, c, x, y, z, o = {}) {
   m.receiveShadow = true;
   (o.parent || scene).add(m);
   if (o.col) colliders.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h: y + h });
+  if (o.step) steps.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h: y + h });
   return m;
 }
 export function label(text, bg, fg, w, h, parent = scene) {

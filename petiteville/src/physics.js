@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PV } from './core/state.js';
 import { noise } from './audio.js';
 import { PI } from './core/engine.js';
-import { colliders } from './core/textures.js';
+import { colliders, stepH } from './core/textures.js';
 import { carCol } from './places/beach.js';
 import { cars, poles } from './places/city.js';
 import { endEmote } from './player/emotes.js';
@@ -33,11 +33,7 @@ export function blocked(x, z, r, skip, py) {
   return false;
 }
 export function curbH(x, z) {
-  const az = Math.abs(z),
-    ax = Math.abs(x);
-  if (az > 4.05 && az < 7 && ax < 72) return 0.15;
-  if (ax > 4.05 && ax < 7 && ((z < -4 && z > -154) || (z > 4 && z < 30.5))) return 0.15;
-  return 0;
+  return stepH(x, z);
 }
 export function carCircles(k) {
   const u = k.userData,
