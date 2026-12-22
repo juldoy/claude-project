@@ -30,6 +30,7 @@ import { updateFantasia2 } from './places/fantasia2.js';
 import { animalCar, updateCorn } from './places/farm.js';
 import { updateUsine } from './places/industrie.js';
 import { PIS, bpThrow, updateBeach, updatePartyIsland } from './places/islands.js';
+import { updateParadise } from './places/paradise.js';
 import { CAS, golf, golfShoot, updateGolf } from './places/minigolf.js';
 import { updateOuest } from './places/ouest.js';
 import { updateAquapark } from './places/aquapark.js';
@@ -365,6 +366,7 @@ export function update(dt) {
   updatePlanes(dt);
   updateRide();
   updatePartyIsland(dt);
+  updateParadise(dt);
   updateKids(dt);
   updateUsine(dt);
   updateChocoOut(dt);
