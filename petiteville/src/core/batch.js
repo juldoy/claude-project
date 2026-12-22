@@ -232,6 +232,8 @@ function rebuild(b) {
         R[k + 1] = mt;
       }
     }
+    it.i0 = i0; /* plage d'indices de l'objet (pour le retirer sans tout refaire, voir eject) */
+    it.ic = ix ? ix.count : pa.count;
     if (ix) for (let k = 0; k < ix.count; k++) I[i0 + k] = ix.getX(k) + v0;
     else for (let k = 0; k < pa.count; k++) I[i0 + k] = k + v0;
     v0 += pa.count;
@@ -333,14 +335,22 @@ function makeBatches() {
   items = null;
 }
 
-/* l'objet a changé : il sort du lot et redevient dessiné tel quel */
+/* l'objet a changé : il sort du lot et redevient dessiné tel quel. Ses triangles sont rendus dégénérés dans le lot
+   (indices mis à 0) au lieu de refusionner toute la case : refaire un gros lot gelait le jeu une fraction de seconde
+   à chaque objet frappé en auto (boîte aux lettres, poteau…). Le lot n'est refait que s'il devient vide. */
 function eject(it, dirty) {
   if (it.out) return;
   it.out = true;
   it.o.layers.mask = it.mask;
   const b = it.b;
   b.items.splice(b.items.indexOf(it), 1);
-  dirty.add(b);
+  if (!b.items.length || !b.mesh) {
+    dirty.add(b);
+    return;
+  }
+  const ix = b.mesh.geometry.index;
+  ix.array.fill(0, it.i0, it.i0 + it.ic);
+  ix.needsUpdate = true;
 }
 
 /* appelé à chaque image avant le rendu */

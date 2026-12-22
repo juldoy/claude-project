@@ -144,9 +144,27 @@ export function physics(dt, ix, iy) {
     k.position.z += u.vz * dt;
     u.h += u.w * dt;
     k.rotation.y = u.h;
-    {
-      const dy = dockY(k.position.x, k.position.z),
-        gy = dy >= 0 ? dy : u.bike ? curbH(k.position.x, k.position.z) : 0;
+    const dy = dockY(k.position.x, k.position.z);
+    if (!u.sink && !u.bike && dy < 0) {
+      /* autos : chaque roue monte sur le trottoir (hauteur moyenne + tangage/roulis amortis) */
+      const hw = (u.W || 1.8) / 2 - 0.12,
+        hl = u.wz || 1.3,
+        lx = Math.cos(u.h),
+        lz = -Math.sin(u.h),
+        px = k.position.x,
+        pz = k.position.z,
+        H = (a, b) => curbH(px + lx * a + fx * b, pz + lz * a + fz * b),
+        fl = H(-hw, hl),
+        fr = H(hw, hl),
+        bl = H(-hw, -hl),
+        br = H(hw, -hl),
+        s = Math.min(1, dt * 14);
+      k.position.y += ((fl + fr + bl + br) / 4 - k.position.y) * s;
+      k.rotation.x += (-Math.atan2((fl + fr - bl - br) / 2, hl * 2) - k.rotation.x) * s;
+      k.rotation.z += (Math.atan2((fr + br - fl - bl) / 2, hw * 2) - k.rotation.z) * s;
+      if (Math.abs(k.position.y) < 1e-4) k.position.y = 0;
+    } else {
+      const gy = dy >= 0 ? dy : u.bike ? curbH(k.position.x, k.position.z) : 0;
       if (!u.sink && k.position.y !== gy) {
         k.position.y = gy;
         k.rotation.x = 0;
@@ -160,7 +178,9 @@ export function physics(dt, ix, iy) {
     const u = k.userData;
     if (u.sink || Math.abs(u.vx) + Math.abs(u.vz) + Math.abs(u.w) < 0.01) continue;
     for (const [cx, cz, rx, rz] of carCircles(k)) {
-      for (const c of colliders.concat(carCol)) {
+      /* deux listes parcourues sans concat (une copie de milliers de colliders par roue et par image) */
+      for (let ci = 0, nc = colliders.length, nt = nc + carCol.length; ci < nt; ci++) {
+        const c = ci < nc ? colliders[ci] : carCol[ci - nc];
         if (c.dead) continue;
         const px = Math.max(c.x0, Math.min(cx, c.x1)),
           pz = Math.max(c.z0, Math.min(cz, c.z1));
