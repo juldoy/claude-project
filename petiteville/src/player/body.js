@@ -432,6 +432,7 @@ function shellGeometry(body, names, test, off, smooth) {
       border[Math.floor(ek / nk)] = 1;
       border[ek % nk] = 1;
     }
+  const pos0 = pos.slice();
   for (let it = 0; it < smooth; it++) {
     const lam = it % 2 ? -0.53 : 0.5,
       np = pos.slice();
@@ -458,7 +459,17 @@ function shellGeometry(body, names, test, off, smooth) {
   for (let v = 0; v < P.count; v++) {
     const k = key[v] * 3,
       l = Math.hypot(nor[k], nor[k + 1], nor[k + 2]) || 1;
-    p2.setXYZ(v, pos[k] + (nor[k] / l) * off, pos[k + 1] + (nor[k + 1] / l) * off, pos[k + 2] + (nor[k + 2] / l) * off);
+    /* bords (poignets, ourlets, encolure) : collés à la peau plutôt que poussés vers l'extérieur (sinon évasés) */
+    const b = border[key[v]],
+      nx = nor[k] / l,
+      ny = nor[k + 1] / l,
+      nz = nor[k + 2] / l;
+    let o = b ? off * 0.3 : off;
+    /* le lissage contracte les parties minces (chevilles, poignets) : jamais sous la peau d'origine */
+    const d = (pos[k] - pos0[k]) * nx + (pos[k + 1] - pos0[k + 1]) * ny + (pos[k + 2] - pos0[k + 2]) * nz + o,
+      dMin = off * 0.6;
+    if (!b && d < dMin) o += dMin - d;
+    p2.setXYZ(v, pos[k] + nx * o, pos[k + 1] + ny * o, pos[k + 2] + nz * o);
   }
   /* normales recalculées sur la forme lissée ; chaque triangle est orienté comme la normale d'origine
      (certains triangles du modèle sont à l'envers : sinon des morceaux de tissu deviennent noirs) */
@@ -762,14 +773,15 @@ export function dressBody(p, L, lite = false) {
       );
     }
     if (!skirt) {
-      const low = swim ? (L.fem ? 1 : 0.4) : 0.06,
+      /* pantalon jusque dans la chaussure : sinon les longs triangles de la cheville (modèle allégé) sont exclus → fente */
+      const low = swim ? (L.fem ? 1 : 0.4) : 0.03,
         hi = HIP + (swim ? 0.125 : 0.1); /* maillot : couvre la bande sombre peinte sur la texture */
       if (low < 1)
         add(
           clothShell(
             b,
             src.names,
-            (n, y) => LEGS_B.test(n) && hy(y) < hi && hy(y) > low,
+            (n, y) => (LEGS_B.test(n) || (low < 0.1 && /foot/.test(n))) && hy(y) < hi && hy(y) > low,
             0.028,
             pantsC,
             0.8,
@@ -1143,14 +1155,15 @@ export function updateBody(p) {
   });
   /* jambes : la cuisse suit la jambe procédurale ; le genou plie quand la jambe est derrière (marche)
      ou quand on est assis (mollet vers le bas) */
-  const sit = PV.pose && PV.player === p && PV.pose.kind === 'sit';
+  /* assis (joueur, PNJ assis, conducteur) : cuisse vers l'avant → mollet vers le bas */
+  const sitP = PV.pose && PV.player === p && PV.pose.kind === 'sit';
   p.getWorldQuaternion(T.q2);
   ud.legs.forEach((leg, i) => {
     const [th, ca, ft] = R.legs[i],
       rx = leg.rotation.x;
     T.v.set(0, -1, 0).applyEuler(leg.rotation).applyQuaternion(T.q2);
     aim(th, ca, T.v);
-    if (sit && rx < -1) T.v.set(0, -1, 0).applyQuaternion(T.q2);
+    if ((sitP && rx < -1) || rx < -1.2) T.v.set(0, -1, 0).applyQuaternion(T.q2);
     else if (rx > 0)
       T.v
         .set(0, -1, 0)
