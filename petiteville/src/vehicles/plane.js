@@ -11,6 +11,7 @@ import { docks, landH } from '../player/swim.js';
 import { toast } from '../ui/hud.js';
 import { closeMenu } from '../ui/menus.js';
 import { ACFT, flightStep, newFlight } from './flightModel.js';
+import { boomEnd, boomStart, updateBoom } from './planeCrash.js';
 
 /* ---------- AVIONS PILOTABLES (aéroport de Petiteville) ----------
    Chaque avion = { g (maillage), F (état de vol, flightModel.js), home, spot, n }.
@@ -173,7 +174,7 @@ export function makePlane(color, stripe) {
 }
 export function addPlane(x, z, h, color, stripe, n) {
   const g = makePlane(color, stripe),
-    P = { g, F: newFlight(x, 0, z, h), home: [x, z, h], n };
+    P = { g, F: newFlight(x, 0, z, h), home: [x, z, h], n, col: [color, stripe] };
   P.spot = { x, z, r: 4.5, where: -1, label: 'Piloter : ' + n, act: () => boardPlane(P) };
   spots.push(P.spot);
   PLANES.push(P);
@@ -281,6 +282,14 @@ export function leavePlane() {
 /* remet la caméra, le brouillard et le panneau comme au sol */
 export function endFlight() {
   FLY.on = false;
+  if (FLY.crashT > 0 && FLY.P) {
+    /* sortie forcée pendant l'explosion : on range tout et l'avion retourne à sa place */
+    boomEnd();
+    FLY.view = FLY.view0 || 0;
+    resetPlane(FLY.P);
+    $('fade').style.opacity = '';
+  }
+  FLY.crashT = -9;
   if (FLY.P) FLY.P.g.userData.disc.material.opacity = 0;
   FLY.P = null;
   $('fly').hidden = true;
@@ -299,8 +308,12 @@ export function planeCrash(msg) {
   FLY.crashT = PV.t;
   FLY.crashMsg = msg;
   PV.shake = 1.4;
-  noise(1.4, 140, 0.8);
-  noise(0.6, 500, 0.4);
+  /* explosion à l'endroit de l'écrasement, caméra de poursuite qui tourne autour */
+  const P = FLY.P,
+    s = planeSurf(P.F.pos.x, P.F.pos.z);
+  FLY.view0 = FLY.view;
+  FLY.view = 0;
+  boomStart(P, s.y, s.water);
   toast('💥 ' + msg);
   $('fade').style.opacity = '';
 }
@@ -506,8 +519,12 @@ export function updatePlanes(dt) {
   if (FLY.crashT > 0) {
     planeSound(F);
     flyHud();
-    if (PV.t - FLY.crashT > 1.6) $('fade').style.opacity = '1';
-    if (PV.t - FLY.crashT > 2.6) {
+    updateBoom(dt);
+    if (PV.t - PV.lastDrag > 1.2) PV.camYaw += dt * 0.35;
+    if (PV.t - FLY.crashT > 3.6) $('fade').style.opacity = '1';
+    if (PV.t - FLY.crashT > 4.6) {
+      boomEnd();
+      FLY.view = FLY.view0 || 0;
       resetPlane(P);
       FLY.crashT = -9;
       FLY.P = P;
@@ -639,7 +656,7 @@ export function seatPlayer(P) {
   _pt.set(0.3, -1.0, 0.15).applyQuaternion(F.q).add(F.pos);
   p.position.copy(_pt);
   p.quaternion.copy(F.q);
-  p.visible = FLY.view !== 1;
+  p.visible = FLY.view !== 1 && FLY.crashT < 0;
 }
 export function cycleFlaps() {
   const F = FLY.P && FLY.P.F;
