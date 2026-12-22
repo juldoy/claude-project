@@ -2,12 +2,13 @@ name: Petiteville CI
 on:
   pull_request:
     paths: ['petiteville/**', '.github/workflows/petiteville-ci.yml']
-  push:
-    branches: [main]
-    paths: ['petiteville/**']
   workflow_dispatch:
 permissions:
   contents: read
+# un nouveau push sur la même PR annule la vérification précédente
+concurrency:
+  group: pv-ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -25,9 +26,11 @@ jobs:
       - run: npm ci
       # formatage (Prettier), lint (oxlint), règles des modules, build
       - run: npm run check
-      # jeu sans écran : démarrage + les ~485 actions, échoue à la moindre erreur JS
-      - run: npx playwright install --with-deps chromium
+      # jeu sans écran : démarrage + chaque action, échoue à la moindre erreur JS.
+      # Chrome est déjà installé sur les runners : pas de téléchargement de Chromium (~40 s gagnées).
       - run: npm run smoke
+        env:
+          PV_CHROME_CHANNEL: chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with:

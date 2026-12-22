@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 // Test de fumée : build Vite, démarre `vite preview`, joue le scénario du harnais (démarrage, marche,
-// les ~485 actions du jeu), capture /tmp/pv_smoke.png et liste les erreurs JS.
-// Usage : npm run smoke            (option : --url http://... pour tester un serveur déjà lancé,
-//                                   --json fichier.json pour sauver le journal et le comparer à une autre version)
-// Requiert Playwright avec Chromium (déjà présent dans l'environnement Claude Code ; sinon `npm i -D playwright`).
+// chacune des actions du jeu), capture /tmp/pv_smoke.png et liste les erreurs JS.
+// Usage : npm run smoke
+//   --url http://...   tester un serveur déjà lancé (sans build)
+//   --json f.json      sauver le journal pour le comparer à une autre version (mêmes options de part et d'autre)
+//   --grep texte       seulement les actions dont l'étiquette ou le bâtiment contient « texte » (vérif rapide)
+//   --shards n         nombre de pages en parallèle (défaut : cœurs − 1, max 3 ; 1 = une seule page, ordre d'origine)
+// Requiert Playwright avec Chromium (déjà présent dans l'environnement Claude Code ; en CI : Chrome du runner).
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import { launch, run } from './harness.mjs';
 
 const arg = k => {
   const i = process.argv.indexOf(k);
   return i > 0 ? process.argv[i + 1] : null;
 };
+const grep = arg('--grep');
+const shards = grep ? 1 : Math.max(1, +arg('--shards') || Math.min(3, os.cpus().length - 1));
 let url = arg('--url'),
   srv = null;
 if (!url) {
@@ -30,13 +36,21 @@ if (!url) {
 }
 const b = await launch();
 try {
-  const r = await run(b, url, { shot: '/tmp/pv_smoke.png' });
-  if (arg('--json')) fs.writeFileSync(arg('--json'), JSON.stringify({ log: r.log, errors: r.errors }, null, 1));
-  console.log(`Étapes testées : ${r.log.length} (démarrage, marche, carte, chaque action du jeu)`);
+  // tranche 0 : démarrage, marche, capture, carte + 1re tranche des actions ; les autres en parallèle
+  const rs = await Promise.all(
+    Array.from({ length: shards }, (_, k) =>
+      run(b, url, { shot: k ? null : '/tmp/pv_smoke.png', part: [k, shards], intro: !k, grep, full: !!arg('--json') }),
+    ),
+  );
+  const log = rs.flatMap(r => r.log),
+    errors = rs.flatMap(r => r.errors);
+  if (arg('--json')) fs.writeFileSync(arg('--json'), JSON.stringify({ log, errors }, null, 1));
+  console.log(`Étapes testées : ${log.length} (démarrage, marche, carte, actions${grep ? ` « ${grep} »` : ''})`);
+  console.log(`Pages en parallèle : ${shards}`);
   console.log('Capture : /tmp/pv_smoke.png');
-  console.log('Durées (ms) :', JSON.stringify(r.timings));
-  console.log('Erreurs JS :', r.errors.length ? '\n' + r.errors.join('\n---\n') : 'aucune');
-  process.exitCode = r.errors.length || !r.log.length ? 1 : 0;
+  rs.forEach((r, k) => console.log(`Durées tranche ${k} (ms) :`, JSON.stringify(r.timings)));
+  console.log('Erreurs JS :', errors.length ? '\n' + errors.join('\n---\n') : 'aucune');
+  process.exitCode = errors.length || !log.length ? 1 : 0;
 } finally {
   await b.close();
   if (srv)
