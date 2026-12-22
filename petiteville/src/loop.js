@@ -36,6 +36,7 @@ import { CAS, golf, golfShoot, updateGolf } from './places/minigolf.js';
 import { updateOuest } from './places/ouest.js';
 import { updateAquapark } from './places/aquapark.js';
 import { updateAirport } from './places/airport.js';
+import { updateQuarry } from './places/quarry.js';
 import { FLY, updatePlanes } from './vehicles/plane.js';
 import { updatePlaces } from './places/park.js';
 import { updateZoo } from './places/zoo.js';
@@ -364,6 +365,7 @@ export function update(dt) {
   updateFantasia2(dt);
   updateAquapark(dt);
   updateAirport();
+  updateQuarry(dt);
   updatePlanes(dt);
   updateRide();
   updatePartyIsland(dt);
@@ -862,14 +864,17 @@ export function update(dt) {
       ? { label: 'Modifier mon auto', act: () => wkPanel() }
       : { label: 'Sortir du garage', act: exitWk };
   else if (PV.driving)
-    PV.cur = {
-      label: PV.car.userData.bike
-        ? 'Descendre'
-        : PV.car.userData.type === 'camion'
-          ? 'Sortir du camion'
-          : PV.car.userData.type === 'autobus'
-            ? "Sortir de l'autobus"
-            : "Sortir de l'auto",
+    /* véhicule avec une action propre (chargeuse, bétonnière) près de sa cible ; sinon descendre */
+    PV.cur = (PV.car.userData.act && PV.car.userData.act()) || {
+      label: PV.car.userData.out
+        ? PV.car.userData.out
+        : PV.car.userData.bike
+          ? 'Descendre'
+          : PV.car.userData.type === 'camion'
+            ? 'Sortir du camion'
+            : PV.car.userData.type === 'autobus'
+              ? "Sortir de l'autobus"
+              : "Sortir de l'auto",
       act: toggleCar,
     };
   else if (RIDE && RIDE.shoot) PV.cur = { label: 'TIRER! · ' + (RIDE.score || 0), act: RIDE.shoot };
