@@ -143,9 +143,10 @@ export const DMOVES = {
   break: 'Breakdance',
 };
 export function danceMenu() {
-  $('menu').classList.add('dress', 'wkm');
+  /* bande compacte en bas de l'écran (défilement horizontal) : le danseur reste bien visible */
+  $('menu').classList.add('tvm');
   panel(
-    'Piste de danse · choisis ton move',
+    'Choisis ton move',
     '<div class="gbtns">' +
       Object.entries(DMOVES)
         .map(
@@ -161,7 +162,10 @@ export function danceMenu() {
       }
       startEmote(a);
       if (a !== 'dance') toast(DMOVES[a] + '!');
+      const sl = document.querySelector('#mlist .gbtns')?.scrollLeft || 0;
       danceMenu();
+      const gb = document.querySelector('#mlist .gbtns');
+      if (gb) gb.scrollLeft = sl; /* garder la position dans la bande de moves */
       PV.menuPos = [PV.player.position.x, PV.player.position.z];
     },
   );

@@ -187,3 +187,23 @@ export function updateProps(dt) {
     }
   }
 }
+/* banc qui éclate quand une auto le frappe : siège, dossier et pattes sont des pièces séparées (chacune revole) ;
+   dossier du côté -z local, on s'assoit face à +z (rot = orientation) */
+export function addBench(x, z, rot = 0, wood = 0x7a5236, leg = 0x2a2a2a) {
+  const c = Math.cos(rot),
+    s = Math.sin(rot);
+  const piece = (w, h, d, col, lx, ly, lz) => {
+    const g = new THREE.Group(),
+      m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(col, 0.8));
+    m.castShadow = true;
+    g.add(m);
+    g.position.set(x + lx * c + lz * s, ly, z - lx * s + lz * c);
+    g.rotation.y = rot;
+    scene.add(g);
+    addProp(g, 0.05, { snd: 300, bounce: 0.3 });
+  };
+  piece(1.8, 0.12, 0.55, wood, 0, 0.51, 0);
+  piece(1.8, 0.45, 0.08, wood, 0, 0.85, -0.28);
+  piece(0.1, 0.45, 0.5, leg, -0.8, 0.225, 0);
+  piece(0.1, 0.45, 0.5, leg, 0.8, 0.225, 0);
+}

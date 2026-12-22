@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { $, renderer, scene } from '../core/engine.js';
+import { PEOPLE } from '../characters.js';
 import { B } from '../places/city.js';
 import { mapLabels } from '../places/zoo.js';
 
@@ -11,8 +12,41 @@ export function mapWorldPos() {
   const o = typeof PV.driving !== 'undefined' && PV.driving && PV.car ? PV.car.position : PV.player.position;
   return { x: o.x, z: o.z };
 }
+/* rendu de la ville vue du ciel, fait une seule fois puis gardé (avant : ~15 s à chaque ouverture, image
+   2600 px qui faisait planter Safari sur iPhone). Sans ombres ni personnages, au plus MAP_PX pixels de côté. */
+const MAP_PX = 2048;
+function renderMapBase(x0, x1, z0, z1, W, H) {
+  const cam = new THREE.OrthographicCamera(x0, x1, -z0, -z1, 270, 320);
+  cam.position.set(0, 300, 0);
+  cam.up.set(0, 0, -1);
+  cam.lookAt(0, 0, 0);
+  const rt = new THREE.WebGLRenderTarget(W, H),
+    fog = scene.fog,
+    sh = renderer.shadowMap.autoUpdate,
+    hid = PEOPLE.filter(p => p.visible);
+  scene.fog = null;
+  renderer.shadowMap.autoUpdate = false; /* garder l'ombre déjà calculée : pas de passe d'ombres sur toute la carte */
+  hid.forEach(p => (p.visible = false));
+  renderer.setRenderTarget(rt);
+  renderer.render(scene, cam);
+  renderer.setRenderTarget(null);
+  hid.forEach(p => (p.visible = true));
+  renderer.shadowMap.autoUpdate = sh;
+  scene.fog = fog;
+  const px = new Uint8Array(W * H * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
+  rt.dispose();
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d'),
+    id = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) id.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+  g.putImageData(id, 0, 0);
+  return cv;
+}
 export function openMap() {
-  const ds = B.filter(b => b.door && b.door.x < 900).concat(mapLabels);
+  const ds = B.filter(b => b.door && b.door.x < 900 && !b.noMap).concat(mapLabels);
   let x0 = 1e9,
     x1 = -1e9,
     z0 = 1e9,
@@ -24,42 +58,27 @@ export function openMap() {
     z1 = Math.max(z1, b.door.z);
   });
   const pp = mapWorldPos();
-  x0 = Math.min(x0, pp.x);
-  x1 = Math.max(x1, pp.x);
-  z0 = Math.min(z0, pp.z);
-  z1 = Math.max(z1, pp.z);
   x0 -= 30;
   x1 += 30;
   z0 -= 30;
   z1 += 30;
-  const sc = Math.min(5, 2600 / (x1 - x0), 2600 / (z1 - z0)),
+  const sc = Math.min(5, MAP_PX / (x1 - x0), MAP_PX / (z1 - z0)),
     W = Math.round((x1 - x0) * sc),
-    H = Math.round((z1 - z0) * sc);
+    H = Math.round((z1 - z0) * sc),
+    key = [x0, x1, z0, z1].join();
+  if (!mapS.base || mapS.key !== key) {
+    mapS.base = renderMapBase(x0, x1, z0, z1, W, H);
+    mapS.key = key;
+  }
   mapS.b = { x0, z0 };
   mapS.sc = sc;
   mapS.W = W;
   mapS.H = H;
-  const cam = new THREE.OrthographicCamera(x0, x1, -z0, -z1, 270, 320);
-  cam.position.set(0, 300, 0);
-  cam.up.set(0, 0, -1);
-  cam.lookAt(0, 0, 0);
-  const rt = new THREE.WebGLRenderTarget(W, H),
-    fog = scene.fog;
-  scene.fog = null;
-  renderer.setRenderTarget(rt);
-  renderer.render(scene, cam);
-  renderer.setRenderTarget(null);
-  scene.fog = fog;
-  const px = new Uint8Array(W * H * 4);
-  renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
-  rt.dispose();
   const cv = $('mapcv');
-  cv.width = W;
-  cv.height = H;
-  const g = cv.getContext('2d'),
-    id = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) id.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
-  g.putImageData(id, 0, 0);
+  if (cv.width !== W) cv.width = W;
+  if (cv.height !== H) cv.height = H;
+  const g = cv.getContext('2d');
+  g.drawImage(mapS.base, 0, 0);
   const P = (x, z) => [(x - x0) * sc, (z - z0) * sc];
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -77,7 +96,8 @@ export function openMap() {
     g.fillStyle = '#fff';
     g.fillText(b.n, a, c - fs * 1.1);
   });
-  const [a, c] = P(pp.x, pp.z),
+  /* joueur hors du cadre (ex. en avion au large) : flèche collée au bord */
+  const [a, c] = P(Math.max(x0 + 5, Math.min(x1 - 5, pp.x)), Math.max(z0 + 5, Math.min(z1 - 5, pp.z))),
     r = fs * 0.9,
     fa = PV.inside < 0 && typeof PV.driving !== 'undefined' && PV.driving && PV.car ? PV.car.rotation.y : PV.face;
   g.save();

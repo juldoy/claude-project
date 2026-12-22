@@ -313,7 +313,9 @@ export function update(dt) {
             ou = rx * d.nx + rz * d.nz;
           if (al < 1.1 && ou > 0.15 && ou < 1.3 && PV.mvx * d.nx + PV.mvz * d.nz < -0.3) {
             PV.doorCd = PV.t + 1.2;
-            enter(k);
+            /* lieu qui gère lui-même l'entrée (navire : pont 1, ciel visible, face à la réception) */
+            if (B[k].enterFn) B[k].enterFn();
+            else enter(k);
             break;
           }
         }

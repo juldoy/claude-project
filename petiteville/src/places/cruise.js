@@ -653,6 +653,9 @@ export function buildCruise() {
   buildCruiseTop();
   for (const i of C.decks) {
     B[i].door = { x: C.px0 + 4.5, z: C.gz, nx: 1, nz: 0 };
+    /* la porte de la tour mène toujours au pont 1 (sinon enter() ouvrait le 1er pont, en intérieur : ciel noir) */
+    B[i].enterFn = boardShip;
+    B[i].noMap = true;
     B[i].exit = [
       C.px0 + 6.5,
       C.gz + 3.5,

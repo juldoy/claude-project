@@ -402,6 +402,96 @@ export function crCabin(S, s, zc, num) {
   f(0.05, 0.58, 0.05, 0x9e9e9e, u(10.3), zc, 0, false);
   if (num % 3 === 0) crPlant(S, u(10.6), zc + 2.1);
 }
+/* piano à queue détaillé : caisse galbée, couvercle ouvert sur sa béquille, cordes et cadre doré, clavier
+   (touches blanches + 36 noires), pupitre avec partition, lyre à 3 pédales, banc capitonné.
+   (x, zk) = devant du clavier (coordonnées locales du pont) ; le pianiste est assis à zk - 0.3, face à +z */
+export function crGrandPiano(S, x, zk) {
+  const { f } = S,
+    blk = M(0x070707, 0.12, 0.1),
+    gold = M(0xd4af37, 0.3, 0.8),
+    z0 = zk + 0.16; /* début de la caisse */
+  /* contour vu de dessus (u = travers, v = profondeur) : côté grave droit, côté aigu en S, queue arrondie */
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.74, 0);
+  sh.lineTo(-0.74, 1.55);
+  sh.quadraticCurveTo(-0.74, 1.95, -0.35, 1.95);
+  sh.quadraticCurveTo(-0.05, 1.95, 0.12, 1.62);
+  sh.bezierCurveTo(0.3, 1.25, 0.74, 1.0, 0.74, 0.55);
+  sh.lineTo(0.74, 0);
+  sh.closePath();
+  const body = (depth, y) => {
+    const m = S.mesh(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 10 }), blk, x, y, z0);
+    m.rotation.x = PI / 2; /* forme (u, v) → monde (x, z), extrusion vers le bas */
+    return m;
+  };
+  body(0.3, 1.0);
+  /* intérieur : table d'harmonie, cadre doré et cordes (visibles couvercle ouvert) */
+  const sb = S.mesh(new THREE.ShapeGeometry(sh, 10), M(0xc9a26b, 0.6), x, 1.005, z0);
+  sb.rotation.x = PI / 2;
+  sb.scale.set(0.94, 0.94, 1);
+  for (let k = 0; k < 7; k++)
+    f(0.05, 0.02, 1.2 - k * 0.12, 0, x - 0.55 + k * 0.17, z0 + 0.25 + (1.2 - k * 0.12) / 2, 1.01, false, { mat: gold });
+  for (let k = 0; k < 22; k++)
+    f(0.006, 0.006, 1.5 - k * 0.04, 0xe0e0e0, x - 0.62 + k * 0.055, z0 + 0.1 + (1.5 - k * 0.04) / 2, 1.035, false);
+  /* couvercle ouvert (charnière côté grave) + béquille */
+  const lid = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: false, curveSegments: 10 }),
+    blk,
+  );
+  const hinge = new THREE.Group();
+  hinge.position.set(sb.position.x - 0.74, 1.0 + sb.position.y - 1.005, sb.position.z);
+  sb.parent.add(hinge);
+  hinge.add(lid);
+  lid.rotation.x = PI / 2;
+  lid.position.set(0.74, 0.025, 0);
+  hinge.rotation.z = 0.55;
+  f(0.025, 0.56, 0.025, 0x111111, x + 0.2, z0 + 0.95, 1.0, false);
+  /* clavier : châssis, touches blanches, touches noires, joues, cylindre (couvre-clavier relevé) */
+  f(1.5, 0.12, 0.34, 0, x, zk + 0.1, 0.66, false, { mat: blk });
+  f(1.34, 0.03, 0.17, 0xfafafa, x, zk + 0.085, 0.78, false);
+  for (let k = 0; k <= 52; k++) f(0.003, 0.031, 0.17, 0x9e9e9e, x - 0.67 + k * (1.34 / 52), zk + 0.085, 0.781, false);
+  for (let k = 0; k < 52; k++) {
+    const n = k % 7;
+    if (n === 2 || n === 6 || k === 51) continue; /* pas de noire entre mi-fa et si-do */
+    f(0.014, 0.022, 0.1, 0, x - 0.67 + (k + 1) * (1.34 / 52), zk + 0.12, 0.81, false, { mat: blk });
+  }
+  for (const s2 of [-1, 1]) f(0.08, 0.16, 0.36, 0, x + s2 * 0.71, zk + 0.11, 0.7, false, { mat: blk });
+  f(1.34, 0.1, 0.08, 0, x, zk + 0.24, 0.8, false, { mat: blk });
+  /* pupitre incliné + partition */
+  const ms = f(0.8, 0.3, 0.02, 0, x, zk + 0.27, 0.92, false, { mat: blk });
+  ms.rotation.x = -0.3;
+  const sheet = f(0.5, 0.22, 0.005, 0xfffdf3, x, zk + 0.255, 0.95, false);
+  sheet.rotation.x = -0.3;
+  /* pattes galbées (3) + lyre et pédales */
+  for (const [u, v] of [
+    [-0.62, 0.1],
+    [0.62, 0.1],
+    [-0.5, 1.7],
+  ]) {
+    const lg = S.mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.7, 10), blk, x + u, 0.35, z0 + v);
+    lg.castShadow = true;
+    S.mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 10), gold, x + u, 0.02, z0 + v);
+  }
+  f(0.04, 0.6, 0.04, 0, x - 0.08, z0 + 0.3, 0.06, false, { mat: blk });
+  f(0.04, 0.6, 0.04, 0, x + 0.08, z0 + 0.3, 0.06, false, { mat: blk });
+  f(0.3, 0.06, 0.1, 0, x, z0 + 0.3, 0.04, false, { mat: blk });
+  for (const u of [-0.08, 0, 0.08]) f(0.04, 0.02, 0.14, 0, x + u, z0 + 0.21, 0.07, false, { mat: gold });
+  /* nom sur le couvre-clavier */
+  f(0.22, 0.03, 0.005, 0, x, zk + 0.198, 0.83, false, { mat: gold });
+  /* collision de la caisse (on ne traverse pas le piano) */
+  f(1.5, 1.0, 1.95, 0, x, z0 + 0.97, 0, true).visible = false;
+  /* banc capitonné réglable */
+  f(0.85, 0.08, 0.36, 0x111111, x, zk - 0.3, 0.4, false);
+  f(0.8, 0.04, 0.32, 0x4a1c24, x, zk - 0.3, 0.48, false);
+  for (const [u, v] of [
+    [-0.36, -0.14],
+    [0.36, -0.14],
+    [-0.36, 0.14],
+    [0.36, 0.14],
+  ])
+    f(0.04, 0.4, 0.04, 0, x + u, zk - 0.3 + v, 0, false, { mat: blk });
+  f(0.85, 0.45, 0.36, 0, x, zk - 0.3, 0, true).visible = false;
+}
 export function buildCruiseCabins() {
   const S = crDeck(0, 22, 72, TM(T.tile('#cdbfa8', '#c6b79f'), 'crcarpet'));
   const { f, spot, seat, sit, npc, lab } = S;
@@ -479,17 +569,7 @@ export function buildCruiseCabins() {
   seat(4.2, 21.8, 0, 0.47, [4.2, 20.9], 'Table de la suite');
   spot(5.6, 21.2, 'Majordome : service privé', () => crMenu('Majordome · service privé', 'room'));
   {
-    const pb = S.mesh(
-      new THREE.CylinderGeometry(0.85, 0.85, 0.3, 20, 1, false, 0, PI),
-      M(0x0b0b0b, 0.3),
-      5,
-      0.85,
-      26.4,
-    );
-    pb.rotation.y = PI / 2;
-    f(1.5, 0.3, 0.6, 0x0b0b0b, 5, 25.8, 0.7, true);
-    f(1.4, 0.04, 0.18, 0xffffff, 5, 25.4, 0.86, false);
-    f(0.9, 0.06, 0.4, 0x0b0b0b, 5, 25.05, 0, false);
+    crGrandPiano(S, 5, 25.3);
     spot(5, 24.6, 'Jouer du piano à queue', () => {
       setPose('sit', S.X + 5, S.Z + 25.0, 0, 'piano', [S.X + 5, S.Z + 24.2], S.fy + 0.47);
       songMenu('piano');

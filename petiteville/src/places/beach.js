@@ -16,6 +16,7 @@ import { startDive } from '../player/swim.js';
 import { hud, toast } from '../ui/hud.js';
 import { openMenu } from '../ui/menus.js';
 import { boats, makeBoat, moor } from '../vehicles/boats.js';
+import { addBench } from '../world/props.js';
 
 export let ISL, APH, ISLES, ROCKS, doves, LH;
 
@@ -361,9 +362,17 @@ export function buildBeach(still) {
     sg.rotation.y = PI;
     const sg2 = label('PLAGE', '#0277bd', '#fff', 3.4, 0.9);
     sg2.position.set(0, 3.95, 44.36);
+    /* bancs face à la plage : ils éclatent quand une auto les frappe */
     for (const x of [-12, -30, -48]) {
-      box(1.8, 0.12, 0.55, 0x7a5236, x, 0.45, 42.5);
-      carCol.push({ x0: x - 0.9, x1: x + 0.9, z0: 42.2, z1: 42.8 });
+      addBench(x, 42.5, 0);
+      spots.push({
+        x,
+        z: 43.4,
+        r: 1,
+        where: -1,
+        label: "S'asseoir sur le banc",
+        act: () => setPose('sit', x, 42.5, 0, 'bench', [x, 43.6], 0.57),
+      });
     }
     carCol.push(
       { x0: 53.9, x1: 56.5, z0: 55.8, z1: 74.3 },

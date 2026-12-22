@@ -237,6 +237,13 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
 - **Tout siège créé doit être assoyable** (chaise, fauteuil, banc, sofa, gradin) : un `seat`/spot par place libre, à la bonne
   hauteur ; un PNJ assis l'est toujours sur un vrai siège ; une table a toujours ses chaises.
 - Reprise de partie (`start(d)`, snapshot) sur un pont du navire : `setIndoor(false)` + `PV.deckY`, sinon ciel noir.
+- Porte de la tour d'embarquement : les 4 ponts partagent le même `B[i].door` ; `enter()` ouvrait le 1er (cabines, en
+  intérieur → ciel noir, sous le plancher, face aux ascenseurs). `B[i].enterFn` (ici `boardShip`) remplace `enter()` quand
+  on marche dans une porte ; `B[i].noMap` = pas d'étiquette sur la carte.
+- Carte (`ui/map.js`) : rendu vu du ciel fait **une seule fois** puis gardé (`mapS.base`), au plus 2048 px, sans passe
+  d'ombres ni personnages (avant : 2600 px refaits à chaque ouverture, ~15 s, plantage sur iPhone).
+- Coiffures retirées du salon (afro, bouclée, gominée, raie de côté, en pics) : `HAIR_ALIAS` (characters.js) les remplace
+  partout. « Carré » = cheveux longs coupés (`BOB_CUT`, body.js). Nouvelle : `plume` (chignon en panache, île d'Aphrodite).
 
 - **InstancedMesh (three r149)** : sa boîte englobante = celle d'une seule instance, à l'origine. `perf.js` mesure
   maintenant les instances et coupe `frustumCulled` ; sans ça les foules instanciées (aréna, stade) étaient invisibles
