@@ -33,6 +33,8 @@ export const AQ = {
   wave: null,
   waveA: 0,
   waveOn: false,
+  big: null,
+  bigFoam: null,
   floaters: [],
   swimmers: [],
   bucket: null,
@@ -85,7 +87,98 @@ export function rectPool(x0, x1, z0, z1, depth, o = {}) {
 export function waveH(x, z) {
   const env = Math.max(0.2, Math.min(1, (WAVE.z1 - z) / 12)),
     c = 0.5 + 0.5 * Math.sin(z * 0.7 - PV.t * 2.8 + x * 0.03);
-  return 0.12 + AQ.waveA * env * (c * c - 0.3);
+  return 0.12 + AQ.waveA * env * (c * c - 0.3) + bigH(x, z);
+}
+/* ---------- vague géante (une fois aux ~2 min 30, pendant le calme) ----------
+   Une seule grosse houle part de la machine (nord), avance à ~4,5 m/s, grossit en eau profonde (~1,5 m),
+   puis se creuse et déferle en arrivant sur la plage (sud). Profil asymétrique : front raide, dos allongé. */
+export function bigCrest() {
+  const B = AQ.big;
+  if (!B) return null;
+  const k = PV.t - B.t0;
+  if (k < 0) return null;
+  const zc = WAVE.z0 + 1 + 4.5 * k,
+    toBeach = WAVE.z1 - zc,
+    /* hauteur : monte en 2 s, max ~1,5 m au milieu, s'écrase dans les 9 derniers mètres */
+    h = 1.45 * Math.min(1, k / 2) * (toBeach < 9 ? Math.max(0.12, toBeach / 9) ** 0.7 : 1 + 0.08 * Math.sin(k)),
+    brk = toBeach < 11 ? Math.min(1, (11 - toBeach) / 6) : 0;
+  return { zc, h, brk, k };
+}
+export function bigH(x, z) {
+  const C = AQ.big && AQ.big.c;
+  if (!C) return 0;
+  const zc = C.zc + 0.5 * Math.sin(x * 0.16 + 1.3),
+    d = z - zc,
+    side = Math.max(0, Math.min(1, Math.min(x - WAVE.x0, WAVE.x1 - x) / 2.5)),
+    prof =
+      d > 0
+        ? Math.exp(-((d / (1.5 - C.brk * 0.7)) ** 2))
+        : Math.exp(-((d / 4) ** 2)) - 0.12 * Math.exp(-(((d + 5) / 2.5) ** 2));
+  return C.h * prof * (0.35 + 0.65 * side);
+}
+export function bigFoamMesh() {
+  if (AQ.bigFoam) return AQ.bigFoam;
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(WAVE.x1 - WAVE.x0 - 1, 1.6, 20, 1),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }),
+  );
+  m.rotation.x = -PI / 2;
+  m.position.set((WAVE.x0 + WAVE.x1) / 2, 0.2, WAVE.z0);
+  m.visible = false;
+  scene.add(m);
+  AQ.bigFoam = m;
+  return m;
+}
+/* déclenche, anime et fait réagir le joueur à la vague géante */
+export function updateBigWave(dt, P, near) {
+  const t = PV.t,
+    cyc = t % 50,
+    n = Math.floor(t / 50);
+  /* tous les 3 cycles (2 min 30), au début du calme : sirène à 31 s, vague à 36 s */
+  if (n % 3 === 1 && cyc > 31 && cyc < 32 && (!AQ.big || AQ.big.n !== n)) {
+    AQ.big = { n, t0: t + 5, c: null, hit: false, boom: false };
+    if (near) {
+      tone(160, 0.9, 0, 'sawtooth', 0.05);
+      tone(160, 0.9, 1.3, 'sawtooth', 0.05);
+      tone(120, 1.4, 2.6, 'sawtooth', 0.05);
+      toast('⚠️ VAGUE GÉANTE dans 5 secondes! Accroche-toi!');
+    }
+  }
+  const B = AQ.big,
+    F = bigFoamMesh();
+  if (!B) return;
+  B.c = bigCrest();
+  if (!B.c) return;
+  const C = B.c;
+  if (C.zc > WAVE.z1 + 3) {
+    AQ.big = null;
+    F.visible = false;
+    return;
+  }
+  if (C.k < 0.1 && near) noise(2.5, 180, 0.25);
+  /* écume sur la crête quand elle déferle */
+  F.visible = C.brk > 0.02;
+  F.material.opacity = 0.75 * C.brk * Math.min(1, (WAVE.z1 + 3 - C.zc) / 3);
+  F.position.set((WAVE.x0 + WAVE.x1) / 2, 0.12 + C.h * 0.92, Math.min(WAVE.z1 + 0.5, C.zc + 0.4));
+  if (C.brk > 0.5 && !B.boom && near) {
+    B.boom = true;
+    noise(2.2, 500, 0.45);
+  }
+  /* le joueur dans la piscine : soulevé (waveH) et poussé vers la plage ; renversé s'il a pied */
+  const inPool = !PV.pose && PV.inside < 0 && P.x > WAVE.x0 && P.x < WAVE.x1 && P.z > WAVE.z0 && P.z < WAVE.z1 + 0.5;
+  if (inPool && Math.abs(P.z - C.zc) < 2.2) {
+    P.z = Math.min(WAVE.z1 - 0.5, P.z + (2.4 + C.brk * 2) * dt);
+    if (!B.hit) {
+      B.hit = true;
+      const deep = (2.2 * (WAVE.z1 - P.z)) / (WAVE.z1 - WAVE.z0) >= 1;
+      splash(new THREE.Vector3(P.x, 0.12 + C.h * 0.8, P.z), true, 0.12 + C.h * 0.8);
+      toast(
+        deep && C.brk < 0.5
+          ? 'Wouaaah! La vague géante te soulève!'
+          : 'SPLOUCH! La vague géante t’a roulé jusqu’à la plage!',
+      );
+    }
+  }
 }
 /* ---------- rivière lente : axe en rectangle arrondi (fermé) ---------- */
 export function riverPath() {
@@ -229,9 +322,17 @@ export function buildAquapark() {
       noWater: true,
       surf: (x, z) => waveH(x, z),
     });
-    const g = new THREE.PlaneGeometry(W.x1 - W.x0, W.z1 - W.z0, 20, 38);
+    const g = new THREE.PlaneGeometry(W.x1 - W.x0, W.z1 - W.z0, 20, 76);
     g.rotateX(-PI / 2);
-    const m = new THREE.Mesh(g, aqWaterMat());
+    /* couleurs par sommet : face de la vague plus foncée, crête blanche quand elle déferle */
+    g.setAttribute(
+      'color',
+      new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3),
+    );
+    const wm = aqWaterMat().clone();
+    wm.color.set(0xffffff);
+    wm.vertexColors = true;
+    const m = new THREE.Mesh(g, wm);
     m.position.set((W.x0 + W.x1) / 2, 0, (W.z0 + W.z1) / 2);
     scene.add(m);
     AQ.wave = m;
@@ -253,7 +354,11 @@ export function buildAquapark() {
         standUp();
         PV.player.position.set(-286, 0, -58);
         splash(PV.player.position, true, 0.12);
-        toast(AQ.waveOn ? 'Plouf! Attention aux vagues!' : 'Plouf! Les vagues reviennent bientôt…');
+        toast(
+          AQ.waveOn
+            ? 'Plouf! Attention aux vagues!'
+            : 'Plouf! Les vagues reviennent bientôt… et parfois une vague géante!',
+        );
       },
     });
   }
@@ -890,13 +995,33 @@ export function updateAquapark(dt, force) {
     }
   }
   AQ.waveA += ((on ? 0.42 : 0.03) - AQ.waveA) * Math.min(1, dt * 0.5);
+  updateBigWave(dt, P, !force && Math.hypot(P.x + 286, P.z + 60) < 70);
   if (AQ.wave) {
     const g = AQ.wave.geometry,
       pa = g.attributes.position,
       ox = AQ.wave.position.x,
       oz = AQ.wave.position.z;
-    for (let i = 0; i < pa.count; i++) pa.setY(i, waveH(pa.getX(i) + ox, pa.getZ(i) + oz));
+    const ca = g.attributes.color,
+      C = AQ.big && AQ.big.c;
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i) + ox,
+        z = pa.getZ(i) + oz,
+        y = waveH(x, z);
+      pa.setY(i, y);
+      /* teinte : turquoise → bleu profond selon la hauteur de la houle ; écume blanche sur la crête qui déferle */
+      const hb = C ? bigH(x, z) : 0,
+        k = Math.min(1, Math.max(0, (y - 0.12) * 0.9 + hb * 0.25)),
+        f = C && C.brk > 0 && hb > C.h * 0.72 ? C.brk * Math.min(1, (hb - C.h * 0.72) / (C.h * 0.2)) : 0;
+      let r = 0.16 - 0.12 * k,
+        gg = 0.77 - 0.3 * k,
+        b = 0.9 - 0.2 * k;
+      r += (1 - r) * f;
+      gg += (1 - gg) * f;
+      b += (1 - b) * f;
+      ca.setXYZ(i, r ** 2.2, gg ** 2.2, b ** 2.2); /* sRGB → linéaire, comme la couleur du matériau */
+    }
     pa.needsUpdate = true;
+    ca.needsUpdate = true;
     AQ.wf = (AQ.wf || 0) + 1;
     if (AQ.wf % 3 === 0 || force) g.computeVertexNormals();
   }
