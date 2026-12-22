@@ -19,6 +19,7 @@ export const JUMBO = {
   until: 0,
   tvT: 0,
   watchT: -9,
+  tv: null, // poste baseball des télés : image du stade + bandeau de score {rt, scene, cam, bug, key}
 };
 const mk = (w, h) => {
   const cv = document.createElement('canvas');
@@ -51,6 +52,7 @@ export function buildJumbo(G) {
     return m;
   };
   JUMBO.live = scr(JUMBO.rt.texture, 0);
+  buildTvFeed();
   JUMBO.bar = mk(1024, 128);
   JUMBO.barM = scr(JUMBO.bar.t, 0.02, 3, 15);
   JUMBO.card = mk(1024, 576);
@@ -189,6 +191,113 @@ function aimCam() {
   }
   c.updateProjectionMatrix();
 }
+/* ---------- poste baseball des télés : image du stade + bandeau de score comme une vraie diffusion ----------
+   Deux quads dans une petite scène orthographique, rendus dans une 2e texture seulement quand une télé regarde. */
+function buildTvFeed() {
+  const rt = new THREE.WebGLRenderTarget(512, 288);
+  rt.texture.encoding = THREE.sRGBEncoding;
+  const scene = new THREE.Scene(),
+    cam = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+  const quad = (map, w, h, x, y, transparent) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map, toneMapped: false, transparent, depthTest: false }),
+    );
+    m.position.set(x + w / 2, y + h / 2, 0);
+    scene.add(m);
+    return m;
+  };
+  quad(JUMBO.rt.texture, 1, 1, 0, 0, false);
+  const bug = mk(512, 128);
+  /* bandeau : 44 % de la largeur, en bas à gauche (proportions gardées : 512×128 sur un écran 16:9) */
+  quad(bug.t, 0.44, 0.44 * 0.25 * (16 / 9), 0.03, 0.05, true).renderOrder = 1;
+  JUMBO.tv = { rt, scene, cam, bug, key: '' };
+}
+/* texture du poste baseball (télé en direct + score) */
+export function tvFeedTex() {
+  return JUMBO.tv ? JUMBO.tv.rt.texture : JUMBO.rt.texture;
+}
+function drawTvBug() {
+  const T = JUMBO.tv,
+    b = BSB.bases,
+    key = [
+      sum(0),
+      sum(1),
+      BSB.inning,
+      BSB.top,
+      BSB.balls,
+      BSB.strikes,
+      BSB.outs,
+      !!b[1],
+      !!b[2],
+      !!b[3],
+      BSB.phase,
+    ].join();
+  if (key === T.key || !BSB.teams.length) return;
+  T.key = key;
+  const g = T.bug.cv.getContext('2d');
+  g.clearRect(0, 0, 512, 128);
+  g.fillStyle = '#0a121e';
+  g.fillRect(0, 0, 512, 128);
+  /* équipes (visiteurs en haut), couleur, nom court, pointage */
+  [1, 0].forEach((t, i) => {
+    const y = 6 + i * 58,
+      bat = BSB.top === (t === 1) && BSB.phase !== 'final';
+    g.fillStyle = BSB.teams[t].css;
+    g.fillRect(6, y, 14, 52);
+    g.fillStyle = bat ? '#1e2f45' : 'rgba(0,0,0,0)';
+    g.fillRect(20, y, 230, 52);
+    g.fillStyle = '#fff';
+    g.font = 'bold 36px sans-serif';
+    g.textAlign = 'left';
+    g.fillText(BSB.teams[t].short, 30, y + 40);
+    g.textAlign = 'right';
+    g.font = 'bold 42px sans-serif';
+    g.fillText(String(sum(t)), 240, y + 42);
+    if (bat) {
+      g.fillStyle = '#ffd54f';
+      g.beginPath();
+      g.arc(170, y + 26, 7, 0, 7);
+      g.fill();
+    }
+  });
+  /* losange : coureurs sur les buts */
+  const base = (x, y, on) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(Math.PI / 4);
+    g.fillStyle = on ? '#ffd54f' : 'rgba(255,255,255,0.15)';
+    g.fillRect(-13, -13, 26, 26);
+    g.strokeStyle = '#fff';
+    g.lineWidth = 3;
+    g.strokeRect(-13, -13, 26, 26);
+    g.restore();
+  };
+  base(330, 34, b[2]);
+  base(300, 64, b[3]);
+  base(360, 64, b[1]);
+  /* retraits */
+  for (let i = 0; i < 3; i++) {
+    g.fillStyle = i < BSB.outs ? '#ff5252' : 'rgba(255,255,255,0.2)';
+    g.beginPath();
+    g.arc(306 + i * 24, 108, 8, 0, 7);
+    g.fill();
+  }
+  /* manche et compte */
+  g.fillStyle = '#fff';
+  g.textAlign = 'center';
+  if (BSB.phase === 'final') {
+    g.font = 'bold 34px sans-serif';
+    g.fillText('FINAL', 446, 76);
+  } else {
+    g.font = 'bold 40px sans-serif';
+    g.fillText((BSB.top ? '▲' : '▼') + BSB.inning, 446, 52);
+    g.font = 'bold 36px sans-serif';
+    g.fillStyle = '#ffd54f';
+    g.fillText(BSB.balls + '-' + BSB.strikes, 446, 104);
+  }
+  T.bug.t.needsUpdate = true;
+}
 /* une télé du jeu est sur le poste baseball (tvDraw met watchT à jour à chaque image) */
 export function jumboWatched() {
   return PV.t - JUMBO.watchT < 0.5;
@@ -218,4 +327,10 @@ export function updateJumbo(dt, far) {
   renderNear(JUMBO.cam);
   renderer.setRenderTarget(old);
   JUMBO.live.visible = JUMBO.barM.visible = true;
+  if (watch && JUMBO.tv) {
+    drawTvBug();
+    renderer.setRenderTarget(JUMBO.tv.rt);
+    renderer.render(JUMBO.tv.scene, JUMBO.tv.cam);
+    renderer.setRenderTarget(old);
+  }
 }
