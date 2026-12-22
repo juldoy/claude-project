@@ -8,7 +8,7 @@ import { cars, npcs } from './city.js';
 import { mapLabels } from './zoo.js';
 import { makeCar } from '../vehicles/car.js';
 import { hud, toast } from '../ui/hud.js';
-import { addProp } from '../world/props.js';
+import { addProp, propSign } from '../world/props.js';
 
 /* ---------- Carrière Sable et Pierre (au nord de la ferme, x -652..-500, z -165..-52) ----------
    Boucle de jeu : la chargeuse prend de la roche au pied de la falaise → concasseur → convoyeurs → tas de sable et de
@@ -312,8 +312,10 @@ function concretePlant() {
   const bd = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: tx }));
   bd.position.set(b.x, 3.6, b.z + 2.2);
   scene.add(bd);
-  box(0.12, 3.0, 0.12, 0x37474f, b.x - 1.0, 0, b.z + 2.18, { shadow: false });
-  box(0.12, 3.0, 0.12, 0x37474f, b.x + 1.0, 0, b.z + 2.18, { shadow: false });
+  const p1 = box(0.12, 3.0, 0.12, 0x37474f, b.x - 1.0, 0, b.z + 2.18, { shadow: false }),
+    p2 = box(0.12, 3.0, 0.12, 0x37474f, b.x + 1.0, 0, b.z + 2.18, { shadow: false });
+  /* tableau sur poteaux : revole si un véhicule le frappe */
+  propSign([bd, p1, p2], [p1, p2]);
   QUARRY.board = { c2: cv.getContext('2d'), tx };
   drawQBoard();
 }
@@ -448,7 +450,8 @@ function quarryEntrance() {
   /* panneau de sécurité */
   const ps = label('CASQUE OBLIGATOIRE', '#fdd835', '#212121', 2.4, 0.6);
   ps.position.set(X - 6.5, 1.8, Z + 3.5);
-  box(0.1, 1.5, 0.1, 0x546e7a, X - 6.5, 0, Z + 3.45, { shadow: false });
+  const pp = box(0.1, 1.5, 0.1, 0x546e7a, X - 6.5, 0, Z + 3.45, { shadow: false });
+  propSign([ps, pp], [pp]);
 }
 
 export function buildQuarry() {
