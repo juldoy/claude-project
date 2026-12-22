@@ -660,7 +660,8 @@ export function update(dt) {
     const waving = n.waveT && PV.t - n.waveT < 2.2;
     if (n.waveT && !waving) {
       n.waveT = 0;
-      A[1].rotation.z = 0.08;
+      A[1].rotation.set(0, 0, 0.08);
+      if (A[1].userData.fore) A[1].userData.fore.rotation.set(0, 0, 0);
     }
     if (n.mode === 'walk') {
       const ppx = PV.player.position.x,
@@ -774,10 +775,11 @@ export function update(dt) {
     } else walkAnim(g, 0, 0);
     if (waving) {
       if (n.mode !== 'sit') g.rotation.y = Math.atan2(dxp, dzp);
-      A[1].rotation.x = 0;
-      A[1].rotation.y = 0;
-      if (A[1].userData.fore) A[1].userData.fore.rotation.x = 0;
-      A[1].rotation.z = 2.5 + Math.sin(PV.t * 12) * 0.35;
+      /* salut naturel : bras à hauteur d'épaule, un peu vers l'avant, coude plié,
+         avant-bras vertical et main qui oscille de gauche à droite (pas un bras tendu) */
+      A[1].rotation.set(-0.3, 0, 1.25);
+      const fo = A[1].userData.fore;
+      if (fo) fo.rotation.set(0, 0, 1.75 + Math.sin(PV.t * 9) * 0.4);
     }
     if (n.shove) {
       const sv = n.shove;
