@@ -128,6 +128,50 @@ export function updateVolley(dt) {
     }
   }
 }
+/* rivage sablé là où la côte n'a pas encore de plage (ouest du quai des croisières, est du stade) :
+   sable, fondu vers le gazon au nord, écume au bord de l'eau */
+function coastSand(x0, x1, foamMat) {
+  const W = x1 - x0,
+    cx = (x0 + x1) / 2;
+  const st = tex((g, S) => {
+    g.fillStyle = '#e6d3a3';
+    g.fillRect(0, 0, S, S);
+    speck(g, S, 9000, 0.12);
+    speck(g, S, 4000, 0.25, true);
+  });
+  st.repeat.set(W / 4, 4);
+  const sand = new THREE.Mesh(
+    new THREE.PlaneGeometry(W, 15),
+    new THREE.MeshStandardMaterial({ map: st, roughness: 1 }),
+  );
+  sand.rotation.x = -PI / 2;
+  sand.position.set(cx, 0.013, 53.5);
+  sand.receiveShadow = true;
+  scene.add(sand);
+  const gt = tex((g, S) => {
+    const gr = g.createLinearGradient(0, 0, 0, S);
+    gr.addColorStop(0, 'rgba(230,211,163,0)');
+    gr.addColorStop(0.6, 'rgba(230,211,163,0.75)');
+    gr.addColorStop(1, 'rgba(230,211,163,1)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+  });
+  gt.wrapS = THREE.RepeatWrapping;
+  gt.wrapT = THREE.ClampToEdgeWrapping;
+  gt.repeat.set(W / 5, 1);
+  const edge = new THREE.Mesh(
+    new THREE.PlaneGeometry(W, 6),
+    new THREE.MeshStandardMaterial({ map: gt, transparent: true, depthWrite: false, roughness: 1 }),
+  );
+  edge.rotation.x = -PI / 2;
+  edge.position.set(cx, 0.024, 43.5); // chevauche le sable de 0,5 m (1 cm plus haut) : pas de liséré vert
+  edge.receiveShadow = true;
+  scene.add(edge);
+  const fo = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.2), foamMat);
+  fo.rotation.x = -PI / 2;
+  fo.position.set(cx, 0.2, 59.4);
+  scene.add(fo);
+}
 export function buildBeach(still) {
   const sandT = tex((g, S) => {
     g.fillStyle = '#e6d3a3';
@@ -189,7 +233,8 @@ export function buildBeach(still) {
   }
   sand.receiveShadow = true;
   scene.add(sand);
-  const wg = new THREE.PlaneGeometry(800, 380, 200, 95);
+  /* mer sur tout le sud de la carte, d'un bout à l'autre (x -850..450, z 60..450) : même densité de vagues */
+  const wg = new THREE.PlaneGeometry(1300, 390, 325, 98);
   wg.rotateX(-PI / 2);
   const wm = new THREE.MeshStandardMaterial({
     color: 0x1f7fa8,
@@ -213,7 +258,7 @@ export function buildBeach(still) {
         );
   };
   water = new THREE.Mesh(wg, wm);
-  water.position.set(0, 0.17, 250);
+  water.position.set(-200, 0.17, 255);
   water.receiveShadow = true;
   scene.add(water);
   foam = new THREE.Mesh(
@@ -223,6 +268,8 @@ export function buildBeach(still) {
   foam.rotation.x = -PI / 2;
   foam.position.set(0, 0.2, 59.4);
   scene.add(foam);
+  coastSand(-850, -270.5, foam.material);
+  coastSand(301.5, 450, foam.material);
   const stripes = [
     ['#e53935', '#ffffff'],
     ['#1e88e5', '#ffffff'],

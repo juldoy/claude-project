@@ -193,7 +193,7 @@ export function boatBlocked(x, z, b) {
   for (const s of [-0.45, 0, 0.45]) {
     const px = x + fx * u.L * s,
       pz = z + fz * u.L * s;
-    if (px < -380 || px > 380 || pz < 57.6 || pz > 398) return true;
+    if (px < -840 || px > 440 || pz < 57.6 || pz > 398) return true; // mer sur tout le sud (x -850..450)
     for (const I of ISLES)
       if (Math.hypot(px - I.x, pz - I.z) < (I.edge ? I.edge - (I.slide || 1.2) : I.r - 3.6)) return true;
     for (const R of ROCKS) if (Math.hypot(px - R.x, pz - R.z) < R.r) return true;

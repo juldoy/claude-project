@@ -192,7 +192,7 @@ export function planeSurf(x, z) {
   for (const I of ISLES) if (Math.hypot(x - I.x, z - I.z) < I.R * 0.85) return { y: landH(I, x, z), water: false };
   for (const d of docks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) return { y: 0.55, water: false };
   if (x < -850 || x > 450 || z < -950 || z > 450) return { y: 0.1, water: true };
-  if (z > 59.3 && x > -400 && x < 400) return { y: 0.17, water: true };
+  if (z > 59.3) return { y: 0.17, water: true };
   return { y: 0, water: false };
 }
 /* grille des obstacles (bâtiments, arbres, poteaux…) : hauteur max de chaque case */
