@@ -311,16 +311,20 @@ function shapeGeo(g0, src, shape) {
       const s = x < 0 ? 0 : 1;
       if (!ap[s] || P.getZ(i) > ap[s][2]) ap[s] = [x, P.getY(i), P.getZ(i)];
     }
-    const sg = 0.042 * H,
-      A = 0.02 * H;
+    /* galbe ferme : centre remonté, pente douce vers la clavicule, pli net en dessous (définition) */
+    const sg = 0.04 * H,
+      sgUp = 0.05 * H,
+      sgLo = 0.026 * H,
+      A = 0.022 * H;
     for (let i = 0; i < P.count; i++) {
       const a = w(i),
         c = ap[P.getX(i) < 0 ? 0 : 1];
       if (!a || !c || N.getZ(i) < 0.1) continue;
       const dx = P.getX(i) - c[0],
-        dy = P.getY(i) - c[1] + 0.01 * H,
-        f = A * a * Math.exp(-(dx * dx + dy * dy) / (2 * sg * sg));
-      P.setXYZ(i, P.getX(i) + N.getX(i) * f * 0.4, P.getY(i) - f * 0.15, P.getZ(i) + f);
+        dy = P.getY(i) - c[1] - 0.004 * H,
+        sy = dy > 0 ? sgUp : sgLo,
+        f = A * a * Math.exp(-(dx * dx) / (2 * sg * sg) - (dy * dy) / (2 * sy * sy));
+      P.setXYZ(i, P.getX(i) + N.getX(i) * f * 0.35, P.getY(i) + f * 0.1, P.getZ(i) + f);
     }
   }
   P.needsUpdate = true;
