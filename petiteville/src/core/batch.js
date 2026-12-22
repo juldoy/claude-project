@@ -3,13 +3,21 @@
    Après le démarrage, les meshes simples (de la scène ou de ses groupes) qui n'ont pas bougé sont fusionnés, par matériau
    et par case de 50 m, en un seul mesh. Les originaux restent dans la scène (la logique du jeu n'y voit aucune
    différence) mais ne sont plus dessinés (calque 31). À chaque image, si un original bouge, change de matériau ou de
-   géométrie, est masqué ou retiré (lui ou un groupe parent), il sort du lot pour toujours et redevient dessiné normalement. */
+   géométrie, est masqué ou retiré (lui ou un groupe parent), il sort du lot pour toujours et redevient dessiné normalement.
+   Matériaux qui ne diffèrent que par la couleur (le cas de la plupart des `M(couleur)`) : un seul lot, la couleur de
+   chaque objet est copiée dans les sommets (rendu identique, beaucoup moins d'appels de dessin, surtout sur iPad/iPhone).
+   Si la couleur ou un réglage d'un de ces matériaux change ensuite, ses objets sortent du lot. */
 import * as THREE from 'three';
-import { scene } from './engine.js';
+import { camera, scene } from './engine.js';
 
-const CELL = 50;
+const CELL = 100;
+const MAXV = 1200; /* sommets au plus par objet regroupé */
+/* masque du calque 31 : originaux regroupés (non dessinés ; perf.js saute aussi leurs matrices) */
+export const BATCHED = 2147483648; /* (1 << 31) >>> 0, comme THREE.Layers.set(31) */
+let batchList = []; /* lots actifs (vérification des objets : chaque image si proches, sinon 1 image sur 8) */
+let watch = null; /* Map matériau d'origine → { sig, items } pour les lots à couleurs dans les sommets */
 let snap = null; /* Map objet → état au début de l'observation */
-let items = []; /* originaux fusionnés : { o, b, st } */
+let items = []; /* originaux fusionnés : { o, b, st } (seulement pendant makeBatches ; ensuite dans chaque lot) */
 let batches = null; /* Map clé → { mesh, items } */
 let frame = 0;
 let ancSt = null; /* Map ancêtre (groupe) → état */
@@ -53,11 +61,12 @@ function candidate(o) {
   if (o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return false;
   const m = o.material,
     g = o.geometry;
-  if (!m || Array.isArray(m) || m.transparent || m.opacity < 1 || !g || !g.isBufferGeometry || !g.index) return false;
+  if (!m || Array.isArray(m) || m.transparent || m.opacity < 1 || !g || !g.isBufferGeometry) return false;
   const a = g.attributes;
   if (!a.position || !a.normal || !a.uv || Object.keys(a).length !== 3)
     return false; /* (les groupes d'une BoxGeometry sont ignorés : un seul matériau) */
-  if (a.position.count > 400 || g.morphAttributes.position) return false;
+  if (a.position.count > MAXV || g.morphAttributes.position) return false;
+  if (g.index && g.index.isInterleavedBufferAttribute) return false;
   if (
     a.position.isInterleavedBufferAttribute ||
     a.normal.isInterleavedBufferAttribute ||
@@ -67,6 +76,92 @@ function candidate(o) {
   return true;
 }
 
+/* ---------- matériaux regroupables par couleur ---------- */
+const VC = { MeshStandardMaterial: 1, MeshLambertMaterial: 1, MeshPhongMaterial: 1, MeshBasicMaterial: 1 };
+const SKIP = { uuid: 1, name: 1, id: 1, color: 1, version: 1, userData: 1, _listeners: 1 };
+let mKeys = null; /* WeakMap matériau → clé (tout sauf la couleur), ou son uuid s'il ne se regroupe pas */
+function matKey(m) {
+  let k = mKeys.get(m);
+  if (k !== undefined) return k;
+  /* standard sans carte de rugosité : rugosité et métal aussi copiés dans les sommets (attribut rmv) */
+  const rm = m.type === 'MeshStandardMaterial' && !m.roughnessMap && !m.metalnessMap;
+  k = (rm ? 'vr:' : 'vc:') + m.type;
+  const c = m.color;
+  if (!VC[m.type] || m.vertexColors || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) k = null;
+  if (!c || c.r > 1 || c.g > 1 || c.b > 1) k = null;
+  if (k)
+    for (const p of Object.keys(m)) {
+      if (SKIP[p] || (rm && (p === 'roughness' || p === 'metalness'))) continue;
+      const v = m[p];
+      if (typeof v === 'function') {
+        k = null;
+        break;
+      }
+      if (v && typeof v === 'object')
+        k +=
+          '|' +
+          p +
+          ':' +
+          (v.isColor ? v.getHexString() : v.isTexture ? v.uuid : v.isVector2 ? v.x + ',' + v.y : JSON.stringify(v));
+      else k += '|' + p + ':' + v;
+    }
+  if (!k) k = m.uuid;
+  mKeys.set(m, k);
+  return k;
+}
+/* état d'un matériau regroupé par couleur : si ça change, ses objets sortent du lot */
+function sig(m) {
+  const c = m.color,
+    e = m.emissive;
+  return [
+    c.r,
+    c.g,
+    c.b,
+    m.version,
+    m.opacity,
+    m.transparent,
+    m.visible,
+    m.map,
+    e ? e.getHex() : 0,
+    m.emissiveIntensity,
+    m.roughness,
+    m.metalness,
+  ];
+}
+function sigSame(m, s) {
+  const c = m.color,
+    e = m.emissive;
+  return (
+    c.r === s[0] &&
+    c.g === s[1] &&
+    c.b === s[2] &&
+    m.version === s[3] &&
+    m.opacity === s[4] &&
+    m.transparent === s[5] &&
+    m.visible === s[6] &&
+    m.map === s[7] &&
+    (e ? e.getHex() : 0) === s[8] &&
+    m.emissiveIntensity === s[9] &&
+    m.roughness === s[10] &&
+    m.metalness === s[11]
+  );
+}
+
+/* matériau partagé d'un lot « vr » : rugosité et métal lus dans les sommets */
+function useVertexRM(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace(
+      'void main() {',
+      'attribute vec2 rmv;\nvarying vec2 vRmv;\nvoid main() {\n  vRmv = rmv;',
+    );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'varying vec2 vRmv;\nvoid main() {')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRmv.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRmv.y;');
+  };
+  mat.customProgramCacheKey = () => 'pv-rmv';
+}
+
 let bM, bN, bV;
 /* (re)construit la géométrie fusionnée d'un lot */
 function rebuild(b) {
@@ -74,19 +169,24 @@ function rebuild(b) {
     b.mesh.geometry.dispose();
     if (!b.items.length) {
       scene.remove(b.mesh);
+      if (b.vc) b.mesh.material.dispose();
       b.mesh = null;
+      batchList.splice(batchList.indexOf(b), 1);
       return;
     }
   }
   let nv = 0,
     ni = 0;
   for (const it of b.items) {
-    nv += it.o.geometry.attributes.position.count;
-    ni += it.o.geometry.index.count;
+    const g = it.o.geometry;
+    nv += g.attributes.position.count;
+    ni += g.index ? g.index.count : g.attributes.position.count;
   }
   const P = new Float32Array(nv * 3),
     N = new Float32Array(nv * 3),
     U = new Float32Array(nv * 2),
+    C = b.vc ? new Uint16Array(nv * 3) : null,
+    R = b.vr ? new Uint16Array(nv * 2) : null,
     I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let v0 = 0,
     i0 = 0;
@@ -113,20 +213,52 @@ function rebuild(b) {
       U[(v0 + k) * 2] = ua.getX(k);
       U[(v0 + k) * 2 + 1] = ua.getY(k);
     }
-    for (let k = 0; k < ix.count; k++) I[i0 + k] = ix.getX(k) + v0;
+    if (C) {
+      const c = o.material.color,
+        r = Math.round(Math.min(1, c.r) * 65535),
+        gg = Math.round(Math.min(1, c.g) * 65535),
+        bb = Math.round(Math.min(1, c.b) * 65535);
+      for (let k = v0 * 3, e = (v0 + pa.count) * 3; k < e; k += 3) {
+        C[k] = r;
+        C[k + 1] = gg;
+        C[k + 2] = bb;
+      }
+    }
+    if (R) {
+      const r = Math.round(Math.min(1, Math.max(0, o.material.roughness)) * 65535),
+        mt = Math.round(Math.min(1, Math.max(0, o.material.metalness)) * 65535);
+      for (let k = v0 * 2, e = (v0 + pa.count) * 2; k < e; k += 2) {
+        R[k] = r;
+        R[k + 1] = mt;
+      }
+    }
+    if (ix) for (let k = 0; k < ix.count; k++) I[i0 + k] = ix.getX(k) + v0;
+    else for (let k = 0; k < pa.count; k++) I[i0 + k] = k + v0;
     v0 += pa.count;
-    i0 += ix.count;
+    i0 += ix ? ix.count : pa.count;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  if (C) g.setAttribute('color', new THREE.BufferAttribute(C, 3, true));
+  if (R) g.setAttribute('rmv', new THREE.BufferAttribute(R, 2, true));
   g.setIndex(new THREE.BufferAttribute(I, 1));
   g.computeBoundingSphere();
   g.computeBoundingBox();
+  b.c = g.boundingSphere.center;
+  b.r = g.boundingSphere.radius;
   if (!b.mesh) {
     const it = b.items[0].o;
-    b.mesh = new THREE.Mesh(g, it.material);
+    let mat = it.material;
+    if (b.vc) {
+      /* même matériau, couleur blanche × couleur des sommets */
+      mat = mat.clone();
+      mat.color.setRGB(1, 1, 1);
+      mat.vertexColors = true;
+      if (b.vr) useVertexRM(mat);
+    }
+    b.mesh = new THREE.Mesh(g, mat);
     b.mesh.castShadow = it.castShadow;
     b.mesh.receiveShadow = it.receiveShadow;
     b.mesh.matrixAutoUpdate = false;
@@ -151,20 +283,27 @@ function makeBatches() {
   bM = new THREE.Matrix4();
   bN = new THREE.Matrix3();
   bV = new THREE.Vector3();
+  mKeys = new WeakMap();
+  watch = new Map();
   for (const [o, s0] of snap) {
     if (!same(o, s0.st) || !candidate(o) || s0.anc.some(p => !same(p, ancSt.get(p)))) continue;
     o.updateWorldMatrix(true, false);
     if (o.matrixWorld.determinant() <= 0) continue; /* miroir : les faces seraient inversées */
     const e = o.matrixWorld.elements;
+    const mk = matKey(o.material);
     const k =
-      o.material.uuid +
+      mk +
       (o.castShadow ? 's' : '') +
       (o.receiveShadow ? 'r' : '') +
       Math.floor(e[12] / CELL) +
       ',' +
       Math.floor(e[14] / CELL);
     let b = batches.get(k);
-    if (!b) batches.set(k, (b = { mesh: null, items: [] }));
+    if (!b)
+      batches.set(
+        k,
+        (b = { mesh: null, items: [], vc: mk[0] === 'v', vr: mk.startsWith('vr:'), i: batches.size, c: null, r: 0 }),
+      );
     const it = { o, b, st: s0.st, anc: s0.anc, mask: o.layers.mask };
     b.items.push(it);
     items.push(it);
@@ -175,6 +314,15 @@ function makeBatches() {
       batches.delete(k);
       items = items.filter(it => it.b !== b);
     }
+  /* matériaux à surveiller (couleur copiée dans les sommets) */
+  for (const it of items)
+    if (it.b.vc) {
+      const m = it.o.material;
+      let w = watch.get(m);
+      if (!w) watch.set(m, (w = { sig: sig(m), items: [] }));
+      w.items.push(it);
+    }
+  batchList = [...batches.values()];
   /* on ne surveille que les ancêtres d'objets retenus */
   const used = new Set();
   for (const it of items) for (const p of it.anc) used.add(p);
@@ -182,6 +330,17 @@ function makeBatches() {
   for (const b of batches.values()) rebuild(b);
   for (const it of items) it.o.layers.set(31);
   snap = null;
+  items = null;
+}
+
+/* l'objet a changé : il sort du lot et redevient dessiné tel quel */
+function eject(it, dirty) {
+  if (it.out) return;
+  it.out = true;
+  it.o.layers.mask = it.mask;
+  const b = it.b;
+  b.items.splice(b.items.indexOf(it), 1);
+  dirty.add(b);
 }
 
 /* appelé à chaque image avant le rendu */
@@ -201,7 +360,8 @@ export function updateBatches() {
     return;
   }
   if (frame === 120) return makeBatches();
-  if (!items.length) return;
+  if (!batchList.length) return;
+  const dirty = new Set();
   /* ancêtres qui ont bougé ou ont été masqués : tous leurs descendants sortent du lot */
   let moved = null;
   for (const [p, st] of ancSt)
@@ -209,17 +369,21 @@ export function updateBatches() {
       (moved ||= new Set()).add(p);
       ancSt.delete(p);
     }
-  let dirty = null;
-  for (let i = items.length - 1; i >= 0; i--) {
-    const it = items[i];
-    if (same(it.o, it.st) && !(moved && it.anc.some(p => moved.has(p)))) continue;
-    /* l'objet a changé : il sort du lot et redevient dessiné tel quel */
-    it.o.layers.mask = it.mask;
-    items[i] = items[items.length - 1];
-    items.pop();
-    const b = it.b;
-    b.items.splice(b.items.indexOf(it), 1);
-    (dirty ||= new Set()).add(b);
+  if (moved)
+    for (const b of batchList) for (const it of [...b.items]) if (it.anc.some(p => moved.has(p))) eject(it, dirty);
+  /* matériaux dont la couleur (copiée dans les sommets) ou un réglage a changé */
+  for (const [m, w] of watch)
+    if (!sigSame(m, w.sig)) {
+      for (const it of w.items) eject(it, dirty);
+      watch.delete(m);
+    }
+  /* objets : lots proches à chaque image, lots au-delà du brouillard 1 image sur 8 (invisibles de toute façon) */
+  const cp = camera.position,
+    near = (scene.fog ? scene.fog.far : 300) + 30;
+  for (const b of batchList) {
+    if ((frame + b.i) & 7 && cp.distanceTo(b.c) - b.r > near) continue;
+    const its = b.items;
+    for (let i = its.length - 1; i >= 0; i--) if (!same(its[i].o, its[i].st)) eject(its[i], dirty);
   }
-  if (dirty) for (const b of dirty) rebuild(b);
+  for (const b of dirty) rebuild(b);
 }

@@ -4,6 +4,7 @@ import { FARM_DX } from './farm.js';
 import { kaching, noise, tone } from '../audio.js';
 import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
+import { roomLight } from '../core/perf.js';
 import { M, T, TM, blob, box, checker, chrome, colliders, emit, glassMat, label } from '../core/textures.js';
 import { TOWER } from './beach.js';
 import { placeBld, shell } from './buildings.js';
@@ -289,6 +290,7 @@ export function buildIndustrie() {
       const ol = new THREE.PointLight(0xff8a3d, 1.2, 8);
       ol.position.set(ox + 1, 1.6, oz);
       scene.add(ol);
+      roomLight(ol);
     }
     {
       const sp = new THREE.Group();

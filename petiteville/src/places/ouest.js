@@ -4,6 +4,7 @@ import { kaching, noise, tone } from '../audio.js';
 import { addLoose, carry, pickBall } from '../balls.js';
 import { SKINS, gc, partyLook, person } from '../characters.js';
 import { KIDS, PI, scene } from '../core/engine.js';
+import { roomLight } from '../core/perf.js';
 import { M, T, TM, blob, box, checker, chrome, colliders, emit, label } from '../core/textures.js';
 import { SONGS, playSong, songMenu } from '../music.js';
 import { updateKids } from '../npcs/kids.js';
@@ -862,6 +863,7 @@ export function buildOuest() {
       const l = new THREE.PointLight(0xffc870, 0.6, 10);
       l.position.set(ox + x, 3.6, oz + z);
       scene.add(l);
+      roomLight(l);
       const lb = new THREE.Mesh(
         gc('lant', () => new THREE.SphereGeometry(0.12, 8, 6)),
         emit(0xffc870),

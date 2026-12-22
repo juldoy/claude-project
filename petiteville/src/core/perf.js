@@ -5,6 +5,7 @@
    (et on saute leurs matrices). Rien ne change pour la logique du jeu : `visible` est remis tout de suite. */
 import * as THREE from 'three';
 import { renderer, scene } from './engine.js';
+import { BATCHED } from './batch.js';
 
 let tmpBox, tmpV, tmpQ;
 let bounds; /* WeakMap : objet → { lx, ly, lz (centre en repère local), r (rayon), s (échelle) } */
@@ -62,12 +63,14 @@ function hideFar(cam, dist, xMax) {
   /* on remesure ~60 objets par image, tour complet en ~3 s (les lieux qui changent restent justes) */
   for (let k = 0; k < 60 && n; k++) {
     refreshI = (refreshI + 1) % n;
-    measure(ch[refreshI]);
+    const o = ch[refreshI];
+    if (o.layers.mask !== BATCHED || o.children.length) measure(o);
   }
   const cp = cam.position;
   for (let i = 0; i < n; i++) {
     const o = ch[i];
-    if (!o.visible) continue;
+    /* original regroupé (calque 31, sans enfants) : jamais dessiné, rien à mesurer */
+    if (!o.visible || (o.layers.mask === BATCHED && !o.children.length)) continue;
     let b = bounds.get(o);
     if (b === undefined) {
       measure(o);
@@ -90,7 +93,8 @@ function hideFar(cam, dist, xMax) {
   }
 }
 
-/* matrices : on saute les objets masqués par hideFar (recalculées dès qu'ils redeviennent visibles) */
+/* matrices : on saute les objets masqués par hideFar (recalculées dès qu'ils redeviennent visibles)
+   et les originaux regroupés immobiles (batch.js les sort du lot, avant le rendu, dès qu'ils bougent) */
 function updateVisibleMatrices(force) {
   if (this.matrixAutoUpdate) this.updateMatrix();
   if (this.matrixWorldNeedsUpdate || force) {
@@ -101,22 +105,45 @@ function updateVisibleMatrices(force) {
   const ch = this.children;
   for (let i = 0, n = ch.length; i < n; i++) {
     const c = ch[i];
+    if (c.layers.mask === BATCHED && c.children.length === 0) continue;
     if (c.visible && (c.matrixWorldAutoUpdate === true || force === true)) c.updateMatrixWorld(force);
   }
 }
 
-/* rendu de la scène depuis `cam` sans ce qui est au-delà de `dist` (par défaut : fin du brouillard) */
+/* rendu de la scène depuis `cam` sans ce qui est au-delà de `dist` (par défaut : fin du brouillard).
+   Rendu secondaire (écran en direct, `renderer.getRenderTarget()` non nul) : la carte d'ombres de l'image principale
+   est réutilisée (avant : toutes les ombres redessinées à chaque rafraîchissement d'un écran = saccade). */
 export function renderNear(cam, dist, xMax = Infinity) {
   const D = dist ?? (scene.fog ? scene.fog.far : cam.far) + 4;
   hideFar(cam, D, xMax);
-  const upd = scene.updateMatrixWorld;
+  const upd = scene.updateMatrixWorld,
+    sm = renderer.shadowMap,
+    au = sm.autoUpdate;
   scene.updateMatrixWorld = updateVisibleMatrices;
+  if (renderer.getRenderTarget()) sm.autoUpdate = false;
   try {
     renderer.render(scene, cam);
   } finally {
+    sm.autoUpdate = au;
     scene.updateMatrixWorld = upd;
     for (const o of hidden) o.visible = true;
     hidden = [];
+  }
+}
+
+/* ---------- Lampes d'intérieur ----------
+   Chaque lampe ponctuelle de la scène est calculée pour chaque pixel de toute la ville, même à 1 km.
+   Les lampes des intérieurs ne sont donc allumées (visibles) que quand on est à moins de `r` mètres.
+   (Changer le nombre de lampes recompile les shaders : ça arrive en entrant/sortant, pendant le fondu au noir.) */
+const ROOM = [];
+export function roomLight(l, r = 40) {
+  l.visible = false;
+  ROOM.push({ l, r });
+}
+export function updateRoomLights(p) {
+  for (const { l, r } of ROOM) {
+    const on = Math.abs(l.position.x - p.x) < r && Math.abs(l.position.z - p.z) < r;
+    if (l.visible !== on) l.visible = on;
   }
 }
 

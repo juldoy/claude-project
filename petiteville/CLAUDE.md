@@ -190,12 +190,37 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   `adaptRes()` baisse la résolution (jusqu'à 1×) si < 45 images/s pendant 2 s, la remonte quand c'est fluide.
   Grand écran : au plus ~2,4 M pixels dessinés (MacBook Retina plein écran : 5 M avant).
 - **Regroupement** (`core/batch.js`, `updateBatches()` dans `loop()`) : 2 s après le départ, les petits meshes opaques
-  immobiles (BoxGeometry & co, ≤ 400 sommets, sans `userData`) sont fusionnés par matériau et case de 50 m ; les
+  immobiles (≤ 1 200 sommets, sans `userData`) sont fusionnés par case de 100 m (couleur/rugosité/métal dans les sommets) ; les
   originaux restent dans la scène sur le calque 31 (non dessinés). Un original qui bouge, change de matériau/géométrie,
   est masqué ou retiré (lui ou un groupe parent) sort du lot pour toujours. Donc : pour animer un objet, changer sa
   position/rotation/échelle/visible (détecté) ; ne pas modifier `o.matrix` à la main ni les sommets d'une petite géométrie
   partagée sans `needsUpdate`. Un objet qui doit rester à part : lui mettre une clé dans `userData`.
   Le harnais : créer des meshes consomme `Math.random` (uuid) → les PNJ au hasard diffèrent du journal d'avant.
+
+## Performance : règles pour la suite (cible : iPad 9e gén. / iPhone, Safari)
+
+Profil du 22 déc. 2026 (avant → après la PR « fluide sur iPad ») : 1 200 → 800 appels de dessin/image au centre-ville
+(dont ~300 pour les ombres), ~1 M triangles, JS 4 à 11 ms/image sur ordinateur (×2 à ×3 sur iPad).
+Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pixels × matériaux PBR (GPU).
+
+- **Matériaux** : toujours `M(couleur, rugosité, métal)` (mis en cache), jamais `new MeshStandardMaterial` pour un
+  objet fixe simple. `batch.js` regroupe par case de 100 m tous les petits objets immobiles (≤ 1 200 sommets) dont le
+  matériau ne diffère que par la couleur, la rugosité ou le métal (copiés dans les sommets). Ce qui casse le regroupement :
+  une clé dans `userData`, une texture unique (étiquettes `label`), la transparence, un multi-matériau, un objet animé
+  ou dans un groupe qui bouge. Animer un matériau partagé (couleur, émissif) fait sortir tous ses objets du lot.
+- **Lampes** : aucune `PointLight`/`SpotLight` permanente dans la scène (chaque lampe est calculée pour chaque pixel
+  de toute la ville). Lampe d'intérieur : `roomLight(l)` (perf.js, allumée seulement à proximité). Effet de flash :
+  teinter la lumière d'ambiance (voir feux d'artifice, `FW` dans islands.js). Ajouter/retirer une lampe recompile
+  tous les shaders (saccade de 1 à 2 s sur iPhone).
+- **Ombres** : `castShadow` seulement pour ce qui dépasse ~0,5 m ; pas d'ombre pour les petits détails, vêtements, cheveux.
+- **Écrans en direct** (télé, jumbotron, aréna) : `renderNear` en rendu secondaire réutilise la carte d'ombres (pas de 2e
+  passe d'ombres) ; rafraîchir au plus toutes les 0,15 s, jamais à chaque image.
+- **Géométries** : réutiliser (`gc(clé, () => geo)`) ; sphères/cylindres avec peu de segments pour les petits objets
+  (au-delà de 1 200 sommets, un objet n'est plus regroupé).
+- **`update`** : une fonction `updateXxx` doit sortir tout de suite quand le joueur est loin (test de distance simple) ;
+  pas de `scene.traverse`, `getObjectByName` ni allocation (`new Vector3`) à chaque image.
+- **Mesurer** : scripts de profil headless (renderer.info, nombre d'appels principal/ombres, profil CPU CDP) ;
+  comparer les captures avant/après (les regroupements doivent donner une image identique).
 
 ## Standards de code (à respecter)
 

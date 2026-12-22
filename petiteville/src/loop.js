@@ -6,7 +6,7 @@ import { PEOPLE, walkAnim } from './characters.js';
 import { running, tackleT } from './combat.js';
 import { jx, jy, keys } from './controls.js';
 import { $, PI, camera, renderer, scene, sky, sun } from './core/engine.js';
-import { adaptRes, renderNear } from './core/perf.js';
+import { adaptRes, renderNear, updateRoomLights } from './core/perf.js';
 import { updateBatches } from './core/batch.js';
 import { colliders, rnd } from './core/textures.js';
 import { songMenu } from './music.js';
@@ -1113,6 +1113,7 @@ export function loop() {
   update(dt);
   updateBatches();
   adaptRes();
+  updateRoomLights(PV.player.position);
   updateBody(PV.player);
   updateNpcBodies(PEOPLE, camera.position);
   renderNear(camera, undefined, PV.inside < 0 ? 900 : Infinity);
