@@ -775,11 +775,11 @@ export function update(dt) {
     } else walkAnim(g, 0, 0);
     if (waving) {
       if (n.mode !== 'sit') g.rotation.y = Math.atan2(dxp, dzp);
-      /* salut naturel : bras à hauteur d'épaule, un peu vers l'avant, coude plié,
+      /* salut naturel : coude un peu sous l'épaule, un peu vers l'avant, coude plié,
          avant-bras vertical et main qui oscille de gauche à droite (pas un bras tendu) */
-      A[1].rotation.set(-0.3, 0, 1.25);
+      A[1].rotation.set(-0.3, 0, 0.95);
       const fo = A[1].userData.fore;
-      if (fo) fo.rotation.set(0, 0, 1.75 + Math.sin(PV.t * 9) * 0.4);
+      if (fo) fo.rotation.set(0, 0, 2.2 + Math.sin(PV.t * 9) * 0.3);
     }
     if (n.shove) {
       const sv = n.shove;
