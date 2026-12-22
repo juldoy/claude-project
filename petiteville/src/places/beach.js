@@ -8,6 +8,7 @@ import { npcs, poles, spots } from './city.js';
 import { fade } from './doors.js';
 import { hotelLift } from './hotel.js';
 import { buildAphrodite, buildPartyIsland } from './islands.js';
+import { buildParadise } from './paradise.js';
 import { buildMiniPutt } from './minigolf.js';
 import { dust, setFx } from '../player/eat.js';
 import { endEmote, launchFireworks, startEmote } from '../player/emotes.js';
@@ -502,6 +503,7 @@ export function buildBeach(still) {
     }
     buildAphrodite(sandT, still);
     buildPartyIsland(sandT, still);
+    buildParadise(sandT, still);
     buildParty(still);
     buildMiniPutt(still);
     for (const [x, z, c] of [
