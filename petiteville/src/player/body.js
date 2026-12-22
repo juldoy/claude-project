@@ -213,15 +213,77 @@ function shapeGeo(g0, src, shape) {
       P.setZ(i, z0 + (P.getZ(i) - z0) * (1 + kz * t));
     }
   };
+  /* lissage de Taubin pondéré (sommets soudés) : efface le relief sculpté trop marqué du modèle (abdos, veines) */
+  const relax = (mask, iters) => {
+    const key = new Int32Array(P.count),
+      kmap = new Map();
+    let nk = 0;
+    for (let v = 0; v < P.count; v++) {
+      const k = P.getX(v).toFixed(4) + ',' + P.getY(v).toFixed(4) + ',' + P.getZ(v).toFixed(4);
+      let id = kmap.get(k);
+      if (id === undefined) kmap.set(k, (id = nk++));
+      key[v] = id;
+    }
+    const pos = new Float32Array(nk * 3),
+      wt = new Float32Array(nk),
+      nb = Array.from({ length: nk }, () => new Set()),
+      I = g.index;
+    for (let v = 0; v < P.count; v++) {
+      const k = key[v];
+      pos[k * 3] = P.getX(v);
+      pos[k * 3 + 1] = P.getY(v);
+      pos[k * 3 + 2] = P.getZ(v);
+      wt[k] = Math.max(wt[k], mask(v));
+    }
+    for (let t = 0; t < I.count; t += 3)
+      for (let e = 0; e < 3; e++) {
+        const a = key[I.getX(t + e)],
+          b = key[I.getX(t + ((e + 1) % 3))];
+        nb[a].add(b);
+        nb[b].add(a);
+      }
+    for (let it = 0; it < iters * 2; it++) {
+      const lam = it % 2 ? -0.53 : 0.5,
+        np = pos.slice();
+      for (let k = 0; k < nk; k++) {
+        if (!wt[k] || !nb[k].size) continue;
+        const f = lam * wt[k];
+        for (let c = 0; c < 3; c++) {
+          let m = 0;
+          for (const j of nb[k]) m += pos[j * 3 + c];
+          np[k * 3 + c] += (m / nb[k].size - pos[k * 3 + c]) * f;
+        }
+      }
+      pos.set(np);
+    }
+    for (let v = 0; v < P.count; v++) {
+      const k = key[v] * 3;
+      P.setXYZ(v, pos[k], pos[k + 1], pos[k + 2]);
+    }
+  };
   if (shape === 'toned' || shape === 'athletic') {
+    /* torse et bras moins « culturiste » (plus naturel torse nu) */
+    const soft = weights([
+      'spine_01',
+      'spine_02',
+      'spine_03',
+      'pelvis',
+      'clavicle_l',
+      'clavicle_r',
+      'upperarm_l',
+      'upperarm_r',
+      'lowerarm_l',
+      'lowerarm_r',
+    ]);
+    relax(soft, P.count > 6000 ? 6 : 3);
     inflate(
       {
         spine_03: 0.011,
         spine_02: 0.007,
-        clavicle_l: 0.012,
-        clavicle_r: 0.012,
-        upperarm_l: 0.009,
-        upperarm_r: 0.009,
+        clavicle_l: 0.007 /* épaules : plus fort faisait des bosses aux trapèzes */,
+        clavicle_r: 0.007,
+        upperarm_l: 0.008,
+        upperarm_r: 0.008,
         lowerarm_l: 0.005,
         lowerarm_r: 0.005,
         neck_01: 0.004,
@@ -587,8 +649,8 @@ export function dressBody(p, L, lite = false) {
       map: src0.map,
       normalMap: src0.normalMap,
       normalScale: new THREE.Vector2(1, 1).multiplyScalar(
-        { toned: 0.8, athletic: 0.6 }[shape] || 0.35,
-      ) /* relief des muscles */,
+        L.fem ? 0.35 : { toned: 0.32, athletic: 0.25 }[shape] || 0.3,
+      ) /* relief des muscles, doux */,
       roughness: lite ? 0.5 : 0.42,
       metalness: 0,
       emissive: new THREE.Color(0x1a0804),
