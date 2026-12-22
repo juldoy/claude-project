@@ -149,9 +149,9 @@ function dominant(SI, SW, v) {
    l'extérieur de `off` m. Même squelette que le corps. */
 /* silhouettes : copie du corps déformée une seule fois par modèle et par forme (partagée entre PNJ) ;
    les coques de vêtements suivent (cache par géométrie). Le déplacement est pondéré par les poids de peau des os
-   concernés, donc continu d'une zone à l'autre. Adultes par défaut (characters.js) : 'athletic' (hommes : torse,
+   concernés, donc continu d'une zone à l'autre. Adultes par défaut (characters.js) : hommes selon la carrure 'muscled' (musclé), 'athletic' (torse,
    épaules et bras un peu plus pleins, taille affinée) et 'curvy' (femmes : sablier, poitrine, taille marquée,
-   hanches et fessiers arrondis). 'toned' : version plus musclée (île Paradis). */
+   hanches et fessiers arrondis). 'natural' : homme ordinaire (relief effacé, bras moins gros). */
 const HIP_K = { curvy: [1.08, 1.06] }; /* élargissement des hanches (x, z) : jupe et robe suivent */
 let SHAPES = null;
 function shapeGeo(g0, src, shape) {
@@ -261,7 +261,7 @@ function shapeGeo(g0, src, shape) {
       P.setXYZ(v, pos[k], pos[k + 1], pos[k + 2]);
     }
   };
-  if (shape === 'toned' || shape === 'athletic') {
+  if (shape === 'toned' || shape === 'athletic' || shape === 'natural' || shape === 'muscled') {
     /* torse et bras moins « culturiste » (plus naturel torse nu) */
     const soft = weights([
       'spine_01',
@@ -275,23 +275,37 @@ function shapeGeo(g0, src, shape) {
       'lowerarm_l',
       'lowerarm_r',
     ]);
-    relax(soft, P.count > 6000 ? 6 : 3);
-    inflate(
-      {
-        spine_03: 0.011,
-        spine_02: 0.007,
-        clavicle_l: 0.007 /* épaules : plus fort faisait des bosses aux trapèzes */,
-        clavicle_r: 0.007,
-        upperarm_l: 0.008,
-        upperarm_r: 0.008,
-        lowerarm_l: 0.005,
-        lowerarm_r: 0.005,
-        neck_01: 0.004,
-        thigh_l: 0.004,
-        thigh_r: 0.004,
-      },
-      shape === 'athletic' ? 0.75 : 1,
-    );
+    const nat = shape === 'natural';
+    relax(soft, (P.count > 6000 ? 6 : 3) * (nat ? 2 : shape === 'muscled' ? 0.5 : 1));
+    /* normal : pas de gonflement, torse et bras un peu moins volumineux que le modèle de base */
+    if (nat)
+      inflate({
+        spine_03: -0.006,
+        spine_02: -0.003,
+        clavicle_l: -0.005,
+        clavicle_r: -0.005,
+        upperarm_l: -0.007,
+        upperarm_r: -0.007,
+        lowerarm_l: -0.004,
+        lowerarm_r: -0.004,
+      });
+    else
+      inflate(
+        {
+          spine_03: 0.011,
+          spine_02: 0.007,
+          clavicle_l: 0.007 /* épaules : plus fort faisait des bosses aux trapèzes */,
+          clavicle_r: 0.007,
+          upperarm_l: 0.008,
+          upperarm_r: 0.008,
+          lowerarm_l: 0.005,
+          lowerarm_r: 0.005,
+          neck_01: 0.004,
+          thigh_l: 0.004,
+          thigh_r: 0.004,
+        },
+        { athletic: 1, muscled: 1.6 }[shape] || 1,
+      );
     /* athlétique : taille légèrement affinée (torse en V) */
     if (shape === 'athletic') sculpt([[0.6, 0.035, -0.04, -0.05, -0.02]]);
   } else {
@@ -628,7 +642,10 @@ export function dressBody(p, L, lite = false) {
   const root = cloneSkinned(src.scene),
     k = 1.545 / src.mouth.y; /* bouche à la hauteur de celle du personnage procédural (IK de manger/boire) */
   /* carrure : le corps entier un peu plus mince ou plus large */
-  const W = { thin: 0.9, avg: 0.94, fit: 0.97, big: 1.06, muscle: 1.03 }[L.build] || 1;
+  const W =
+    (L.fem
+      ? { thin: 0.9, avg: 0.94, fit: 0.97, big: 1.06, muscle: 1.03 }
+      : { thin: 0.9, avg: 0.95, fit: 1, big: 1.06, muscle: 1.07 })[L.build] || 1;
   root.scale.set(k * W, k, k * W);
   root.userData.skinBody = true;
   const bodies = [];
@@ -653,7 +670,7 @@ export function dressBody(p, L, lite = false) {
       map: src0.map,
       normalMap: src0.normalMap,
       normalScale: new THREE.Vector2(1, 1).multiplyScalar(
-        L.fem ? 0.35 : { toned: 0.32, athletic: 0.25 }[shape] || 0.3,
+        L.fem ? 0.35 : { toned: 0.32, athletic: 0.25, natural: 0.12, muscled: 0.5 }[shape] || 0.3,
       ) /* relief des muscles, doux */,
       roughness: lite ? 0.5 : 0.42,
       metalness: 0,
@@ -728,18 +745,19 @@ export function dressBody(p, L, lite = false) {
       );
     }
     if (!skirt) {
-      const low = swim ? (L.fem ? 1 : 0.4) : 0.06;
+      const low = swim ? (L.fem ? 1 : 0.4) : 0.06,
+        hi = HIP + (swim ? 0.125 : 0.1); /* maillot : couvre la bande sombre peinte sur la texture */
       if (low < 1)
         add(
           clothShell(
             b,
             src.names,
-            (n, y) => LEGS_B.test(n) && hy(y) < HIP + 0.1 && hy(y) > low,
+            (n, y) => LEGS_B.test(n) && hy(y) < hi && hy(y) > low,
             0.028,
             pantsC,
             0.8,
             SMOOTH.pants,
-            'pants' + low,
+            'pants' + low + hi,
           ),
           'pants',
         );
