@@ -219,16 +219,18 @@ export async function run(
     await key('KeyD', false);
     await frames(10);
     log.push(await snap('tourne'));
-    // capture best-effort : sur certains runners sans GPU, le compositeur ne rend jamais d'image (ce n'est pas une erreur du jeu)
+    // capture best-effort : sur les runners GitHub, le compositeur ne rend jamais d'image (timeout) → sautée en CI
     lap('départ + marche');
-    if (shot)
+    if (shot && !process.env.CI)
       await page
         .screenshot({ path: shot, timeout: 8000 })
         .catch(e => console.warn('Capture impossible :', e.message.split('\n')[0]));
     lap('capture');
     await click('#emap');
+    lap('carte (ouverture)');
     await frames(2);
     log.push(await snap('carte'));
+    lap('carte (images)');
     await click('#mcl');
     await frames(2);
   }
