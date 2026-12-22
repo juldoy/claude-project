@@ -692,11 +692,13 @@ export function dressBody(p, L, lite = false) {
     bone = n => bones[src.names.indexOf(n)];
   /* peau « réaliste chaude » (choix de Jul) : satinée, léger reflet et lueur chaude */
   const src0 = b0.material,
+    topless = !!L.topless && !!L.fem,
     skinMat = new (lite ? THREE.MeshStandardMaterial : THREE.MeshPhysicalMaterial)({
       name: src0.name,
       color: L.skin,
-      map: src0.map,
-      normalMap: src0.normalMap,
+      /* topless : pas de texture (sinon maillot peint sur le modèle Quaternius) */
+      map: topless ? null : src0.map,
+      normalMap: topless ? null : src0.normalMap,
       normalScale: new THREE.Vector2(1, 1).multiplyScalar(
         L.fem ? 0.35 : { toned: 0.32, athletic: 0.25, natural: 0.12, muscled: 0.5 }[shape] || 0.3,
       ) /* relief des muscles, doux */,
@@ -775,7 +777,7 @@ export function dressBody(p, L, lite = false) {
     }
     if (!skirt) {
       /* pantalon jusque dans la chaussure : sinon les longs triangles de la cheville (modèle allégé) sont exclus → fente */
-      const low = swim ? (L.fem ? 0.48 : 0.4) : 0.03, // bas de maillot aussi pour les femmes
+      const low = swim ? (L.fem ? 0.48 : 0.4) : 0.03, /* femmes : bas de maillot (plus la texture seule) */
         hi = HIP + (swim ? 0.125 : 0.1);
       if (low < 1)
         add(
