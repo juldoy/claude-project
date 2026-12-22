@@ -14,7 +14,7 @@ import { baseY, endEmote } from '../player/emotes.js';
 import { setPose, standUp } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
 import { closeMenu } from '../ui/menus.js';
-import { propPole } from '../world/props.js';
+import { propPole, propSign } from '../world/props.js';
 
 export let _rv, _rq, _ro;
 
@@ -789,7 +789,8 @@ export function buildFantasia() {
     {
       const l = label('GRANDE ROUE', '#1565c0', '#ffffff', 4.4, 0.8);
       l.position.set(C.x + 7.5, 3, C.z + 2);
-      box(0.12, 2.6, 0.12, 0x5d4037, C.x + 7.5, 0, C.z + 1.9);
+      const p = box(0.12, 2.6, 0.12, 0x5d4037, C.x + 7.5, 0, C.z + 1.9);
+      propSign([l, p], [p]);
     }
     const W = { wheel, gons, a: 0, R: Rr, C, lights };
     PARK.wheel = W;
@@ -950,7 +951,8 @@ export function buildFantasia() {
     {
       const l = label(name, '#' + col.toString(16).padStart(6, '0'), '#ffffff', 5, 0.8);
       l.position.set(x, 2.6, z + 4.2);
-      box(0.12, 2.2, 0.12, 0x5d4037, x, 0, z + 4.1);
+      const p = box(0.12, 2.2, 0.12, 0x5d4037, x, 0, z + 4.1);
+      propSign([l, p], [p]);
     }
     const Tw = { car, seats, ph: 0, cyc, prof, x, z, H, name, last: 0 };
     PARK.towers.push(Tw);
@@ -1056,7 +1058,8 @@ export function buildFantasia() {
     {
       const l = label('CHAISES VOLANTES', '#1565c0', '#ffeb3b', 5, 0.8);
       l.position.set(C.x, 2.6, C.z + 6.6);
-      box(0.12, 2.2, 0.12, 0x5d4037, C.x, 0, C.z + 6.5);
+      const p = box(0.12, 2.2, 0.12, 0x5d4037, C.x, 0, C.z + 6.5);
+      propSign([l, p], [p]);
     }
     spots.push({
       x: C.x,

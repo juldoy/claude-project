@@ -5,6 +5,7 @@ import { SKINS, gc, person, walkAnim } from '../characters.js';
 import { jx, keys } from '../controls.js';
 import { $, PI, scene } from '../core/engine.js';
 import { M, T, TM, box, label, speck, tex } from '../core/textures.js';
+import { propSign } from '../world/props.js';
 import { panel } from './casino.js';
 import { spots } from './city.js';
 import { endEmote } from '../player/emotes.js';
@@ -118,7 +119,8 @@ export function buildPuttHoles(holes, y = 0) {
     const sg = label('TROU ' + (k + 1) + ' · PAR ' + H.par, '#1b5e20', '#fff', 1.6, 0.35);
     sg.position.set(cx + ex, y + 0.75, cz + H.tee[1]);
     sg.rotation.y = -0.6;
-    box(0.06, 0.6, 0.06, 0x5d4037, cx + ex, y, cz + H.tee[1] - 0.05);
+    const sp = box(0.06, 0.6, 0.06, 0x5d4037, cx + ex, y, cz + H.tee[1] - 0.05);
+    if (!y) propSign([sg, sp], [sp], 0.03);
     if (H.mill) {
       const g = new THREE.Group();
       g.position.set(cx, y, cz - 0.25);

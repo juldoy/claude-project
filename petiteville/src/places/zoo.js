@@ -11,7 +11,7 @@ import { hold } from '../player/eat.js';
 import { setPose } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
 import { closeMenu } from '../ui/menus.js';
-import { addProp } from '../world/props.js';
+import { addProp, propSign } from '../world/props.js';
 
 /* ---------- ZOO ---------- */
 export const zoo = {
@@ -567,7 +567,8 @@ export function zSign(t, x, z, ry, bg = '#33402f') {
   const l = label(t, bg, '#fff', 3.2, 0.6);
   l.position.set(x, 1.9, z);
   l.rotation.y = ry;
-  box(0.1, 1.6, 0.1, 0x5d4037, x, 0, z, { shadow: false });
+  const p = box(0.1, 1.6, 0.1, 0x5d4037, x, 0, z, { shadow: false });
+  propSign([l, p], [p], 0.06);
 }
 export function zSplash(x, y, z, n = 26) {
   for (let k = 0; k < n; k++) {

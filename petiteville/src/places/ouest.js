@@ -30,7 +30,7 @@ import { BARN, danceMenu, endEmote, startEmote } from '../player/emotes.js';
 import { setPose } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
 import { openMenu } from '../ui/menus.js';
-import { addProp } from '../world/props.js';
+import { addProp, propSign } from '../world/props.js';
 
 export function buildOuest() {
   const cw = PV.curWhere;
@@ -58,8 +58,9 @@ export function buildOuest() {
     const l = label('FERME ← 2 km · ÉCOLE', '#2e7d32', '#ffffff', 5, 0.8);
     l.position.set(-74, 2.6, -6.5);
     l.rotation.y = PI / 2;
-    box(0.12, 2.2, 0.12, 0x5d4037, -74, 0, -7.6);
-    box(0.12, 2.2, 0.12, 0x5d4037, -74, 0, -5.4);
+    const p1 = box(0.12, 2.2, 0.12, 0x5d4037, -74, 0, -7.6);
+    const p2 = box(0.12, 2.2, 0.12, 0x5d4037, -74, 0, -5.4);
+    propSign([l, p1, p2], [p1, p2]);
   }
   /* clôtures de bois retirées près du parc aquatique (demande de Jul) ; il en reste plus loin à l'ouest */
   fenceLine(-372, -4.6, -560, -4.6, 0x8d6e4a);
@@ -375,8 +376,9 @@ export function buildOuest() {
       const l = label('COUR DE RÉCRÉ', '#e65100', '#ffffff', 3.6, 0.7);
       l.position.set(X + 3, 2.4, Z - 10.2);
       l.rotation.y = PI;
-      box(0.1, 2, 0.1, 0x5d4037, X + 1.4, 0, Z - 10.2);
-      box(0.1, 2, 0.1, 0x5d4037, X + 4.6, 0, Z - 10.2);
+      const p1 = box(0.1, 2, 0.1, 0x5d4037, X + 1.4, 0, Z - 10.2);
+      const p2 = box(0.1, 2, 0.1, 0x5d4037, X + 4.6, 0, Z - 10.2);
+      propSign([l, p1, p2], [p1, p2]);
     }
     const sx = X - 5,
       sz = Z + 6;
@@ -986,7 +988,8 @@ export function buildOuest() {
     {
       const l = label('MAÏS', '#33691e', '#fff', 2, 0.6);
       l.position.set(-318 + DX, 1.6, 0.4);
-      box(0.1, 1.4, 0.1, 0x5d4037, -318 + DX, 0, 0.4);
+      const p = box(0.1, 1.4, 0.1, 0x5d4037, -318 + DX, 0, 0.4);
+      propSign([l, p], [p], 0.05);
     }
     for (let k = 0; k < 10; k++) addLoose('pumpkin', -312 + DX + (k % 5) * 1.2, 4 + Math.floor(k / 5) * 1.6);
     box(7, 0.02, 4, 0x5d4037, -309.6 + DX, 0, 4.8, { shadow: false });

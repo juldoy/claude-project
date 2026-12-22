@@ -4,6 +4,7 @@ import { kaching, noise } from '../audio.js';
 import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, blob, box, chrome, colliders, label } from '../core/textures.js';
+import { propSign } from '../world/props.js';
 import { gymFx, insideAnims, parkFx } from './buildings.js';
 import { spots } from './city.js';
 import { crumbs } from '../player/eat.js';
@@ -34,7 +35,8 @@ export function buildPark() {
     const l = label('PARC DES ÉRABLES', '#2e7d32', '#fff', 4.4, 0.8);
     l.position.set(X - W / 2 - 0.2, 2.3, Z - 6);
     l.rotation.y = -PI / 2;
-    for (const dz of [-2, 2]) box(0.15, 1.9, 0.15, 0x5d4037, X - W / 2 - 0.25, 0, Z - 6 + dz);
+    const ps = [-2, 2].map(dz => box(0.15, 1.9, 0.15, 0x5d4037, X - W / 2 - 0.25, 0, Z - 6 + dz));
+    propSign([l, ...ps], ps);
   }
   /* fontaine */
   {
