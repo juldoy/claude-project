@@ -233,9 +233,10 @@ function buildFacade(g, w, d) {
       }
   /* entrée principale : portes coulissantes vitrées et marquise */
   const F = d / 2;
-  box(4.4, 3, 0.14, 0x37474f, 0, 0, F + 0.04, P);
-  for (const x of [-1.05, 1.05]) box(2, 2.75, 0.06, 0, x, 0.05, F + 0.13, { ...P, mat: glassMat });
-  box(0.08, 2.8, 0.1, 0x90a4ae, 0, 0, F + 0.15, P);
+  /* cadre et vitres bien devant le socle (face à F + 0,15) : avant, la vitre était à 1 cm du socle et scintillait */
+  box(4.4, 3, 0.2, 0x37474f, 0, 0, F + 0.08, P);
+  for (const x of [-1.05, 1.05]) box(2, 2.75, 0.04, 0, x, 0.05, F + 0.21, { ...P, mat: glassMat });
+  box(0.08, 2.8, 0.06, 0x90a4ae, 0, 0, F + 0.255, P);
   box(8, 0.32, 3.6, 0xeceff1, 0, 3.15, F + 1.8, P);
   box(8.1, 0.1, 3.7, 0x1565c0, 0, 3.08, F + 1.8, { ...P, shadow: false });
   for (const x of [-3.7, 3.7]) box(0.22, 3.15, 0.22, 0xeceff1, x, 0, F + 3.4, P);
@@ -246,19 +247,21 @@ function buildFacade(g, w, d) {
   /* grande enseigne et croix rouges en haut */
   {
     const l = label('HÔPITAL DE PETITEVILLE', '#ffffff', '#1565c0', 11, 1.3, g);
-    l.position.set(0, 10.3, F + 0.03);
+    l.position.set(0, 10.3, F + 0.08);
   }
   for (const x of [-8.6, 8.6]) {
     box(1.6, 1.6, 0.1, 0xffffff, x, 9.55, F + 0.04, P);
-    box(1.2, 0.36, 0.12, 0, x, 10.17, F + 0.06, { ...P, mat: emit(0xe53935), shadow: false });
-    box(0.36, 1.2, 0.12, 0, x, 9.75, F + 0.06, { ...P, mat: emit(0xe53935), shadow: false });
+    box(1.2, 0.36, 0.12, 0, x, 10.17, F + 0.12, { ...P, mat: emit(0xe53935), shadow: false });
+    box(0.36, 1.2, 0.12, 0, x, 9.75, F + 0.12, { ...P, mat: emit(0xe53935), shadow: false });
   }
   /* côté est (local x = -w/2) : entrée des ambulances, enseigne URGENCE */
-  box(0.14, 2.9, 3.4, 0x37474f, -w / 2 - 0.04, 0, -1.5, P);
-  for (const z of [-2.35, -0.65]) box(0.06, 2.7, 1.6, 0, -w / 2 - 0.12, 0.05, z, { ...P, mat: glassMat });
+  /* entrée des ambulances : la vitre était exactement dans la face du socle (scintillement) */
+  box(0.2, 2.9, 3.4, 0x37474f, -w / 2 - 0.08, 0, -1.5, P);
+  for (const z of [-2.35, -0.65]) box(0.04, 2.7, 1.6, 0, -w / 2 - 0.21, 0.05, z, { ...P, mat: glassMat });
+  box(0.06, 2.8, 0.08, 0x90a4ae, -w / 2 - 0.255, 0, -1.5, P);
   {
     const l = label('URGENCE', '#c62828', '#ffffff', 4.2, 0.9, g);
-    l.position.set(-w / 2 - 0.16, 3.4, -1.5);
+    l.position.set(-w / 2 - 0.3, 3.4, -1.5);
     l.rotation.y = -PI / 2;
   }
   /* toit : appareils de ventilation et cabanon d'ascenseur */
@@ -275,16 +278,22 @@ function buildGrounds() {
   const cm = TM(T.concrete(), 'cc'),
     { x: bx, z: bz } = HOSP.bay;
   /* parvis devant l'entrée et allée */
-  box(14, 0.03, 6, 0, -67, 0, 10, { mat: cm, ts: 3, shadow: false });
+  /* parvis en 3 morceaux autour de la dalle de la porte (pas de surfaces superposées) */
+  for (const [x, w, z, d] of [
+    [-71.1, 5.8, 10, 6],
+    [-62.9, 5.8, 10, 6],
+    [-67, 2.4, 8.45, 2.9],
+  ])
+    box(w, 0.03, d, 0, x, 0, z, { mat: cm, ts: 3, shadow: false });
   /* aire des ambulances : asphalte, lignes jaunes, marquise */
   const am = TM(T.asphalt(), 'asph', { roughness: 0.95 });
   box(9.2, 0.025, 21, 0, bx, 0, 17.5, { mat: am, ts: 4, shadow: false });
-  for (const sx of [-2.1, 2.1]) box(0.14, 0.01, 7.5, 0xf2cc3a, bx + sx, 0.05, bz, { shadow: false });
-  box(4.3, 0.01, 0.14, 0xf2cc3a, bx, 0.05, bz + 3.75, { shadow: false });
+  for (const sx of [-2.1, 2.1]) box(0.14, 0.01, 7.5, 0xf2cc3a, bx + sx, 0.07, bz, { shadow: false });
+  box(4.3, 0.01, 0.14, 0xf2cc3a, bx, 0.07, bz + 3.75, { shadow: false });
   {
     const l = label('AMBULANCES SEULEMENT', '#f2cc3a', '#1b1b1b', 3.6, 0.6);
     l.rotation.x = -PI / 2;
-    l.position.set(bx, 0.07, bz - 4.8);
+    l.position.set(bx, 0.1, bz - 4.8);
   }
   box(8.6, 0.3, 10.5, 0xeceff1, -47.6, 4.6, 19, {});
   box(8.7, 0.12, 10.6, 0xc62828, -47.6, 4.53, 19, { shadow: false });

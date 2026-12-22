@@ -174,7 +174,8 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     les arbres au hasard de `buildCity` évitent cette zone). 3 étages = 3 intérieurs reliés par `hpLift` (comme l'hôtel) :
     rez-de-chaussée (accueil, salle d'attente avec télé, distributrices, pharmacie, 3 boxes d'urgence, salle d'examen
     avec consultation animée `extra:'consult'`, vestiaire du personnel, boutique de cadeaux), `hospitalFloors.js` : 2e
-    (radiographie `xray`, IRM `mri` avec `CAMFN`, bloc opératoire + mini-jeu des instruments, labo) et 3e (pouponnière,
+    (radiographie `xray`, IRM `mri` avec `CAMFN`, bloc opératoire + mini-jeu des instruments, labo) et 3e (maternité dans
+    `hospitalMaternity.js` : bercer `hprock`, biberon `hpfeed`, couche `hpdiaper`, bain `hpbath`, pèse-bébé, salle de naissance animée ; pouponnière,
     chambres 301-302, poste des infirmières, cafétéria). Modèles partagés : `hpBed`, `hpMonitor` (bips près du moniteur),
     `hpChair`, `hpStaff`, `hpGlass` (vitre intérieure claire : `glassMat` paraît noire vue de haut).
     Ambulance conduisible (type `ambulance`, sirène) sous la marquise est : `userData.act` = missions d'appel d'urgence
