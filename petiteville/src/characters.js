@@ -97,7 +97,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
     (fem
       ? pick(['fit', 'avg', 'fit'])
       : pick(['muscle', 'fit', 'fit', 'avg', 'avg', 'thin'])); /* hommes : du musclé au normal */
-    const swim = !!o.swim,
+  const swim = !!o.swim,
     bikini = swim && fem && !!o.bikini,
     topless = swim && fem && !!o.topless;
   const top = o.greek
@@ -294,7 +294,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         [0, 0.91],
       ]),
       m: mx(0, 0, 0, bx * 0.98, 1, 0.68),
-            c: top === 'dress' || top === 'swimsuit' || bikini || topless ? shirt : pants,
+      c: top === 'dress' || top === 'swimsuit' || bikini || topless ? shirt : pants,
       role: top === 'dress' || top === 'swimsuit' || bikini || topless ? 'shirt' : 'pants',
     },
     {
@@ -360,7 +360,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       'mouth',
     ),
   ];
-    /* bikini : haut deux-pièces (bande sur la poitrine), ventre à découvert */
+  /* bikini : haut deux-pièces (bande sur la poitrine), ventre à découvert */
   if (bikini && !topless)
     body.push({
       g: lathe('bik3' + tk, [
