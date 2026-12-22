@@ -99,9 +99,10 @@ export function buildParadise(sandT, still) {
       y = H(hx, hz);
     palm(hx, hz - 2.1, 0.04, -PI / 2);
     palm(hx, hz + 2.1, 0.04, PI / 2);
+    /* toile en creux (demi-cylindre vers le bas), visible des deux côtés */
     const cloth = new THREE.Mesh(
-      gc('parHammock', () => new THREE.CylinderGeometry(0.55, 0.55, 2.6, 10, 1, true, PI / 2, PI)),
-      M(0xffb74d, 0.9),
+      gc('parHammock', () => new THREE.CylinderGeometry(0.55, 0.55, 2.6, 10, 1, true, -PI / 2, PI)),
+      new THREE.MeshStandardMaterial({ color: 0xffb74d, roughness: 0.9, side: THREE.DoubleSide }),
     );
     cloth.rotation.x = PI / 2;
     cloth.scale.set(1, 1, 0.45);
@@ -125,7 +126,9 @@ export function buildParadise(sandT, still) {
       where: -1,
       label: "S'étendre dans le hamac",
       act: () => {
-        setPose('lie', hx, hz + 1.0, 0, 'tan', [hx + 1.2, hz], y + 0.88);
+        /* dos au fond de la toile ; caméra de côté (les palmiers sont aux deux bouts) */
+        setPose('lie', hx, hz + 1.0, 0, 'tan', [hx + 1.2, hz], y + 0.84);
+        PV.camYaw = PI / 2;
         toast('Bercé par la brise...');
       },
     });
@@ -166,6 +169,27 @@ export function buildParadise(sandT, still) {
     const sg = label('BAR PARADIS', '#00838f', '#fff8e1', 2.6, 0.55, scene);
     sg.position.set(bx, y + 2.6, bz + 1.72);
     still(P(true), 'idle', bx, bz - 0.2, 0, { baseY: y });
+    /* clientes au comptoir, verre à la main */
+    for (const [dx, dz, r, drink] of [
+      [-1.7, 2.1, PI + 0.3, true],
+      [1.6, 2.1, PI - 0.3, true],
+      [2.7, 1.3, -PI / 2 - 0.4, false],
+      [-2.8, 1.5, PI / 2 + 0.3, true],
+    ]) {
+      const g = P(true),
+        x = bx + dx,
+        z = bz + dz;
+      if (drink) {
+        const c = new THREE.Mesh(
+          gc('parGlass', () => new THREE.CylinderGeometry(0.04, 0.03, 0.14, 8)),
+          M(0xffb74d, 0.2),
+        );
+        c.position.set(0, -0.31, 0.06);
+        g.userData.bottle = c;
+        g.userData.arms[1].userData.fore.add(c);
+      }
+      still(g, 'chat', x, z, r, { baseY: H(x, z) });
+    }
     spots.push({ x: bx, z: bz + 2.3, r: 1.5, where: -1, label: 'Commander au bar', act: () => openMenu('bar') });
   }
 
@@ -232,14 +256,38 @@ export function buildParadise(sandT, still) {
     still(P(k % 2 === 0), 'lie', x, z + 0.8, 0, { baseY: y + 0.04 });
   }
 
-  /* baigneurs dans le lagon */
-  for (let k = 0; k < 4; k++) {
-    const a = 0.9 + k * 0.55,
-      r = PAR.r + 2.5,
+  /* baigneurs dans le lagon, tout autour de l'île (sauf devant le quai, au nord) */
+  for (let k = 0; k < 12; k++) {
+    const a = 0.9 + k * 0.38 + (k > 7 ? 0.9 : 0),
+      r = PAR.r + 2.2 + (k % 3) * 1.6,
       x = X + Math.cos(a) * r,
       z = Z + Math.sin(a) * r;
-    still(P(k % 2 === 1), 'swim', x, z, a + PI / 2);
+    still(P(k % 2 === 1), 'swim', x, z, a + PI / 2 + (k % 2) * 0.8);
+    if (k % 4 === 0) {
+      const fl = new THREE.Mesh(
+        gc('parFloat', () => new THREE.TorusGeometry(0.7, 0.24, 8, 18)),
+        M([0xff4081, 0xffeb3b, 0x40c4ff][(k / 4) % 3], 0.4),
+      );
+      fl.rotation.x = PI / 2;
+      fl.position.set(x + 1.3, 0.15, z);
+      scene.add(fl);
+    }
   }
+  /* petits groupes debout dans l'eau jusqu'à la taille, qui jasent */
+  for (const [a, n] of [
+    [0.35, 2],
+    [2.9, 3],
+    [5.5, 2],
+  ])
+    for (let k = 0; k < n; k++) {
+      const aa = a + (k - (n - 1) / 2) * 0.05,
+        r = PAR.r + 1.6 + (k % 2) * 0.6,
+        x = X + Math.cos(aa) * r,
+        z = Z + Math.sin(aa) * r,
+        cx = X + Math.cos(a) * (PAR.r + 1.9),
+        cz = Z + Math.sin(a) * (PAR.r + 1.9);
+      still(P(k % 2 === 0), 'chat', x, z, Math.atan2(cx - x, cz - z), { baseY: -0.75 });
+    }
 
   /* rochers le long du rivage */
   for (const [a, s] of [
