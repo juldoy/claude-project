@@ -502,6 +502,70 @@ export function init() {
     ],
     deco: decoMixer,
   };
+  /* hôpital : ambulance (cabine basse + caisson carré, gyrophares, sirène) */
+  CARS.ambulance = {
+    n: 'Ambulance',
+    out: "Sortir de l'ambulance",
+    cam: { d: 9.5, h: 4.6, a: 3.6, ly: 1 },
+    max: 22,
+    acc: 10,
+    L: 5.6,
+    W: 2.1,
+    wr: 0.4,
+    wz: 1.85,
+    rad: 1.1,
+    mass: 1.4,
+    top: [
+      [2.8, 0.55],
+      [2.85, 1.0],
+      [2.6, 1.2],
+      [2.0, 1.25],
+      [1.95, 2.15],
+      [1.6, 2.15],
+      [1.55, 2.7],
+      [-2.75, 2.75],
+      [-2.8, 0.55],
+    ],
+    cab: [
+      [2.6, 1.18],
+      [2.05, 2.08],
+      [1.9, 2.1],
+      [1.9, 1.18],
+    ],
+    deco: decoAmbulance,
+  };
+}
+/* bandes rouges, croix, inscriptions, portes arrière vitrées et gyrophares de l'ambulance */
+function decoAmbulance(g, S, bodyMat, bx) {
+  const red = M(0xd32f2f, 0.45),
+    dk = M(0x263238, 0.6);
+  for (const sx of [-1, 1]) {
+    bx(0.02, 0.26, 5.2, red, sx * (S.W / 2 + 0.01), 1.05, -0.05);
+    bx(0.02, 0.08, 4.2, red, sx * (S.W / 2 + 0.01), 2.45, -0.6);
+    const l = label('AMBULANCE', '#ffffff', '#c62828', 2.6, 0.5, g);
+    l.position.set(sx * (S.W / 2 + 0.025), 1.75, -0.75);
+    l.rotation.y = (sx * PI) / 2;
+    /* croix rouge (deux bandes) */
+    bx(0.02, 0.62, 0.2, red, sx * (S.W / 2 + 0.02), 1.6, 1.05);
+    bx(0.02, 0.2, 0.62, red, sx * (S.W / 2 + 0.02), 1.81, 1.05);
+    /* fenêtre de la porte latérale */
+    bx(0.02, 0.45, 0.6, glassMat, sx * (S.W / 2 + 0.012), 2.05, -2.0);
+  }
+  /* arrière : deux portes vitrées, croix, marchepied */
+  for (const sx of [-0.48, 0.48]) bx(0.62, 0.55, 0.02, glassMat, sx, 1.95, -S.L / 2 - 0.02);
+  bx(0.03, 1.9, 0.03, dk, 0, 0.7, -S.L / 2 - 0.025);
+  bx(0.5, 0.16, 0.02, red, 0, 1.35, -S.L / 2 - 0.025);
+  bx(0.16, 0.5, 0.02, red, 0, 1.35, -S.L / 2 - 0.026);
+  bx(S.W - 0.2, 0.08, 0.35, dk, 0, 0.5, -S.L / 2 - 0.12);
+  /* calandre et mot inversé sur le capot (lisible dans un rétroviseur) */
+  bx(1.3, 0.3, 0.03, dk, 0, 0.75, S.L / 2 + 0.06);
+  /* gyrophares : rampe avant, coins arrière */
+  g.userData.flash = [
+    bx(0.42, 0.16, 0.26, emit(0xff2030), -0.45, 2.8, 1.35),
+    bx(0.42, 0.16, 0.26, emit(0xffffff), 0.45, 2.8, 1.35),
+    bx(0.2, 0.2, 0.12, emit(0xff2030), -0.85, 2.55, -S.L / 2 - 0.04),
+    bx(0.2, 0.2, 0.12, emit(0xff2030), 0.85, 2.55, -S.L / 2 - 0.04),
+  ];
 }
 /* réservoir de carburant d'avion sur le châssis du camion-citerne */
 function decoCiterne(g, S, bodyMat, bx) {
