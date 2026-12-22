@@ -698,7 +698,9 @@ export function djAct(a) {
   }
 }
 /* feux d'artifice spectaculaires de l'île */
-export const FW = { rk: [], bursts: [], light: null };
+/* flash des feux d'artifice : on teinte la lumière d'ambiance (hemi) au lieu d'ajouter une lampe ponctuelle,
+   qui recompilait tous les shaders au 1er feu puis alourdissait chaque pixel de la ville pour toujours */
+export const FW = { rk: [], bursts: [], hemi: null, hc: null, hi: 0, fc: null, flash: 0 };
 export function islandFireworks(n = 10) {
   for (let i = 0; i < n; i++)
     setTimeout(
@@ -791,13 +793,15 @@ export function fwBurst(p, col, type) {
     drag: type === 'willow' ? 1.6 : 2.4,
     g: type === 'willow' ? 3.5 : 6,
   });
-  if (!FW.light) {
-    FW.light = new THREE.PointLight(0xffffff, 0, 140);
-    scene.add(FW.light);
+  if (!FW.hemi) {
+    FW.hemi = scene.children.find(o => o.isHemisphereLight);
+    FW.hc = FW.hemi.color.clone();
+    FW.fc = new THREE.Color();
   }
-  FW.light.position.copy(p);
-  FW.light.color.copy(col);
-  FW.light.intensity = 6;
+  if (FW.flash <= 0) FW.hi = FW.hemi.intensity;
+  const near = Math.max(0, 1 - PV.player.position.distanceTo(p) / 140);
+  FW.flash = Math.max(FW.flash, near * near);
+  FW.fc.copy(col);
   const d = PV.player.position.distanceTo(p),
     dl = Math.min(1.2, d / 340);
   setTimeout(() => {
@@ -868,7 +872,11 @@ export function updateIslandFW(dt) {
       FW.bursts.splice(i, 1);
     }
   }
-  if (FW.light && FW.light.intensity > 0) FW.light.intensity = Math.max(0, FW.light.intensity - dt * 14);
+  if (FW.flash > 0) {
+    FW.flash = Math.max(0, FW.flash - dt * 2.3);
+    FW.hemi.color.copy(FW.hc).lerp(FW.fc, FW.flash * 0.7);
+    FW.hemi.intensity = FW.hi + FW.flash * 1.2;
+  }
 }
 export function updatePartyIsland(dt) {
   updateIslandFW(dt);
