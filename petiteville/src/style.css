@@ -508,6 +508,10 @@ body {
   margin-bottom: 4px;
   white-space: nowrap;
 }
+#menu.tvm #mlist .gres {
+  margin: 2px 0 6px;
+  font-size: 14px;
+}
 #menu.tvm #mclose {
   padding: 6px;
   margin-top: 2px;

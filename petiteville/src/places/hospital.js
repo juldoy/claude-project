@@ -47,18 +47,19 @@ export function hpGlass() {
     depthWrite: false,
   }));
 }
-/* lit d'hôpital (tête vers -z), dessus du matelas à 0,73 m ; renvoie la position « couché » (pieds) */
+/* lit d'hôpital (tête vers -z), dessus du matelas à 0,73 m ; renvoie la position « couché » (pieds) :
+   y = matelas + 0,13 pour que le dos repose SUR le matelas (avant : le corps s'enfonçait à moitié) */
 export function hpBed(S, x, z, blanket = 0x81d4fa) {
   const { f } = S;
   f(0.95, 0.5, 2.1, 0xcfd8dc, x, z, 0.05, true);
   for (const sx of [-0.4, 0.4]) for (const sz of [-0.9, 0.9]) f(0.08, 0.06, 0.08, 0x37474f, x + sx, z + sz, 0, false);
   f(0.9, 0.18, 2.0, 0xffffff, x, z, 0.55, false, { shadow: false });
   f(0.6, 0.1, 0.36, 0xffffff, x, z - 0.76, 0.73, false, { shadow: false });
-  f(0.92, 0.05, 1.25, blanket, x, z + 0.33, 0.73, false, { shadow: false });
+  f(0.92, 0.03, 0.75, blanket, x, z + 0.62, 0.735, false, { shadow: false });
   f(0.95, 0.62, 0.06, 0xb0bec5, x, z - 1.05, 0.45, false);
   f(0.95, 0.35, 0.06, 0xb0bec5, x, z + 1.05, 0.45, false);
   for (const sx of [-0.49, 0.49]) f(0.03, 0.05, 0.9, 0x9e9e9e, x + sx, z - 0.2, 0.95, false, { shadow: false });
-  return { x, z: z + 0.95, y: 0.73 };
+  return { x, z: z + 0.95, y: 0.86 };
 }
 /* moniteur cardiaque sur pied : la trace verte défile, avec un pic à chaque battement */
 export function hpMonitor(S, x, z, ry = 0, y = 1.25) {
@@ -236,11 +237,11 @@ function buildFacade(g, w, d) {
   for (const x of [-1.05, 1.05]) box(2, 2.75, 0.06, 0, x, 0.05, F + 0.13, { ...P, mat: glassMat });
   box(0.08, 2.8, 0.1, 0x90a4ae, 0, 0, F + 0.15, P);
   box(8, 0.32, 3.6, 0xeceff1, 0, 3.15, F + 1.8, P);
-  box(8.1, 0.1, 3.7, 0x1565c0, 0, 3.1, F + 1.8, { ...P, shadow: false });
+  box(8.1, 0.1, 3.7, 0x1565c0, 0, 3.08, F + 1.8, { ...P, shadow: false });
   for (const x of [-3.7, 3.7]) box(0.22, 3.15, 0.22, 0xeceff1, x, 0, F + 3.4, P);
   {
     const l = label('ENTRÉE PRINCIPALE', '#1565c0', '#ffffff', 3.4, 0.5, g);
-    l.position.set(0, 3.3, F + 3.62);
+    l.position.set(0, 3.3, F + 3.72);
   }
   /* grande enseigne et croix rouges en haut */
   {
@@ -257,13 +258,13 @@ function buildFacade(g, w, d) {
   for (const z of [-2.35, -0.65]) box(0.06, 2.7, 1.6, 0, -w / 2 - 0.12, 0.05, z, { ...P, mat: glassMat });
   {
     const l = label('URGENCE', '#c62828', '#ffffff', 4.2, 0.9, g);
-    l.position.set(-w / 2 - 0.08, 3.25, -1.5);
+    l.position.set(-w / 2 - 0.16, 3.4, -1.5);
     l.rotation.y = -PI / 2;
   }
   /* toit : appareils de ventilation et cabanon d'ascenseur */
   box(3.2, 1.6, 2.6, 0xb0bec5, 6, H + 0.5, -2, P);
   box(2.2, 1.2, 2.2, 0x90a4ae, -7, H + 0.5, 3, P);
-  box(3.6, 2.4, 3, 0xe0e0e0, 0, H + 0.5, -3.5, P);
+  box(3.6, 2.4, 3, 0xe0e0e0, 0, H + 0.49, -3.5, P);
   for (const x of [-11, -9.6]) {
     const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.5, 14), M(0x78909c, 0.4, 0.5));
     fan.position.set(x, H + 0.75, -5);
@@ -278,29 +279,28 @@ function buildGrounds() {
   /* aire des ambulances : asphalte, lignes jaunes, marquise */
   const am = TM(T.asphalt(), 'asph', { roughness: 0.95 });
   box(9.2, 0.025, 21, 0, bx, 0, 17.5, { mat: am, ts: 4, shadow: false });
-  for (const sx of [-2.1, 2.1]) box(0.14, 0.01, 7.5, 0xf2cc3a, bx + sx, 0.03, bz, { shadow: false });
-  box(4.3, 0.01, 0.14, 0xf2cc3a, bx, 0.03, bz + 3.75, { shadow: false });
+  for (const sx of [-2.1, 2.1]) box(0.14, 0.01, 7.5, 0xf2cc3a, bx + sx, 0.05, bz, { shadow: false });
+  box(4.3, 0.01, 0.14, 0xf2cc3a, bx, 0.05, bz + 3.75, { shadow: false });
   {
     const l = label('AMBULANCES SEULEMENT', '#f2cc3a', '#1b1b1b', 3.6, 0.6);
     l.rotation.x = -PI / 2;
-    l.position.set(bx, 0.04, bz - 4.8);
+    l.position.set(bx, 0.07, bz - 4.8);
   }
   box(8.6, 0.3, 10.5, 0xeceff1, -47.6, 4.6, 19, {});
-  box(8.7, 0.12, 10.6, 0xc62828, -47.6, 4.55, 19, { shadow: false });
+  box(8.7, 0.12, 10.6, 0xc62828, -47.6, 4.53, 19, { shadow: false });
   for (const z of [14.2, 23.8]) box(0.26, 4.6, 0.26, 0xeceff1, -43.6, 0, z, { col: true });
   {
     const l = label('URGENCE · EMERGENCY', '#c62828', '#ffffff', 5, 0.7);
-    l.position.set(-43.24, 4.4, 19);
+    l.position.set(-43.12, 4.4, 19);
     l.rotation.y = PI / 2;
   }
   /* pancarte de rue (revole si une auto la frappe) */
   {
     const l = label('HÔPITAL · URGENCE', '#1565c0', '#ffffff', 3.4, 0.7);
     l.position.set(-55, 2.4, 8.1);
-    const pc = box(0.5, 0.5, 0.06, 0xffffff, -56.3, 2.9, 8.12, { shadow: false });
     const p1 = box(0.1, 2.2, 0.1, 0x9e9e9e, -56.4, 0, 8.05);
     const p2 = box(0.1, 2.2, 0.1, 0x9e9e9e, -53.6, 0, 8.05);
-    propSign([l, pc, p1, p2], [p1, p2]);
+    propSign([l, p1, p2], [p1, p2]);
   }
   /* bancs du parvis (assoyables) et jardinières */
   for (const x of [-74.5, -59.5]) {
@@ -554,7 +554,7 @@ function buildGround(i) {
     }
   f(0.6, 0.45, 1.4, 0x8d6e63, -14.6, 8.6, 0, true);
   for (let k = 0; k < 3; k++)
-    f(0.28, 0.02, 0.38, [0xe53935, 0x1e88e5, 0xfdd835][k], -14.6, 8.1 + k * 0.45, 0.46, false, { shadow: false });
+    f(0.28, 0.02, 0.38, [0xe53935, 0x1e88e5, 0xfdd835][k], -14.6, 8.1 + k * 0.45, 0.47, false, { shadow: false });
   for (const [x, z] of [
     [-15.3, 9.3],
     [-7.2, 9.3],
@@ -609,7 +609,7 @@ function buildGround(i) {
     0.9,
   );
   /* ----- pharmacie (coin nord-ouest) ----- */
-  f(6.4, 2.3, 0.45, 0xeceff1, -12.4, -9.7, 0, true);
+  f(6.4, 2.3, 0.3, 0xeceff1, -12.4, -9.82, 0, true);
   for (let y = 0; y < 4; y++) {
     f(6.2, 0.04, 0.4, 0xb0bec5, -12.4, -9.62, 0.35 + y * 0.5, false, { shadow: false });
     for (let x = 0; x < 14; x++)
@@ -649,7 +649,7 @@ function buildGround(i) {
     1.3,
   );
   /* ----- boxes d'urgence (côté est) : lits, rideaux, moniteurs ----- */
-  for (const X of [4, 8, 12]) f(0.1, 2.4, 5.8, 0xcfd8dc, X, -7.1, 0, true);
+  for (const X of [4, 8, 12]) f(0.1, 2.4, 5.78, 0xcfd8dc, X, -7.1, 0, true);
   for (let b = 0; b < 3; b++) {
     const cx = 6 + b * 4;
     f(4, 0.04, 0.04, 0, cx, -4.25, 2.4, false, { mat: chrome, shadow: false });
@@ -708,9 +708,10 @@ function buildGround(i) {
   }
   /* ----- salle d'examen (consultation avec le médecin) ----- */
   f(8, 3.0, 0.15, 0xe3f2fd, 12, -2, 0, true);
-  f(0.15, 3.0, 2.2, 0xe3f2fd, 8, -0.9, 0, true);
-  f(0.15, 3.0, 3.2, 0xe3f2fd, 8, 3.4, 0, true);
-  f(0.15, 0.8, 1.6, 0xe3f2fd, 8, 1.0, 2.2, false);
+  /* murs de côté un peu plus bas : deux dessus au même niveau qui se chevauchent scintillent */
+  f(0.15, 2.98, 2.2, 0xe3f2fd, 8, -0.9, 0, true);
+  f(0.15, 2.98, 3.2, 0xe3f2fd, 8, 3.4, 0, true);
+  f(0.15, 0.78, 1.6, 0xe3f2fd, 8, 1.0, 2.2, false);
   f(8, 3.0, 0.15, 0xe3f2fd, 12, 5, 0, true);
   {
     const l = label("SALLE D'EXAMEN", '#1565c0', '#ffffff', 2.4, 0.4);

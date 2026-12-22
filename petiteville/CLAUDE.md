@@ -311,6 +311,12 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
   (panneau de contrôle) : classe `tvm` sur `#menu` pour une bande compacte qui ne couvre pas l'écran.
 - Les sons : un petit `noise` répété à chaque image crée un « toc toc » ; préférer des sons ponctuels.
 - Sur iPhone, éviter les panneaux qui couvrent tout l'écran : boutons compacts, regroupés.
+- **Règle de Jul (menus d'options pendant une action)** : un menu ouvert pendant une action animée (mini-jeu, danse,
+  console, chirurgie…) ne doit jamais cacher l'action : bande compacte en bas avec `$('menu').classList.add('tvm')`
+  juste après `panel(...)`/`openMenu(...)` (déjà fait : télé, danse, boulangerie, bloc opératoire de l'hôpital).
+- Corps couché (`setPose('lie', …)` / PNJ couché) : `seatH` = dessus du matelas **+ 0,13 m**, sinon le dos s'enfonce
+  à moitié dans le lit (hôpital : `hpBed` renvoie déjà cette hauteur).
+- Murs intérieurs qui se croisent : leurs dessus au même niveau scintillent ; en baisser un de 2 cm (`wallZ` de l'hôpital).
 
 ## Vérifier ses changements
 

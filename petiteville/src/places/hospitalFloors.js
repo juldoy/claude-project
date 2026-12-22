@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { kaching, noise, tone } from '../audio.js';
 import { SKINS, gc } from '../characters.js';
-import { PI, scene } from '../core/engine.js';
+import { $, PI, scene } from '../core/engine.js';
 import { M, checker, chrome, emit, label } from '../core/textures.js';
 import { shell } from './buildings.js';
 import { panel } from './casino.js';
@@ -66,8 +66,9 @@ function wallX(S, x0, x1, z, dx, c, glass = null) {
     f(g1 - g0, 0.02, 0.17, c, (g0 + g1) / 2, z, 0.95, false);
   }
 }
+/* 2,98 m : sous le dessus des murs en x qu'il croise (dessus au même niveau = scintillement) */
 function wallZ(S, z0, z1, x, c) {
-  S.f(0.15, 3, z1 - z0, c, x, (z0 + z1) / 2, 0, true);
+  S.f(0.15, 2.98, z1 - z0, c, x, (z0 + z1) / 2, 0, true);
 }
 
 /* ---------- 2e étage ---------- */
@@ -86,7 +87,7 @@ function buildFloor2(i) {
   f(7.3, 0.95, 0.15, 0xe3f2fd, 12, 4, 0, true);
   f(7.3, 1.5, 0.05, 0, 12, 4, 0.95, false, { mat: hpGlass() });
   f(7.3, 0.55, 0.15, 0xe3f2fd, 12, 4, 2.45, false);
-  f(0.4, 3, 0.15, 0xe3f2fd, 15.8, 4, 0, true);
+  f(0.35, 3, 0.15, 0xe3f2fd, 15.825, 4, 0, true);
   f(1.4, 0.7, 0.15, 0xe3f2fd, 6.2, 4, 2.3, false);
   for (const [x, t, c] of [
     [-11, 'RADIOLOGIE', '#1565c0'],
@@ -168,7 +169,7 @@ function buildFloor2(i) {
     'Passer une radiographie',
     () => {
       xr.color.set(0x2a3440);
-      setPose('lie', ox - 11, oz - 2.2, 0, 'xray', [ox - 9.9, oz - 2.6], 0.89);
+      setPose('lie', ox - 11, oz - 2.2, 0, 'xray', [ox - 9.9, oz - 2.6], 1.02);
     },
     1.1,
   );
@@ -194,13 +195,13 @@ function buildFloor2(i) {
   });
   /* ----- IRM ----- */
   f(3.2, 2.8, 1.6, 0xf5f5f5, 0, -7.2, 0, true);
-  f(3.3, 0.3, 1.65, 0x7e57c2, 0, -7.2, 2.5, false);
+  f(3.3, 0.32, 1.65, 0x7e57c2, 0, -7.2, 2.5, false);
   {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.08, 8, 28), M(0xb39ddb, 0.4));
-    ring.position.set(ox, 1.1, oz - 6.38);
+    ring.position.set(ox, 1.1, oz - 6.34);
     scene.add(ring);
     const hole = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), M(0x1a1a2e, 0.9));
-    hole.position.set(ox, 1.1, oz - 6.39);
+    hole.position.set(ox, 1.1, oz - 6.36);
     scene.add(hole);
   }
   f(0.7, 0.72, 2.4, 0xeceff1, 0, -5.0, 0, true);
@@ -212,7 +213,7 @@ function buildFloor2(i) {
     -3.6,
     'Passer un IRM',
     () => {
-      setPose('lie', ox, oz - 3.9, 0, 'mri', [ox + 1.0, oz - 3.2], 0.82);
+      setPose('lie', ox, oz - 3.9, 0, 'mri', [ox + 1.0, oz - 3.2], 0.93);
       const P = PV.pose,
         eye = new THREE.Vector3(ox + 3.6, 2.1, oz - 2.4),
         look = new THREE.Vector3(ox, 0.9, oz - 6.2);
@@ -249,9 +250,9 @@ function buildFloor2(i) {
   });
   /* ----- bloc opératoire ----- */
   f(0.75, 0.95, 2.1, 0x546e7a, 11, -3.5, 0, true);
-  const opL = { x: 11, z: -2.6, y: 0.97 };
+  const opL = { x: 11, z: -2.6, y: 1.08 };
   hpLieNpc(S, opL, 0xe0f2f1, false);
-  f(0.95, 0.04, 1.4, HP_C.scrubs, 11, -3.0, 1.12, false, { shadow: false });
+  f(0.95, 0.04, 1.4, HP_C.scrubs, 11, -3.0, 1.22, false, { shadow: false });
   {
     f(0.06, 1.2, 0.06, 0xb0bec5, 11, -3.6, 2.4, false);
     for (const dx of [-0.45, 0.45]) {
@@ -349,7 +350,8 @@ function buildFloor2(i) {
 const INSTR = ['Scalpel', 'Pince', 'Compresse', 'Fil de suture', 'Ciseaux', 'Écarteur'];
 function surgeryGame() {
   const G = { n: 0, ok: 0, ask: INSTR[Math.floor(Math.random() * INSTR.length)] };
-  const show = msg =>
+  /* bande compacte en bas de l'écran (#menu.tvm) : l'opération reste visible */
+  const show = msg => {
     panel(
       'Bloc opératoire · ' + G.ok + '/4',
       `<p class="gres">${msg}</p><div class="gbtns">` +
@@ -375,6 +377,8 @@ function surgeryGame() {
         show((a === prev ? 'Parfait! ' : 'Non, ça c’est : ' + a + '! ') + '« ' + G.ask + ', s’il vous plaît! »');
       },
     );
+    $('menu').classList.add('tvm');
+  };
   show('La chirurgienne tend la main : « ' + G.ask + ', s’il vous plaît! »');
 }
 
