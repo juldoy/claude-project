@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { FARM_DX } from './farm.js';
-import { kaching, noise, tone } from '../audio.js';
+import { kaching, noise } from '../audio.js';
 import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { roomLight } from '../core/perf.js';
@@ -16,6 +16,7 @@ import { setPose } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
 import { makeCar } from '../vehicles/car.js';
 import { buildWaterTower } from '../world/waterTower.js';
+import { BAK, RECIPES, bakeColors, buildBakery, recipeScale, updateBakery, updateExtraLoaves } from './bakery.js';
 
 /* ---------- zone industrielle + Boulangerie St-Méthode ---------- */
 export const usine = {
@@ -63,21 +64,77 @@ export function bagTex() {
   tx.encoding = THREE.sRGBEncoding;
   return tx;
 }
+/* grand tableau du mur du fond + écran du panneau de contrôle */
 export function drawUsineBoard() {
-  const c = usine.boardCv,
-    g = c.getContext('2d');
+  const c = usine.boardCv;
+  if (!c) return;
+  const g = c.getContext('2d'),
+    U = usine,
+    R = RECIPES[BAK.recipe],
+    O = BAK.order;
   g.fillStyle = '#0b1a2e';
-  g.fillRect(0, 0, 512, 160);
+  g.fillRect(0, 0, 1024, 220);
   g.fillStyle = '#4fc3f7';
-  g.font = 'bold 28px sans-serif';
-  g.fillText('BOULANGERIE ST-MÉTHODE', 20, 40);
+  g.font = 'bold 34px sans-serif';
+  g.fillText('BOULANGERIE ST-MÉTHODE', 24, 42);
+  g.fillStyle = BAK.alarm ? '#ff1744' : U.on ? '#76ff03' : '#ff5252';
+  g.font = 'bold 30px sans-serif';
+  g.fillText(BAK.alarm ? '⚠ ARRÊT D’URGENCE' : U.on ? '● EN MARCHE' : '● ARRÊTÉE', 690, 42);
   g.fillStyle = '#fff';
-  g.font = 'bold 34px monospace';
-  g.fillText('Pains produits : ' + usine.count, 20, 92);
-  g.fillStyle = usine.on ? '#76ff03' : '#ff5252';
-  g.font = 'bold 24px sans-serif';
-  g.fillText(usine.on ? '● LIGNE EN MARCHE · cadence x' + usine.speed.toFixed(1) : '● LIGNE ARRÊTÉE', 20, 138);
-  usine.board.needsUpdate = true;
+  g.font = 'bold 54px monospace';
+  g.fillText('Pains : ' + U.count, 24, 106);
+  g.font = 'bold 30px sans-serif';
+  g.fillStyle = '#ffe082';
+  g.fillText(R.n + ' · four ' + BAK.temp + ' °C · cadence x' + U.speed.toFixed(1), 450, 98);
+  const st = ['PÉTRIN', 'DIVISEUSE', 'ÉTUVE', 'FOUR', 'REFROID.', 'TRANCHEUSE', 'SACS', 'PALETTE'];
+  g.font = 'bold 19px sans-serif';
+  st.forEach((n, j) => {
+    const x = 24 + j * 124,
+      lit = U.on && Math.floor(PV.t * 3) % 8 === j;
+    g.fillStyle = U.on ? (lit ? '#76ff03' : '#2e7d32') : '#5d4037';
+    g.fillRect(x, 124, 112, 34);
+    g.fillStyle = '#fff';
+    g.fillText(n, x + 8, 148);
+  });
+  g.font = 'bold 26px sans-serif';
+  g.fillStyle = O ? '#ffab00' : '#90a4ae';
+  g.fillText(
+    O
+      ? 'Commande ' +
+          O.who +
+          ' : ' +
+          Math.max(0, U.count - O.start) +
+          '/' +
+          O.need +
+          ' · ' +
+          Math.max(0, Math.ceil(O.dur - (PV.t - O.t0))) +
+          ' s'
+      : 'Aucune commande en cours',
+    24,
+    200,
+  );
+  g.fillStyle = '#b3e5fc';
+  g.fillText('Palettes livrées : ' + BAK.sent + ' · Tes tâches : ' + BAK.tasks, 610, 200);
+  U.board.needsUpdate = true;
+  /* écran du pupitre : version compacte */
+  const k = BAK.scrCv;
+  if (!k) return;
+  const h = k.getContext('2d');
+  h.fillStyle = '#062033';
+  h.fillRect(0, 0, 512, 256);
+  h.fillStyle = BAK.alarm ? '#ff1744' : U.on ? '#76ff03' : '#ff5252';
+  h.font = 'bold 34px sans-serif';
+  h.fillText(BAK.alarm ? 'URGENCE' : U.on ? 'EN MARCHE' : 'ARRÊTÉE', 18, 44);
+  h.fillStyle = '#fff';
+  h.font = 'bold 30px monospace';
+  h.fillText('Pains ' + U.count, 18, 92);
+  h.font = 'bold 26px sans-serif';
+  h.fillStyle = '#ffe082';
+  h.fillText(R.n, 18, 134);
+  h.fillText('Four ' + BAK.temp + ' °C   Cadence x' + U.speed.toFixed(1), 18, 172);
+  h.fillStyle = O ? '#ffab00' : '#78909c';
+  h.fillText(O ? 'Commande ' + Math.max(0, U.count - O.start) + '/' + O.need : 'Pas de commande', 18, 214);
+  BAK.scr.needsUpdate = true;
 }
 export function buildIndustrie() {
   const cw = PV.curWhere;
@@ -228,6 +285,7 @@ export function buildIndustrie() {
       dough.scale.y = 0.45;
       dough.position.set(ox - 17.6, 1.75, oz - 8);
       scene.add(dough);
+      usine.dough = dough;
       const hook = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.06, 8, 16, PI * 1.4), chrome);
       hook.position.set(ox - 17.6, 2.1, oz - 8);
       scene.add(hook);
@@ -237,7 +295,8 @@ export function buildIndustrie() {
         if (usine.on) {
           hook.rotation.y += 0.12 * usine.speed;
           dough.rotation.y += 0.05 * usine.speed;
-          dough.scale.x = 1 + Math.sin(PV.t * 4) * 0.05;
+          dough.scale.x += (1 + Math.sin(PV.t * 4) * 0.05 - dough.scale.x) * 0.05;
+          dough.scale.z += (1 - dough.scale.z) * 0.02;
         }
       });
     }
@@ -252,7 +311,7 @@ export function buildIndustrie() {
       scene.add(lt);
       anim(() => (lt.visible = usine.on && Math.sin(PV.t * 6) > 0));
       const l = label('DIVISEUSE', '#37474f', '#fff', 2, 0.45);
-      l.position.set(ox - 11, 3.4, oz - 7.1);
+      l.position.set(ox - 11, 3.05, oz - 7.1);
     }
     f(5, 2.6, 1.8, 0xffe0b2, -1, -8, 0.9, false);
     {
@@ -269,7 +328,7 @@ export function buildIndustrie() {
       win.position.set(ox - 1, 2.3, oz - 7.08);
       scene.add(win);
       const l = label('ÉTUVE (levée)', '#37474f', '#fff', 2.6, 0.45);
-      l.position.set(ox - 1, 3.85, oz - 7.05);
+      l.position.set(ox - 1, 3.25, oz - 7.05);
     }
     f(12, 2.4, 2, 0x5d4037, 1, -2, 0.9, false);
     for (const x of [-5, 7]) {
@@ -286,7 +345,7 @@ export function buildIndustrie() {
       scene.add(glow);
       anim(() => (glow.material.opacity = 0.5 + Math.sin(PV.t * 7) * 0.2));
       const l = label('FOUR TUNNEL 230 °C', '#b71c1c', '#fff', 3.6, 0.55);
-      l.position.set(ox + 1, 3.6, oz - 0.97);
+      l.position.set(ox + 1, 2.95, oz - 0.97);
       const ol = new THREE.PointLight(0xff8a3d, 1.2, 8);
       ol.position.set(ox + 1, 1.6, oz);
       scene.add(ol);
@@ -320,23 +379,13 @@ export function buildIndustrie() {
         if (usine.on) bl.rotation.z += 0.4;
       });
       const l = label('TRANCHEUSE', '#37474f', '#fff', 2.2, 0.45);
-      l.position.set(ox + 2, 3.2, oz + 3.15);
+      l.position.set(ox + 2, 2.95, oz + 3.15);
     }
     f(2.2, 2, 1.8, 0x1565c0, 9, 4, 0.9, false);
     {
       const l = label('ENSACHEUSE', '#1565c0', '#fff', 2.2, 0.45);
-      l.position.set(ox + 9, 3.4, oz + 3.08);
+      l.position.set(ox + 9, 3.15, oz + 3.08);
     }
-    f(2.4, 0.15, 2.4, 0x8d6e4a, 17, 4);
-    const crate = [];
-    for (let k = 0; k < 6; k++) {
-      const cr = new THREE.Mesh(new THREE.BoxGeometry(1, 0.4, 0.7), M(0x1565c0, 0.6));
-      cr.position.set(ox + 16.5 + (k % 2) * 1.05, 0.35 + Math.floor(k / 2) * 0.42, oz + 4);
-      cr.visible = false;
-      scene.add(cr);
-      crate.push(cr);
-    }
-    usine.crate = crate;
     {
       const arm = new THREE.Group();
       arm.position.set(ox + 15.5, 0, oz + 6.2);
@@ -362,46 +411,17 @@ export function buildIndustrie() {
     }
     /* tableau de production */
     usine.boardCv = document.createElement('canvas');
-    usine.boardCv.width = 512;
-    usine.boardCv.height = 160;
+    usine.boardCv.width = 1024;
+    usine.boardCv.height = 220;
     usine.board = new THREE.CanvasTexture(usine.boardCv);
     usine.board.encoding = THREE.sRGBEncoding;
     {
-      const bd = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.9), new THREE.MeshBasicMaterial({ map: usine.board }));
-      bd.position.set(ox, 4.4, oz - 11.85);
+      const bd = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.58), new THREE.MeshBasicMaterial({ map: usine.board }));
+      bd.position.set(ox, 4.68, oz - 11.6);
+      bd.rotation.x = 0.22; /* incliné vers la salle : lisible depuis la caméra haute */
       scene.add(bd);
     }
     drawUsineBoard();
-    f(2.4, 1.1, 0.8, 0x37474f, -6, 9.5);
-    {
-      const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.7), emit(0x4fc3f7));
-      sc.position.set(ox - 6, 1.5, oz + 9.08);
-      sc.rotation.x = -0.4;
-      scene.add(sc);
-    }
-    spot(
-      -6,
-      8.4,
-      'Panneau de contrôle : démarrer / arrêter la ligne',
-      () => {
-        usine.on = !usine.on;
-        drawUsineBoard();
-        tone(usine.on ? 880 : 330, 0.2, 0, 'square', 0.06);
-        toast(usine.on ? 'La ligne de production redémarre!' : 'Ligne de production arrêtée.');
-      },
-      1.4,
-    );
-    spot(
-      -3.4,
-      8.4,
-      'Changer la cadence',
-      () => {
-        usine.speed = usine.speed >= 2.4 ? 0.6 : +(usine.speed + 0.6).toFixed(1);
-        drawUsineBoard();
-        toast('Cadence de la ligne : x' + usine.speed.toFixed(1));
-      },
-      1.2,
-    );
     spot(
       12,
       5.6,
@@ -412,36 +432,6 @@ export function buildIndustrie() {
       },
       1.3,
     );
-    spot(
-      -1,
-      -5.6,
-      'Inspecter la qualité',
-      () =>
-        toast(
-          [
-            'Croûte parfaite, mie moelleuse : conforme!',
-            'Pâte bien levée, température idéale.',
-            'Poids vérifié : 675 g, parfait!',
-            'Un pain un peu pâle… on monte le four de 2 °C.',
-          ][Math.floor(Math.random() * 4)],
-        ),
-      1.4,
-    );
-    spot(
-      17,
-      9,
-      'Mettre une palette de pains dans un camion (+5 $)',
-      () => {
-        if (usine.count - usine.last < 12) return toast('Pas assez de pains : attends que la ligne en produise plus.');
-        usine.last = usine.count;
-        PV.money += 5;
-        hud();
-        kaching();
-        usine.crate.forEach(c => (c.visible = false));
-        toast("Palette chargée pour l'épicerie! +5 $");
-      },
-      1.4,
-    );
     for (let k = 0; k < 4; k++) f(0.8, 2, 0.5, 0x90a4ae, -18 + k * 0.9, 10.9);
     {
       const hn = npc(-15.5, 9.5, PI, { top: 'long', hat: 'beanie', hatC: 0xffffff }, true, 0xffffff, 0x37474f);
@@ -450,8 +440,8 @@ export function buildIndustrie() {
       [-9, -6.4, PI, false],
       [3.5, -0.6, PI, true],
       [2, 5.6, 0, true],
-      [9, 5.6, 0, false],
-      [-17.6, -6, PI, false],
+      [10.6, 5.6, 0, false],
+      [-19.3, -6.3, PI, false],
     ]) {
       const w = npc(x, z, r, { top: 'long', hat: 'beanie', hatC: 0xffffff }, fe, 0xffffff, 0x455a64);
       const ph = x;
@@ -466,42 +456,7 @@ export function buildIndustrie() {
         sup.rotation.y = PI + Math.sin(PV.t * 0.4) * 0.8;
       });
     }
-    {
-      const fk = new THREE.Group();
-      const bd = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 1.8), M(0xfdd835, 0.5));
-      bd.position.y = 0.7;
-      fk.add(bd);
-      const mast = new THREE.Mesh(new THREE.BoxGeometry(1, 2.4, 0.12), M(0x424242, 0.6));
-      mast.position.set(0, 1.4, 1);
-      fk.add(mast);
-      const fork = new THREE.Group();
-      for (const s2 of [-0.3, 0.3]) {
-        const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 1.1), M(0x9e9e9e, 0.4, 0.7));
-        t2.position.set(s2, 0, 1.6);
-        fork.add(t2);
-      }
-      const pal = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 1), M(0x1565c0, 0.6));
-      pal.position.set(0, 0.33, 1.6);
-      fork.add(pal);
-      fork.position.y = 0.25;
-      fk.add(fork);
-      fk.position.set(ox - 6, 0, oz + 8);
-      for (const [a, c] of [
-        [-0.6, -0.6],
-        [0.6, -0.6],
-        [-0.6, 0.6],
-        [0.6, 0.6],
-      ]) {
-        const wh = new THREE.Mesh(
-          gc('fkw', () => new THREE.CylinderGeometry(0.25, 0.25, 0.2, 12).rotateZ(PI / 2)),
-          M(0x111111, 0.8),
-        );
-        wh.position.set(a, 0.25, c);
-        fk.add(wh);
-      }
-      scene.add(fk);
-      usine.fork = { g: fk, fork, ox, oz };
-    }
+    buildBakery(S);
   }
   /* camions de livraison */
   for (const [x, z, h] of [
@@ -531,15 +486,17 @@ export function updateUsine(dt) {
   }
   if (!U.geo) {
     U.geo = { dough: new THREE.SphereGeometry(0.22, 12, 8), loaf: new THREE.BoxGeometry(0.5, 0.28, 0.3) };
+    /* matériaux propres à la ligne : leur couleur suit la recette et la température du four */
     U.mat = {
-      dough: M(0xf3e0b5, 0.9),
-      raw: M(0xefd9a8, 0.9),
-      baked: M(0xb5651d, 0.6),
+      dough: new THREE.MeshStandardMaterial({ color: 0xf3e0b5, roughness: 0.9 }),
+      raw: new THREE.MeshStandardMaterial({ color: 0xefd9a8, roughness: 0.9 }),
+      baked: new THREE.MeshStandardMaterial({ color: 0xb5651d, roughness: 0.6 }),
       sliced: new THREE.MeshStandardMaterial({ map: stripeTex('#c4762a', '#f5deb3'), roughness: 0.7 }),
       bag: new THREE.MeshStandardMaterial({ map: bagTex(), roughness: 0.4 }),
     };
     U.mat.sliced.map.repeat.set(4, 1);
     U.mat.sliced.map.rotation = PI / 2;
+    bakeColors(U.mat);
   }
   const gap = 1.6,
     n = Math.floor(U.len / gap);
@@ -549,13 +506,17 @@ export function updateUsine(dt) {
     scene.add(m);
     U.loaves.push({ m, s: U.loaves.length * gap });
   }
-  const seg = [];
-  let acc = 0;
-  for (let i = 1; i < U.path.length; i++) {
-    const l = U.path[i].distanceTo(U.path[i - 1]);
-    seg.push([acc, l]);
-    acc += l;
+  if (!U.seg) {
+    U.seg = [];
+    let acc = 0;
+    for (let i = 1; i < U.path.length; i++) {
+      const l = U.path[i].distanceTo(U.path[i - 1]);
+      U.seg.push([acc, l]);
+      acc += l;
+    }
   }
+  const sc = recipeScale(),
+    palHome = BAK.pal && BAK.pal.home;
   for (const L of U.loaves) {
     L.s += v * dt;
     if (L.s > U.len) {
@@ -563,22 +524,9 @@ export function updateUsine(dt) {
       U.count++;
       if (U.count % 3 === 0) drawUsineBoard();
       const vis = U.crate.filter(c => c.visible).length;
-      if (U.count % 2 === 0 && vis < 6) U.crate[vis].visible = true;
+      if (palHome && U.count % 2 === 0 && vis < 6) U.crate[vis].visible = true;
     }
-    let i = 0;
-    while (i < seg.length - 1 && L.s > seg[i][0] + seg[i][1]) i++;
-    const k = (L.s - seg[i][0]) / seg[i][1],
-      a = U.path[i],
-      b = U.path[i + 1];
-    L.m.position.set(a.x + (b.x - a.x) * k, 1.18, a.z + (b.z - a.z) * k);
-    L.m.rotation.y = Math.abs(b.x - a.x) > 0.1 ? 0 : PI / 2;
-    const lx = L.m.position.x - B[PV.inside].ox;
-    let st;
-    if (i === 0) st = lx < -11 ? 'dough' : lx < 1.5 ? 'dough2' : 'raw';
-    else if (i === 1) st = 'raw';
-    else if (i === 2) st = lx > 1 ? 'raw' : 'baked';
-    else if (i === 3) st = 'baked';
-    else st = lx < 2 ? 'baked' : lx < 9 ? 'sliced' : 'bag';
+    const st = usinePos(L.s, L.m.position);
     if (st === 'dough' || st === 'dough2') {
       L.m.geometry = U.geo.dough;
       L.m.material = U.mat.dough;
@@ -586,24 +534,36 @@ export function updateUsine(dt) {
     } else {
       L.m.geometry = U.geo.loaf;
       L.m.material = U.mat[st];
-      L.m.scale.set(st === 'bag' ? 1.15 : 1, st === 'bag' ? 1.15 : 1, st === 'bag' ? 1.1 : 1);
+      const b = st === 'bag' ? 1.12 : 1;
+      L.m.scale.set(sc[0] * b, sc[1] * b, sc[2] * b);
     }
+    L.m.rotation.y = U.segI % 2 ? PI / 2 : 0;
   }
+  updateExtraLoaves(dt, v, usinePos);
   if (U.arm) {
     const q = PV.t * 1.2 * (U.on ? U.speed : 0);
     U.arm.a1.rotation.y = Math.sin(q) * 1.2;
     U.arm.a2.rotation.x = Math.sin(q * 2) * 0.3;
   }
-  if (U.fork) {
-    const q = (PV.t * 0.08) % 1,
-      F = U.fork,
-      ox = F.ox;
-    const x = ox + (q < 0.5 ? -6 + q * 2 * 20 : 14 - (q - 0.5) * 2 * 20),
-      z = F.oz + 8;
-    F.g.position.set(x, 0, z);
-    F.g.rotation.y = q < 0.5 ? PI / 2 : -PI / 2;
-    F.fork.position.y = 0.25 + Math.max(0, Math.sin(q * PI * 4)) * 0.6;
-  }
+  updateBakery(dt);
+}
+/* position sur la chaîne (abscisse s) → place `out` et retourne l'étape du pain */
+export function usinePos(s, out) {
+  const U = usine,
+    seg = U.seg;
+  let i = 0;
+  while (i < seg.length - 1 && s > seg[i][0] + seg[i][1]) i++;
+  U.segI = i;
+  const k = (s - seg[i][0]) / seg[i][1],
+    a = U.path[i],
+    b = U.path[i + 1];
+  out.set(a.x + (b.x - a.x) * k, 1.18, a.z + (b.z - a.z) * k);
+  const lx = out.x - B[PV.inside].ox;
+  if (i === 0) return lx < -11 ? 'dough' : lx < 1.5 ? 'dough2' : 'raw';
+  if (i === 1) return 'raw';
+  if (i === 2) return lx > 1 ? 'raw' : 'baked';
+  if (i === 3) return 'baked';
+  return lx < 2 ? 'baked' : lx < 9 ? 'sliced' : 'bag';
 }
 export function buildIndusInteriors() {
   const cw = PV.curWhere;
