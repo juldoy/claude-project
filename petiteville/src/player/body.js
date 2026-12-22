@@ -838,10 +838,14 @@ export function updateBody(p) {
     const D = R.dims;
     arm.position.set((i ? 1 : -1) * D.sx, D.sy, D.sz);
     if (fo) fo.position.set(0, -D.l1, 0);
-    let fx = fo ? fo.rotation.x : 0;
-    if (!holding && Math.abs(fx) < 0.02) fx = -0.22; /* coude un peu plié au repos : pose détendue */
-    /* paume voulue : coude (0,-l1,0) + Rx(fx)·(0,-l2,0) dans le repère du bras */
-    T.t.set(0, -D.l1 - D.l2 * Math.cos(fx), -D.l2 * Math.sin(fx));
+    const fr = fo && fo.rotation,
+      rest = !holding && (!fr || (Math.abs(fr.x) < 0.02 && Math.abs(fr.z) < 0.02));
+    /* paume voulue : coude (0,-l1,0) + rotation de l'avant-bras·(0,-l2,0) dans le repère du bras
+       (toute la rotation, pas seulement x : le salut plie l'avant-bras vers le haut en z) */
+    if (rest)
+      T.t.set(0, -D.l2 * Math.cos(0.22), D.l2 * Math.sin(0.22)); /* coude un peu plié au repos : pose détendue */
+    else T.t.set(0, -D.l2, 0).applyQuaternion(fo.quaternion);
+    T.t.y -= D.l1;
     arm.updateMatrixWorld(true);
     arm.localToWorld(T.t);
     T.e.set(0, -D.l1, -0.12);
