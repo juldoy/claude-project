@@ -4,7 +4,7 @@ import { SKINS, person } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, box, colliders, glassMat, label } from '../core/textures.js';
 import { placeBld } from './buildings.js';
-import { B, npcs, spots } from './city.js';
+import { B, cars, npcs, spots } from './city.js';
 import { mapLabels, zTree } from './zoo.js';
 import { buildAirportInteriors } from './airportInteriors.js';
 import { addPlane } from '../vehicles/plane.js';
@@ -100,10 +100,9 @@ export function airportRoad() {
     ty = ['berline', 'sport', 'pickup', 'jeep'];
   for (let k = 0; k < 10; k++) {
     const x = (k < 5 ? -42 : 10) + (k % 5) * 8;
-    const c = makeCar(cc[k % 6], ty[k % 4]);
-    c.position.set(x, 0, -337);
-    c.rotation.y = k % 2 ? PI : 0;
-    colliders.push({ x0: x - 1, x1: x + 1, z0: -339.3, z1: -334.7, h: 1.5 });
+    const c = makeCar(cc[k % 6], ty[k % 4]),
+      h = k % 2 ? PI : 0;
+    parkCar(c, x, -337, h);
   }
   /* arbres le long de la route */
   for (let z = -175; z > -320; z -= 16) for (const s of [-1, 1]) zTree(s * 9, z + (s > 0 ? 8 : 0), false);
@@ -116,6 +115,13 @@ export function airportRoad() {
   const l = label('✈ AÉROPORT 2 km', '#1565c0', '#ffffff', 5, 1.2, g);
   l.position.set(0, 2.6, 0.15);
   l.rotation.y = 0;
+}
+/* véhicule stationné que le joueur peut conduire (ramené ici s'il est abandonné loin) */
+function parkCar(k, x, z, h) {
+  k.position.set(x, 0, z);
+  k.rotation.y = k.userData.h = h;
+  k.userData.spawn = [x, z, h];
+  cars.push(k);
 }
 /* piste, aire de trafic, balisage */
 export function airportRunway() {
@@ -315,16 +321,8 @@ export function airportHangar() {
 /* décor de l'aire de trafic : camion-citerne, chariots à bagages, cônes */
 export function airportApronProps() {
   const tz = AIR.tz - 11 - 4;
-  /* camion-citerne */
-  box(2.4, 1.2, 7, 0x212121, 80, 0.4, tz, { col: true });
-  box(2.4, 2, 2.2, 0xffffff, 80, 1.2, tz + 2.6);
-  const tk = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 4.4, 16), M(0xf5f5f5, 0.4, 0.3));
-  tk.rotation.x = PI / 2;
-  tk.position.set(80, 2.6, tz - 1);
-  scene.add(tk);
-  const l = label('AVGAS 100LL', '#c62828', '#ffffff', 3.6, 0.6);
-  l.position.set(81.15, 2.6, tz - 1);
-  l.rotation.y = PI / 2;
+  /* camion-citerne (conductible) */
+  parkCar(makeCar(0x212121, 'citerne'), 80, tz, 0);
   /* chariots à bagages + valises */
   const vc = [0x1e88e5, 0xe53935, 0x43a047, 0x8e24aa, 0xfdd835];
   for (let k = 0; k < 3; k++) {
@@ -332,7 +330,8 @@ export function airportApronProps() {
     box(3.6, 0.3, 1.8, 0x455a64, x, 0.4, tz, { col: true });
     for (let j = 0; j < 4; j++) box(0.7, 0.9, 0.45, vc[(k + j) % 5], x - 1.2 + j * 0.8, 0.7, tz, {});
   }
-  box(2.2, 1.3, 1.6, 0xfdd835, -103, 0.3, tz, { col: true });
+  /* tracteur à bagages (conductible), devant les chariots */
+  parkCar(makeCar(0xfdd835, 'bagages'), -100, tz, -PI / 2);
   for (const x of [-120, 120])
     for (const zz of [-380, -410]) {
       const c = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.7, 10), M(0xff6d00, 0.6));

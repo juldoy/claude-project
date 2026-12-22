@@ -38,7 +38,8 @@ export function enter(i) {
     if (B[i].onEnter) B[i].onEnter();
   });
 }
-export function exitTo(i) {
+/* `then` (facultatif) : appelé une fois dehors, après le fondu */
+export function exitTo(i, then) {
   endMg();
   PV.loftOn = false;
   PV.bjump = null;
@@ -62,5 +63,6 @@ export function exitTo(i) {
     }
     setIndoor(false);
     hud();
+    if (then) then();
   });
 }

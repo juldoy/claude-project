@@ -5,11 +5,12 @@ import { SKINS, person } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, box, checker, chrome, colliders, emit, label } from '../core/textures.js';
 import { placeBld, plook, shell } from './buildings.js';
-import { B, makeWindow } from './city.js';
-import { fade } from './doors.js';
+import { B, cars, makeWindow } from './city.js';
+import { exitTo, fade } from './doors.js';
 import { hold, polLights } from '../player/eat.js';
 import { rebuildPlayer } from '../player/player.js';
 import { jailPlayer } from '../police.js';
+import { toggleCar } from '../physics.js';
 import { toast } from '../ui/hud.js';
 import { makeCar } from '../vehicles/car.js';
 
@@ -230,6 +231,8 @@ export function buildServices() {
     tr.position.set(ox - 4, 0, oz - 1);
     tr.rotation.y = 0;
     colliders.push({ x0: ox - 5.3, x1: ox - 2.7, z0: oz - 4.6, z1: oz + 2.6 });
+    /* le camion du garage sort par la grande porte : on prend le volant du camion stationné devant la caserne */
+    spot(-2, -1, 'Conduire le camion de pompiers', () => exitTo(IC, driveFireTruck), 1.5);
     for (let k = 0; k < 5; k++) {
       f(0.9, 2, 0.5, 0x9e9e9e, 4 + k * 1, -7.5);
       const coat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.15), M(0xd4a017, 0.8));
@@ -326,4 +329,20 @@ export function buildServices() {
     }
   }
   PV.curWhere = cw;
+}
+
+/* ramène le camion de pompiers devant la caserne (s'il a été laissé ailleurs) et y fait monter le joueur */
+function driveFireTruck() {
+  const k = cars.find(c => c.userData.type === 'pompier' && c.userData.spawn);
+  if (!k || PV.driving) return;
+  const [x, z, h] = k.userData.spawn,
+    u = k.userData;
+  if (Math.hypot(k.position.x - x, k.position.z - z) > 8) {
+    k.position.set(x, 0, z);
+    k.rotation.set(0, h, 0);
+    u.h = h;
+    u.vx = u.vz = u.w = u.vf = 0;
+  }
+  PV.player.position.set(k.position.x, 0, k.position.z);
+  toggleCar();
 }
