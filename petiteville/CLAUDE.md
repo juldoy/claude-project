@@ -215,7 +215,7 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
 - **Nommage** : `buildXxx()` construit (appelé au démarrage), `updateXxx(dt)` anime (appelé par `update` de `loop.js`),
   `openXxx()`/`xxxMenu()` ouvre un panneau. Noms de code en anglais court comme l'existant ; commentaires et textes en français.
 - **Taille** : un module qui dépasse ~1 500 lignes se découpe (ex. `places/fantasia.js` → un fichier par manège).
-- **Tests** : `npm run smoke` doit passer (0 erreur JS) avant chaque push. Pour un refactoring sans changement voulu,
+- **Tests** : `npm run smoke` doit passer (0 erreur JS) : en local au moins `--grep` sur ce qui a changé, complet en CI. Pour un refactoring sans changement voulu,
   comparer le journal avant/après (`--json`) : il doit être identique.
 - **Commits/PR** : messages en français, préfixés « Petiteville : », une fonctionnalité ou un correctif par PR.
 
@@ -268,12 +268,26 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
    (`spots[]`) et liste les erreurs JS. Capture : `/tmp/pv_smoke.png`.
    - `--json fichier.json` sauve le journal (argent, lieu, position, nb d'objets… après chaque action) : deux versions
      du code doivent donner le même journal (comparer avec `cmp`). `--url` pour viser un serveur déjà lancé (ex. `npm run dev`).
+   - `--grep texte` : seulement les actions dont l'étiquette ou le bâtiment contient « texte » (~20 s au lieu de ~1 min).
+   - Les actions sont réparties sur plusieurs pages en parallèle (`--shards n`, défaut cœurs − 1, max 3 ; 1 en CI, où le parallèle ralentit) et le journal
+     est allégé ; `--json` remet le journal complet (comparer deux versions avec les mêmes options, ex. `--shards 1`).
    - Rapidité : le WebGL logiciel est très lent en CI, donc le harnais ne dessine que la dernière image de chaque lot
      de `frames(n)` et aucune pendant les actions ; chaque action = un seul `page.evaluate`. Garder ces règles
-     (avant : 14 min en CI). Les durées par phase sont affichées à la fin du smoke.
+     (avant : 14 min en CI). Les durées par phase (par tranche) sont affichées à la fin du smoke.
+   - En CI, le smoke utilise le Chrome du runner (`PV_CHROME_CHANNEL=chrome`), sans `playwright install`.
    - Crochet de test : `window.__g` (scène, joueur, spots…) n'existe que si `window.__PV_TEST` est défini.
    - Pour placer la caméra dans une capture : `window.__cc=c=>{c.position.set(...);c.lookAt(...)}`.
 3. Regarder les captures (`/tmp/*.png`) avant d'annoncer qu'un visuel est réglé.
+
+### Petit correctif : aller vite
+
+Jul trouve les correctifs mineurs trop longs. Pour un bug simple :
+
+1. Trouver et corriger (`grep -rn`), sans réexplorer tout le code.
+2. `npm run format && npm run check`, puis **un seul** `npm run smoke -- --grep <lieu ou action touchés>`.
+   Le smoke complet tourne de toute façon dans la CI de la PR : inutile de le lancer aussi en local.
+3. Capture seulement si le bug est visuel (une, ciblée avec `__cc`).
+4. Commit, PR, fusion dès que la CI est verte, puis annoncer « mis à jour » quand Pages a fini (~1 min).
 
 ## Déploiement
 

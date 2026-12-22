@@ -75,8 +75,10 @@ export const INIT = () => {
   window.addEventListener('error', e => (window.__errs ||= []).push(String((e.error && e.error.stack) || e.message)));
 };
 
+// PV_CHROME_CHANNEL=chrome : utilise le Chrome déjà installé (runners GitHub) au lieu de télécharger Chromium.
 export async function launch() {
   return chromium.launch({
+    channel: process.env.PV_CHROME_CHANNEL || undefined,
     args: [
       '--use-gl=angle',
       '--use-angle=swiftshader',
@@ -87,7 +89,15 @@ export async function launch() {
 }
 
 // Démarre le jeu à `url` et exécute le scénario ; retourne { log, errors, page }.
-export async function run(browser, url, { spots = true, shot = null } = {}) {
+// Découpage (smoke en parallèle) : `part: [k, n]` ne joue que la k-ième tranche (sur n) des actions ;
+// `intro: false` saute marche/capture/carte (faites par une seule tranche). `grep` : seulement les actions dont
+// l'étiquette ou le lieu contient ce texte (vérif rapide d'un correctif). `full: false` : journal allégé (pas de
+// parcours de toute la scène après chaque action, ~1/3 du temps des actions) ; garder `full` pour comparer deux versions.
+export async function run(
+  browser,
+  url,
+  { spots = true, shot = null, part = [0, 1], intro = true, grep = null, full = true } = {},
+) {
   const page = await browser.newPage({ viewport: { width: 640, height: 420 } });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e.stack || e)));
@@ -113,7 +123,7 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
   const click = sel => page.evaluate(sel => document.querySelector(sel).click(), sel);
   lap('chargement');
   // fonctions installées dans la page : une action complète = un seul aller-retour Playwright (bien plus rapide en CI)
-  await page.evaluate(() => {
+  await page.evaluate(full => {
     const r = window.__g.renderer,
       render = r.render;
     let draw = false;
@@ -136,18 +146,19 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
         v = 0,
         s = 0;
       const p = g.camera.position.clone();
-      g.scene.updateMatrixWorld(true);
-      g.scene.traverse(o => {
-        n++;
-        if (o.isMesh) {
-          m++;
-          v += o.geometry?.attributes?.position?.count || 0;
-        }
-        if (o.visible) {
-          o.getWorldPosition(p);
-          s += p.x * 1.3 + p.y * 0.7 + p.z * 0.31;
-        }
-      });
+      if (full) g.scene.updateMatrixWorld(true);
+      if (full)
+        g.scene.traverse(o => {
+          n++;
+          if (o.isMesh) {
+            m++;
+            v += o.geometry?.attributes?.position?.count || 0;
+          }
+          if (o.visible) {
+            o.getWorldPosition(p);
+            s += p.x * 1.3 + p.y * 0.7 + p.z * 0.31;
+          }
+        });
       const txt = id => (document.getElementById(id)?.textContent || '').slice(0, 60);
       return {
         tag,
@@ -169,7 +180,7 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
         menu: document.getElementById('menu').hidden ? '' : txt('mtitle'),
       };
     };
-  });
+  }, full);
   const snap = tag => page.evaluate(tag => window.__snap(tag), tag);
   const log = [];
   await frames(60);
@@ -191,38 +202,61 @@ export async function run(browser, url, { spots = true, shot = null } = {}) {
       return out;
     })),
   );
-  const key = (code, down) =>
-    page.evaluate(
-      ([c, d]) => window.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true })),
-      [code, down],
-    );
-  await key('KeyW', true);
-  await frames(60);
-  await key('KeyW', false);
-  await frames(10);
-  log.push(await snap('marche'));
-  await key('KeyD', true);
-  await frames(30);
-  await key('KeyD', false);
-  await frames(10);
-  log.push(await snap('tourne'));
-  // capture best-effort : sur certains runners sans GPU, le compositeur ne rend jamais d'image (ce n'est pas une erreur du jeu)
-  lap('départ + marche');
-  if (shot)
-    await page
-      .screenshot({ path: shot, timeout: 20000 })
-      .catch(e => console.warn('Capture impossible :', e.message.split('\n')[0]));
-  lap('capture');
-  await click('#emap');
-  await frames(2);
-  log.push(await snap('carte'));
-  await click('#mcl');
-  await frames(2);
+  if (intro) {
+    const key = (code, down) =>
+      page.evaluate(
+        ([c, d]) =>
+          window.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true })),
+        [code, down],
+      );
+    await key('KeyW', true);
+    await frames(60);
+    await key('KeyW', false);
+    await frames(10);
+    log.push(await snap('marche'));
+    await key('KeyD', true);
+    await frames(30);
+    await key('KeyD', false);
+    await frames(10);
+    log.push(await snap('tourne'));
+    // capture best-effort : sur les runners GitHub, le compositeur ne rend jamais d'image (timeout) → sautée en CI
+    lap('départ + marche');
+    if (shot && !process.env.CI)
+      await page
+        .screenshot({ path: shot, timeout: 8000 })
+        .catch(e => console.warn('Capture impossible :', e.message.split('\n')[0]));
+    lap('capture');
+    await click('#emap');
+    lap('carte (ouverture)');
+    await frames(2);
+    log.push(await snap('carte'));
+    lap('carte (images)');
+    await click('#mcl');
+    await frames(2);
+  }
   if (spots) {
     // tournée des actions sans aucun rendu : seule la logique compte ici
     const N = await page.evaluate(() => window.__g.spots.length);
-    lap('carte');
-    for (let i = 0; i < N; i++) {
+    if (intro) lap('carte');
+    const [k, n] = part,
+      i0 = Math.floor((N * k) / n),
+      i1 = Math.floor((N * (k + 1)) / n);
+    const g = grep && grep.toLowerCase();
+    for (let i = i0; i < i1; i++) {
+      if (
+        g &&
+        !(await page.evaluate(
+          ([i, g]) => {
+            const G = window.__g,
+              s = G.spots[i],
+              lab = s && typeof s.label !== 'function' ? s.label : '',
+              b = s && s.where >= 0 ? G.B?.[s.where]?.n : '';
+            return !!s && (String(lab) + ' ' + (b || '')).toLowerCase().includes(g);
+          },
+          [i, g],
+        ))
+      )
+        continue;
       const entry = await page.evaluate(i => {
         const g = window.__g,
           s = g.spots[i];
