@@ -356,7 +356,7 @@ export function buildParadise(sandT, still) {
   /* quai + bateau-taxi (côté nord, vers la ville) */
   const dz0 = Z - PAR.r + 1;
   box(3, 0.3, 8, 0x8d6e4a, X, 0.3, dz0 - 3, { shadow: false });
-  docks.push({ x0: X - 1.5, x1: X + 1.5, z0: dz0 - 7, z1: dz0 + 1 });
+  docks.push({ x0: X - 1.5, x1: X + 1.5, z0: dz0 - 7, z1: dz0 + 1, top: 0.6 });
   /* quai et bateau-taxi solides pour les bateaux */
   seaBlocks.push(
     { x0: X - 1.7, x1: X + 1.7, z0: dz0 - 7.2, z1: dz0 + 1 },

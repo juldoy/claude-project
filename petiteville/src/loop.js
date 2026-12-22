@@ -46,7 +46,7 @@ import { BODY, updateBody, updateNpcBodies } from './player/body.js';
 import { BARN, baseY, endEmote, updateEmote, updateFireworks, updatePoolDive } from './player/emotes.js';
 import { updateJump } from './player/jump.js';
 import { angDiff, makePlayer, rebuildPlayer, standUp, updatePose } from './player/player.js';
-import { landH, updateSwim, waterState } from './player/swim.js';
+import { docks, landH, updateSwim, waterState } from './player/swim.js';
 import { arrest } from './police.js';
 import { tvMenu } from './tv.js';
 import { hud, toast } from './ui/hud.js';
@@ -1231,6 +1231,8 @@ export function start(d) {
       plook,
       rebuildPlayer,
       BODY,
+      docks,
+      PEOPLE,
     };
   loop();
 }
