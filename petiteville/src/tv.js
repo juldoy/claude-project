@@ -3,7 +3,7 @@ import { PV } from './core/state.js';
 import { noise } from './audio.js';
 import { $, PI } from './core/engine.js';
 import { panel } from './places/casino.js';
-import { JUMBO } from './places/jumbotron.js';
+import { JUMBO, tvFeedTex } from './places/jumbotron.js';
 import { standUp } from './player/player.js';
 import { closeMenu } from './ui/menus.js';
 
@@ -344,9 +344,9 @@ export function tvDraw() {
   }
   tvs.tx.needsUpdate = true;
 }
-/* texture à afficher : le poste baseball montre la caméra en direct du stade (celle du jumbotron) */
+/* texture à afficher : le poste baseball montre la caméra en direct du stade avec le bandeau de score */
 export function tvMap() {
-  return TVC[tvs.ch][1] === 'baseball' && JUMBO.rt ? JUMBO.rt.texture : tvs.tx;
+  return TVC[tvs.ch][1] === 'baseball' && JUMBO.rt ? tvFeedTex() : tvs.tx;
 }
 export function tvOnSet(b) {
   tvInit();
