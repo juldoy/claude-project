@@ -696,7 +696,6 @@ export function dressBody(p, L, lite = false) {
     skinMat = new (lite ? THREE.MeshStandardMaterial : THREE.MeshPhysicalMaterial)({
       name: src0.name,
       color: L.skin,
-      /* topless : pas de texture (sinon maillot peint sur le modèle Quaternius) */
       map: topless ? null : src0.map,
       normalMap: topless ? null : src0.normalMap,
       normalScale: new THREE.Vector2(1, 1).multiplyScalar(
@@ -901,7 +900,29 @@ export function dressBody(p, L, lite = false) {
       }
     }
   }
-
+  
+  /* mamelons : femmes topless uniquement (corps réaliste) */
+  if (topless) {
+    const areolaMat = new THREE.MeshStandardMaterial({ color: 0x8a4f45, roughness: 0.9 });
+    const tipMat = new THREE.MeshStandardMaterial({ color: 0x6d3a32, roughness: 0.75 });
+    const chest = bone('spine_03') || bone('spine_02') || bone('spine_01');
+    const nipples = [];
+    if (chest) {
+      for (const sx of [-1, 1]) {
+        const gN = new THREE.Group();
+        /* positions en espace local de l’os (grosses pour être visibles) */
+        gN.position.set(sx * 0.09, 0.04, 0.11);
+        const areola = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), areolaMat);
+        areola.scale.set(1.3, 1.0, 0.6);
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), tipMat);
+        tip.position.z = 0.02;
+        gN.add(areola, tip);
+        chest.add(gN);
+        nipples.push(gN);
+      }
+    }
+    root.userData.nipples = nipples;
+  }
   /* cheveux et barbe réalistes */
   const head = bone('Head'),
     hp = p.userData.headParts || {},
