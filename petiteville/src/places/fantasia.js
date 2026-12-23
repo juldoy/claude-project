@@ -188,6 +188,38 @@ export function mascBump(g, x, z) {
     }
   }
 }
+/* char allégorique (boîte orientée 2,6 × 5 m, cap h) : repousse le joueur ou l'auto hors de la boîte */
+export function floatBump(g, x, z, h) {
+  if (RIDE) return;
+  const car = PV.driving ? PV.car : null,
+    P = car ? car.position : PV.player.position,
+    r = car ? (car.userData.rad || 1.6) * 0.8 : 0.45,
+    c = Math.cos(h),
+    s = Math.sin(h),
+    dx = P.x - x,
+    dz = P.z - z,
+    lx = dx * c - dz * s,
+    lz = dx * s + dz * c,
+    hx = 1.3 + r,
+    hz = 2.6 + r;
+  if (Math.abs(lx) >= hx || Math.abs(lz) >= hz) return;
+  let nx = lx,
+    nz = lz;
+  if (hx - Math.abs(lx) < hz - Math.abs(lz)) nx = Math.sign(lx || 1) * hx;
+  else nz = Math.sign(lz || 1) * hz;
+  P.x = x + nx * c + nz * s;
+  P.z = z - nx * s + nz * c;
+  if (car) {
+    const u = car.userData;
+    u.vx *= -0.2;
+    u.vz *= -0.2;
+    if (u.vf) u.vf *= -0.2;
+  }
+  if (PV.t - (g.userData.bT || 0) > 1) {
+    g.userData.bT = PV.t;
+    noise(0.12, 200, 0.4);
+  }
+}
 export function mascHug(g, x, z, dt) {
   const H = PV.HUG,
     P = PV.player.position,
@@ -368,7 +400,8 @@ export function buildFantasia() {
     cm = TM(T.concrete(), 'cc');
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), M(0x81c784, 1));
   ground.rotation.x = -PI / 2;
-  ground.position.set((X0 + X1) / 2, 0.006, (Z0 + Z1) / 2);
+  /* 2 cm au-dessus du sol de la ville : à 6 mm, il scintillait vu de haut (Chute libre, grande roue) */
+  ground.position.set((X0 + X1) / 2, 0.02, (Z0 + Z1) / 2);
   ground.receiveShadow = true;
   scene.add(ground);
   /* clôture colorée */
@@ -714,37 +747,101 @@ export function buildFantasia() {
   {
     const C = { x: -115, y: 14.4, z: -131 },
       Rr = 12,
-      n = 12,
+      n = 16,
       wheel = new THREE.Group();
     wheel.position.set(C.x, C.y, C.z);
     scene.add(wheel);
-    const wm = M(0xeceff1, 0.3, 0.6);
-    for (const z of [-1, 1]) {
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(Rr, 0.14, 8, 64), wm);
+    const wm = M(0xeceff1, 0.3, 0.6),
+      rm = M(0x1565c0, 0.4, 0.5);
+    /* deux jantes (extérieure + intérieure) de chaque côté, reliées en treillis */
+    for (const z of [-1.1, 1.1]) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(Rr, 0.2, 8, 72), rm);
       rim.position.z = z;
       wheel.add(rim);
-      for (let k = 0; k < n; k++) {
-        const a = (k / n) * PI * 2,
-          sp = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, Rr, 6), wm);
-        sp.position.set((Math.cos(a) * Rr) / 2, (Math.sin(a) * Rr) / 2, z);
-        sp.rotation.z = a - PI / 2;
-        wheel.add(sp);
-      }
+      const rim2 = new THREE.Mesh(new THREE.TorusGeometry(Rr - 1.3, 0.12, 6, 64), wm);
+      rim2.position.z = z;
+      wheel.add(rim2);
     }
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 2.6, 16), M(0xd32f2f, 0.4));
+    /* rayons, treillis et traverses : une seule InstancedMesh (fixes dans la roue) */
+    {
+      const bars = [],
+        v0 = new THREE.Vector3(),
+        v1 = new THREE.Vector3();
+      for (let k = 0; k < n * 2; k++) {
+        const a = (k / (n * 2)) * PI * 2,
+          ca = Math.cos(a),
+          sa = Math.sin(a);
+        for (const s of [-1, 1]) {
+          /* rayons tendus : du moyeu (flasque à z ±1,7) vers la jante opposée en alternance, comme une vraie roue */
+          const zr = s * 1.1,
+            zh = (k % 2 ? -s : s) * 1.7;
+          bars.push([0.5 * ca, 0.5 * sa, zh, Rr * ca, Rr * sa, zr, 0.05]);
+          const b = ((k + 1) / (n * 2)) * PI * 2;
+          /* treillis en zigzag entre les deux jantes */
+          bars.push([Rr * ca, Rr * sa, zr, (Rr - 1.3) * Math.cos(b), (Rr - 1.3) * Math.sin(b), zr, 0.06]);
+        }
+        /* traverse entre les deux côtés (essieu des nacelles aux angles pairs) */
+        bars.push([Rr * ca, Rr * sa, -1.1, Rr * ca, Rr * sa, 1.1, k % 2 ? 0.06 : 0.1]);
+      }
+      const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), wm, bars.length),
+        m4 = new THREE.Matrix4(),
+        q = new THREE.Quaternion(),
+        up = new THREE.Vector3(0, 1, 0),
+        sc = new THREE.Vector3();
+      bars.forEach((b, i) => {
+        v0.set(b[0], b[1], b[2]);
+        v1.set(b[3], b[4], b[5]);
+        const L = v0.distanceTo(v1);
+        q.setFromUnitVectors(up, v1.clone().sub(v0).normalize());
+        m4.compose(v0.add(v1).multiplyScalar(0.5), q, sc.set(b[6], L, b[6]));
+        im.setMatrixAt(i, m4);
+      });
+      wheel.add(im);
+    }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.6, 20), M(0xd32f2f, 0.4, 0.3));
     hub.rotation.x = PI / 2;
     wheel.add(hub);
-    const lights = [];
-    for (let k = 0; k < 36; k++) {
-      const a = (k / 36) * PI * 2,
-        b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), emit(0xffffff));
-      b.position.set(Math.cos(a) * Rr, Math.sin(a) * Rr, 1.15);
-      wheel.add(b);
-      lights.push(b);
+    for (const z of [-1.85, 1.85]) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.12, 12), M(0xffd54f, 0.3, 0.6));
+      st.rotation.x = PI / 2;
+      st.position.z = z;
+      wheel.add(st);
     }
-    for (const z of [-2.6, 2.6])
+    /* ampoules DEL : jantes + rayons, couleurs animées (une InstancedMesh, couleurs par instance) */
+    const lp = [];
+    for (let k = 0; k < 96; k++) {
+      const a = (k / 96) * PI * 2;
+      for (const z of [-1.35, 1.35]) lp.push([Math.cos(a) * Rr, Math.sin(a) * Rr, z, k / 96, 1]);
+    }
+    for (let k = 0; k < n; k++) {
+      const a = ((k + 0.5) / n) * PI * 2;
+      for (let j = 1; j <= 7; j++) {
+        const r = (j / 8) * (Rr - 1.4);
+        for (const z of [-1.3, 1.3]) lp.push([Math.cos(a) * r, Math.sin(a) * r, z, j / 8, 0]);
+      }
+    }
+    const lights = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.13, 6, 4),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      lp.length,
+    );
+    {
+      const m4 = new THREE.Matrix4(),
+        col = new THREE.Color(1, 1, 1);
+      lp.forEach((p, i) => {
+        lights.setMatrixAt(i, m4.makeTranslation(p[0], p[1], p[2]));
+        lights.setColorAt(i, col);
+      });
+    }
+    wheel.add(lights);
+    /* structure : 2 chevalets en A + croisillons et essieu */
+    const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 5.6, 12), M(0x37474f, 0.4, 0.6));
+    ax.rotation.x = PI / 2;
+    ax.position.set(C.x, C.y, C.z);
+    scene.add(ax);
+    for (const z of [-2.6, 2.6]) {
       for (const s of [-1, 1]) {
-        const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, C.y / Math.cos(0.32), 8), M(0x1565c0, 0.5));
+        const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, C.y / Math.cos(0.32), 8), rm);
         lg.position.set(C.x + (s * Math.tan(0.32) * C.y) / 2, C.y / 2, C.z + z);
         lg.rotation.z = s * 0.32;
         lg.castShadow = true;
@@ -757,47 +854,79 @@ export function buildFantasia() {
           h: 99,
         });
       }
+      for (const y of [4, 8.5]) {
+        const w = 2 * Math.tan(0.32) * (C.y - y);
+        const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, w, 6), rm);
+        cr.rotation.z = PI / 2;
+        cr.position.set(C.x, y, C.z + z);
+        scene.add(cr);
+      }
+    }
+    /* nacelles : cabines rondes vitrées, suspendues à la jante, qui se balancent un peu */
+    const cols = [0xe53935, 0xfdd835, 0x1e88e5, 0x43a047, 0x8e24aa, 0xff7043, 0x00acc1, 0xec407a];
+    const gBody = new THREE.CylinderGeometry(0.95, 0.85, 0.75, 10),
+      gGlass = new THREE.CylinderGeometry(0.93, 0.95, 0.85, 10, 1, true),
+      gRoof = new THREE.SphereGeometry(0.98, 10, 5, 0, PI * 2, 0, PI / 2),
+      gHang = new THREE.CylinderGeometry(0.06, 0.06, 0.3, 6),
+      glass = new THREE.MeshStandardMaterial({
+        color: 0xb3e5fc,
+        roughness: 0.1,
+        metalness: 0.3,
+        transparent: true,
+        opacity: 0.35,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
     const gons = [];
     for (let k = 0; k < n; k++) {
       const g = new THREE.Group();
-      const cab = new THREE.Mesh(
-        new THREE.BoxGeometry(1.7, 1.2, 1.5),
-        M([0xe53935, 0xfdd835, 0x1e88e5, 0x43a047, 0x8e24aa, 0xff7043][k % 6], 0.4),
-      );
-      cab.position.y = -0.15;
-      g.add(cab);
-      const rf = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.6, 4), M(0xffffff, 0.4));
-      rf.position.y = 0.75;
-      rf.rotation.y = PI / 4;
-      g.add(rf);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6), wm);
-      bar.position.y = 1.3;
-      g.add(bar);
+      const sw = new THREE.Group();
+      g.add(sw);
+      const cab = new THREE.Mesh(gBody, M(cols[k % cols.length], 0.35, 0.2));
+      cab.position.y = -0.55;
+      sw.add(cab);
+      const gl = new THREE.Mesh(gGlass, glass);
+      gl.position.y = 0.25;
+      sw.add(gl);
+      const rf = new THREE.Mesh(gRoof, M(0xffffff, 0.35));
+      rf.position.y = 0.67;
+      rf.scale.y = 0.4;
+      sw.add(rf);
+      const bar = new THREE.Mesh(gHang, wm);
+      bar.position.y = 1.05;
+      sw.add(bar);
       const seat = new THREE.Object3D();
-      seat.position.set(0, 0.0, 0.1);
-      g.add(seat);
-      g.traverse(o => {
-        if (o.isMesh) o.castShadow = true;
-      });
+      seat.position.set(0, -0.15, 0.25);
+      sw.add(seat);
+      cab.castShadow = rf.castShadow = true;
       scene.add(g);
-      gons.push({ g, seat, a0: (k / n) * PI * 2 });
+      gons.push({ g, sw, seat, a0: (k / n) * PI * 2, ph: k * 1.7 });
       if (k % 3 === 1) rider(seat, k);
     }
-    box(4, 0.35, 3.4, 0x8d6e63, C.x, 0, C.z + 2.4, { shadow: false });
+    /* quai d'embarquement jusque sous la nacelle du bas : on marche dessus (step), garde-corps sur les côtés */
+    box(5, 0.35, 5.6, 0x8d6e63, C.x, 0, C.z + 1.5, { shadow: false, step: true });
+    box(2.4, 0.18, 1.2, 0xa1887f, C.x, 0, C.z + 4.9, { shadow: false, step: true });
+    for (const s of [-1, 1]) {
+      const x = C.x + s * 2.42;
+      for (const z of [-1, 0.9, 2.8, 4.1]) box(0.07, 1, 0.07, 0xffd54f, x, 0.35, C.z + z, { shadow: false });
+      for (const y of [0.85, 1.3]) box(0.06, 0.06, 5.2, 0xffd54f, x, y, C.z + 1.55, { shadow: false });
+      colliders.push({ x0: x - 0.1, x1: x + 0.1, z0: C.z - 1.1, z1: C.z + 4.2, h: 99 });
+    }
     {
       const l = label('GRANDE ROUE', '#1565c0', '#ffffff', 4.4, 0.8);
       l.position.set(C.x + 7.5, 3, C.z + 2);
       const p = box(0.12, 2.6, 0.12, 0x5d4037, C.x + 7.5, 0, C.z + 1.9);
       propSign([l, p], [p]);
     }
-    const W = { wheel, gons, a: 0, R: Rr, C, lights };
+    const W = { wheel, gons, a: 0, R: Rr, C, lights, lp, col: new THREE.Color() };
     PARK.wheel = W;
     mapLabels.push({ n: 'Grande roue', door: { x: C.x, z: C.z + 3 } });
     W.place = () => {
       wheel.rotation.z = W.a;
       gons.forEach(G => {
         const a = G.a0 + W.a;
-        G.g.position.set(C.x + Math.cos(a) * Rr, C.y + Math.sin(a) * Rr - 1.3, C.z);
+        G.g.position.set(C.x + Math.cos(a) * Rr, C.y + Math.sin(a) * Rr - 1.125, C.z);
+        G.sw.rotation.z = Math.sin(PV.t * 1.3 + G.ph) * 0.035;
       });
     };
     W.place();
@@ -866,7 +995,8 @@ export function buildFantasia() {
       piv.position.set(Math.cos(a) * r, 1.4, Math.sin(a) * r);
       piv.rotation.y = -a;
       top.add(piv);
-      h.rotation.y = 0;
+      /* tête du cheval vers l'avant du mouvement (le plateau tourne en sens antihoraire, vu de haut) */
+      h.rotation.y = PI;
       piv.add(h);
       const pl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 4.6, 6), M(0xffd54f, 0.3, 0.8));
       pl2.position.set(Math.cos(a) * r, 2.7, Math.sin(a) * r);
@@ -945,7 +1075,7 @@ export function buildFantasia() {
       seats.push(seat);
       if (k % 3 === 1) rider(seat, k + 2);
     }
-    box(7, 0.3, 7, 0x8d6e63, x, 0, z, { shadow: false });
+    box(7, 0.3, 7, 0x8d6e63, x, 0, z, { shadow: false, step: true });
     {
       const l = label(name, '#' + col.toString(16).padStart(6, '0'), '#ffffff', 5, 0.8);
       l.position.set(x, 2.6, z + 4.2);
@@ -1049,7 +1179,7 @@ export function buildFantasia() {
       sw.push({ p2, seat });
       if (k % 4 === 1) rider(seat, k);
     }
-    box(11, 0.2, 11, 0x8d6e63, C.x, 0, C.z, { shadow: false });
+    box(11, 0.2, 11, 0x8d6e63, C.x, 0, C.z, { shadow: false, step: true });
     const SW = { crown, sw, ph: 0, C, om: 0 };
     PARK.swing = SW;
     mapLabels.push({ n: 'Chaises volantes', door: C });
@@ -1513,7 +1643,13 @@ export function updatePark(dt) {
   if (W && (near || RIDE)) {
     W.a += dt * ((PI * 2) / 50);
     W.place();
-    W.lights.forEach((b, k) => b.material.emissive.setHSL((k / 36 + PV.t * 0.2) % 1, 1, 0.5));
+    /* DEL : vagues de couleur sur la jante, pulsation qui monte le long des rayons */
+    W.lp.forEach((q, k) => {
+      if (q[4]) W.col.setHSL((q[3] * 2 + PV.t * 0.15) % 1, 1, 0.55 + 0.25 * Math.sin(q[3] * 60 - PV.t * 4));
+      else W.col.setHSL((PV.t * 0.1 + 0.5) % 1, 1, Math.max(0.15, Math.sin(q[3] * 6 - PV.t * 3) * 0.6));
+      W.lights.setColorAt(k, W.col);
+    });
+    W.lights.instanceColor.needsUpdate = true;
     if (RIDE && RIDE.kind === 'wheel' && W.a - W.rideA > PI * 2 - 0.02) rideEnd('Quelle belle vue! Bravo.');
   }
   /* carrousel */
@@ -1596,8 +1732,10 @@ export function updatePark(dt) {
       m.g.rotation.y = h;
       if (m.float) {
         m.star.rotation.y += dt * 2;
+        floatBump(m.g, x, z, h);
       } else if (m.dancer) {
         walkAnim(m.g, PV.t * 7 + k, 0.5);
+        mascBump(m.g, x + lx, z + lz);
         m.g.userData.arms.forEach((a, j) => (a.rotation.x = -2.6 + Math.sin(PV.t * 6 + j * PI) * 0.5));
       } else {
         const u = m.g.userData;

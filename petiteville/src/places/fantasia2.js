@@ -93,6 +93,8 @@ export function queueLine(bx, bz, ang, name, spotRef, lat = 1) {
     );
     p.position.set(x, 0, z);
     p.rotation.y = ang + PI + (k % 2 ? 0.3 : -0.2);
+    /* on ne traverse pas les gens dans la file */
+    colliders.push({ x0: x - 0.25, x1: x + 0.25, z0: z - 0.25, z1: z + 0.25, h: 99 });
   }
   if (spotRef) {
     const [sx, sz] = P(L + 0.4, -0.6 + W * (lanes - 0.5));
@@ -123,15 +125,21 @@ export function buildFantasia2() {
   queueLine(-134, -67, 0, '', sp('Monter dans les chaises volantes'));
   /* ===== BATEAU PIRATE ===== */
   {
+    /* coque en « banane » : le dessous suit un arc centré sur l'axe, comme un vrai bateau pirate, donc il ne touche
+       jamais le sol en oscillant ; rangées en gradins de chaque côté, face au centre du bateau, avec barre de sécurité */
     const C = { x: -92, y: 9, z: -118 },
-      piv = new THREE.Group();
+      piv = new THREE.Group(),
+      Ro = 8.3,
+      SPAN = 0.72;
     piv.position.set(C.x, C.y, C.z);
     scene.add(piv);
     const wd = M(0x6d4c41, 0.8),
-      dk = M(0x4e342e, 0.8);
+      dk = M(0x4e342e, 0.8),
+      gold = M(0xffd54f, 0.4, 0.5),
+      steel = M(0x37474f, 0.5);
     for (const s of [-1, 1]) {
       for (const dz of [-3.2, 3.2]) {
-        const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, Math.hypot(C.y, 3.2), 8), M(0x37474f, 0.5));
+        const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, Math.hypot(C.y, 3.2), 8), steel);
         lg.position.set(C.x + s * 3.4, C.y / 2, C.z + dz / 2);
         lg.rotation.x = -Math.atan2(dz, C.y);
         lg.castShadow = true;
@@ -139,67 +147,111 @@ export function buildFantasia2() {
       }
       colliders.push({ x0: C.x + s * 3.4 - 0.5, x1: C.x + s * 3.4 + 0.5, z0: C.z - 3.7, z1: C.z + 3.7, h: 99 });
     }
-    const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 7.2, 10), M(0x37474f, 0.5));
+    const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 7.2, 10), steel);
     ax.rotation.z = PI / 2;
     ax.position.set(C.x, C.y, C.z);
     scene.add(ax);
+    /* bandes de l'arc (r1 → r2, angles a0 → a1 depuis la verticale), extrudées en largeur w, centrées en x = x0 */
+    const arcBand = (r1, r2, a0, a1, w, x0, m, r2b = r2) => {
+      const sh = new THREE.Shape(),
+        N = 24;
+      for (let i = 0; i <= N; i++) {
+        const a = a0 + ((a1 - a0) * i) / N;
+        if (i) sh.lineTo(Math.sin(a) * r1, -Math.cos(a) * r1);
+        else sh.moveTo(Math.sin(a) * r1, -Math.cos(a) * r1);
+      }
+      for (let i = N; i >= 0; i--) {
+        const a = a0 + ((a1 - a0) * i) / N,
+          u = Math.abs((2 * i) / N - 1),
+          r = r2 + (r2b - r2) * u * u * u;
+        sh.lineTo(Math.sin(a) * r, -Math.cos(a) * r);
+      }
+      const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false, curveSegments: 1 });
+      g.translate(0, 0, -w / 2);
+      g.rotateY(PI / 2);
+      const me = new THREE.Mesh(g, m);
+      me.position.x = x0;
+      me.castShadow = true;
+      piv.add(me);
+      return me;
+    };
+    const Rd = 7.35;
+    arcBand(Ro, Rd, -SPAN, SPAN, 3, 0, wd); /* coque + pont incurvé */
+    arcBand(Ro - 0.25, Ro - 0.45, -SPAN, SPAN, 3.04, 0, gold); /* liseré doré */
     for (const s of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 7, 0.3), M(0x37474f, 0.5));
-      arm.position.set(s * 1.4, -3.5, 0);
-      piv.add(arm);
+      /* bastingage des deux côtés : plus haut aux extrémités (proue et poupe relevées) */
+      arcBand(Rd + 0.05, Rd - 0.95, -SPAN, SPAN, 0.14, s * 1.45, dk, 5.6);
+      arcBand(Rd - 0.95, Rd - 1.05, -SPAN * 0.92, SPAN * 0.92, 0.2, s * 1.45, gold);
     }
-    const ship = new THREE.Group();
-    ship.position.y = -7.6;
-    piv.add(ship);
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 10), wd);
-    ship.add(hull);
     for (const s of [-1, 1]) {
-      const bow = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.4, 4), wd);
-      bow.rotation.x = (s * PI) / 2;
-      bow.rotation.y = PI / 4;
-      bow.position.z = s * 6.1;
-      bow.scale.set(1, 1, 0.45);
-      ship.add(bow);
+      /* proue / poupe : cloison verticale au bout du pont + figure de proue à l'extérieur */
+      const e = new THREE.Mesh(new THREE.BoxGeometry(3, 1.9, 0.2), dk);
+      e.position.set(0, -Math.cos(SPAN) * Rd + 0.9, s * 4.8);
+      piv.add(e);
+      const fh = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 6), gold);
+      fh.position.set(0, -4.5, s * 5.15);
+      fh.rotation.x = s * (PI / 2 - 0.5);
+      piv.add(fh);
     }
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.15, 10), M(0xffd54f, 0.5));
-    rail.position.y = 0.75;
-    ship.add(rail);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 6, 8), dk);
-    mast.position.set(0, 3.5, 0);
-    ship.add(mast);
+    /* bras de suspension à l'extérieur de la coque (en V vers les deux bouts), comme une vraie nacelle */
+    for (const s of [-1, 1])
+      for (const a of [-0.42, 0, 0.42]) {
+        const L = Rd - 0.6,
+          arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, L, 0.28), steel);
+        arm.position.set(s * 1.75, (-Math.cos(a) * L) / 2, (Math.sin(a) * L) / 2);
+        arm.rotation.x = a;
+        arm.castShadow = true;
+        piv.add(arm);
+      }
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 5.2, 8), dk);
+    mast.position.set(0, -Rd + 2.6, 0);
+    piv.add(mast);
     const sail = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.4, 2.6),
+      new THREE.PlaneGeometry(2.6, 2.2),
       new THREE.MeshStandardMaterial({ color: 0xfafafa, side: THREE.DoubleSide, roughness: 0.9 }),
     );
-    sail.position.set(0, 4, 0.1);
-    sail.rotation.y = PI / 2;
-    ship.add(sail);
+    sail.position.set(0, -Rd + 3.4, 0.12);
+    piv.add(sail);
     const flag = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 0.6),
       new THREE.MeshStandardMaterial({ color: 0x111111, side: THREE.DoubleSide }),
     );
-    flag.position.set(0, 6.3, 0.5);
+    flag.position.set(0.5, -Rd + 5, 0);
     flag.rotation.y = PI / 2;
-    ship.add(flag);
+    piv.add(flag);
     const sk = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), M(0xffffff, 0.5));
-    sk.position.set(0.02, 6.3, 0.5);
-    ship.add(sk);
+    sk.position.set(0.5, -Rd + 5, 0.02);
+    piv.add(sk);
+    /* rangées en gradins : 4 de chaque côté du mât, 3 places chacune, dos vers le bout du bateau */
     const seats = [];
-    for (let r = 0; r < 5; r++)
-      for (const sx of [-0.8, 0.8]) {
-        const z = -4 + r * 2;
-        const bn = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.15, 0.5), dk);
-        bn.position.set(sx, 0.75, z);
-        ship.add(bn);
-        const seat = new THREE.Object3D();
-        seat.position.set(sx, 1, z);
-        seat.rotation.y = sx < 0 ? PI / 2 : -PI / 2;
-        ship.add(seat);
-        seats.push(seat);
-        if ((r + (sx > 0 ? 1 : 0)) % 3 === 0) rider(seat, r * 2 + (sx > 0 ? 1 : 0));
+    [0.13, 0.26, 0.39, 0.52].forEach((a0, r) => {
+      for (const s of [-1, 1]) {
+        const a = s * a0,
+          zc = Math.sin(a) * Rd,
+          yf = -Math.cos(a) * Rd + 0.05; /* plancher de la rangée (sur le pont) */
+        const st = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.5, 0.95), wd);
+        st.position.set(0, yf - 0.25, zc);
+        piv.add(st);
+        const bn = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.12, 0.5), M(0xc62828, 0.6));
+        bn.position.set(0, yf + 0.45, zc + s * 0.15);
+        piv.add(bn);
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.7, 0.1), M(0xc62828, 0.6));
+        bk.position.set(0, yf + 0.8, zc + s * 0.42);
+        piv.add(bk);
+        const lb = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), gold);
+        lb.rotation.z = PI / 2;
+        lb.position.set(0, yf + 0.85, zc - s * 0.25);
+        piv.add(lb);
+        for (const sx of [-0.85, 0, 0.85]) {
+          const seat = new THREE.Object3D();
+          seat.position.set(sx, yf + 0.68, zc + s * 0.12);
+          seat.rotation.y = s > 0 ? PI : 0;
+          piv.add(seat);
+          seats.push(seat);
+          const k = seats.length;
+          if (k % 3 === r % 3 && k % 2) rider(seat, k);
+        }
       }
-    ship.traverse(o => {
-      if (o.isMesh) o.castShadow = true;
     });
     {
       const l = label('LE BATEAU PIRATE', '#4e342e', '#ffd54f', 5, 0.8);
@@ -207,15 +259,29 @@ export function buildFantasia2() {
       const p = box(0.12, 2.6, 0.12, 0x5d4037, C.x + 6.5, 0, C.z + 5.1);
       propSign([l, p], [p]);
     }
-    box(2, 0.35, 8, 0x8d6e63, C.x + 2.6, 0, C.z, { shadow: false });
+    box(2, 0.35, 8, 0x8d6e63, C.x + 2.6, 0, C.z, { shadow: false, step: true });
     const PS = { piv, seats, ph: 0 };
     PARK.pirate = PS;
     mapLabels.push({ n: 'Bateau pirate', door: { x: C.x, z: C.z } });
     const act = () => {
       if (PS.ph > 5) return toast('Le bateau est en mer! Attends le prochain départ.');
-      const free = seats.find(s => !s.children.length);
+      /* place libre la plus au bout (là où ça brasse le plus) */
+      const free = seats.findLast(s => !s.children.length);
       PS.ph = Math.min(PS.ph, 3.5);
       rideBoard('pirate', free, [C.x + 3.6, C.z], () => -PI / 2);
+      /* caméra embarquée : derrière la tête, du côté du bout, regarde vers le centre du bateau (bouge avec lui) */
+      const sz = Math.sign(free.position.z),
+        cp = new THREE.Vector3(),
+        cl = new THREE.Vector3(),
+        cr = { p: cp, l: cl };
+      RIDE.camFn = () => {
+        piv.updateWorldMatrix(true, false);
+        cp.set(free.position.x * 0.6, free.position.y + 1.45, free.position.z + sz * 0.35);
+        cl.set(0, -5.6, 0);
+        piv.localToWorld(cp);
+        piv.localToWorld(cl);
+        return cr;
+      };
       toast("À l'abordage, moussaillon!");
     };
     const s0 = { x: C.x + 3.6, z: C.z, r: 2.2, where: -1, label: 'Monter dans le bateau pirate', act };
