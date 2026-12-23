@@ -291,7 +291,7 @@ export function buildBuilding(b, i) {
     }
   }
 }
-/* au départ : les passants trop proches du joueur sont repoussés plus loin sur leur trajet (et s'éloignent),
+/* au départ : les passants trop proches du joueur sont repoussés plus loin sur leur trajet (au hasard sur le reste du trajet),
    pour ne pas apparaître entouré de monde (et habiller moins de PNJ à la première image) */
 export function spreadWalkers(px, pz, R = 32) {
   for (const n of npcs) {
@@ -303,21 +303,18 @@ export function spreadWalkers(px, pz, R = 32) {
     if (Math.abs(dq) >= R) continue;
     const need = Math.sqrt(R * R - dq * dq);
     if (Math.abs(n.p - a) >= need) continue;
-    /* côté le plus proche d'abord, sinon l'autre ; trajet trop court : le bout le plus loin */
-    const s0 = n.p >= a ? 1 : -1,
-      lo = c0 - lm,
-      hi = c0 + lm;
-    let p = null;
-    for (const s of [s0, -s0]) {
-      const q = a + s * (need + 2 + (n.sp || 1) * 3);
-      if (q >= lo && q <= hi) {
-        p = q;
-        break;
-      }
-    }
-    if (p == null) p = Math.abs(lo - a) > Math.abs(hi - a) ? lo : hi;
+    /* point au hasard sur la partie du trajet hors du cercle (pas tous au même endroit) */
+    const lo = c0 - lm,
+      hi = c0 + lm,
+      L1 = Math.max(0, a - need - 2 - lo),
+      L2 = Math.max(0, hi - (a + need + 2));
+    let p;
+    if (L1 + L2 > 0) {
+      const u = rnd() * (L1 + L2);
+      p = u < L1 ? lo + u : a + need + 2 + (u - L1);
+    } else p = Math.abs(lo - a) > Math.abs(hi - a) ? lo : hi;
     n.p = p;
-    n.dir = p >= a ? 1 : -1;
+    n.dir = rnd() < 0.5 ? 1 : -1;
     const wy = n.beach ? 0 : 0.15;
     if (n.alongX) n.g.position.set(p, wy, n.fix);
     else n.g.position.set(n.fix, wy, p);
