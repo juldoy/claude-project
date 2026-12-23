@@ -885,24 +885,32 @@ export function dressBody(p, L, lite = false) {
     if (top !== 'dress') mats.pants = sk.material;
     b0.parent.add(sk);
   }
-    if (topless) {
-    const matA = new THREE.MeshStandardMaterial({ color: 0x8a4f45, roughness: 0.9 });
-    const matT = new THREE.MeshStandardMaterial({ color: 0x6d3a32, roughness: 0.75 });
+  if (topless) {
+    const matA = new THREE.MeshStandardMaterial({
+      color: 0xc48a7a, // aréole plus claire, moins « tache »
+      roughness: 0.88,
+    });
+    const matT = new THREE.MeshStandardMaterial({
+      color: 0xa86b5c, // mamelon un peu plus soutenu
+      roughness: 0.7,
+    });
     const chest = bone('spine_03') || bone('spine_02');
     if (chest) {
-      const nipples = [];
       for (const sx of [-1, 1]) {
         const gN = new THREE.Group();
-        gN.position.set(sx * 0.09, 0.04, 0.12);
-        const a = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), matA);
-        a.scale.set(1.35, 1, 0.55);
-        const t = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), matT);
-        t.position.z = 0.022;
+        /* un peu plus écarté, un peu plus bas, plus en avant */
+        gN.position.set(sx * 0.11, 0.02, 0.14);
+
+        const a = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 12), matA);
+        a.scale.set(1.45, 1.1, 0.45); // large, plate
+
+        const t = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 10), matT);
+        t.position.z = 0.028; // pointe qui sort
+        t.scale.set(1, 1, 1.35);
+
         gN.add(a, t);
         chest.add(gN);
-        nipples.push(gN);
       }
-      root.userData.nipples = nipples; // pas de if (!RIG) ici
     }
   }
   /* cheveux et barbe réalistes */
