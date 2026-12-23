@@ -4,7 +4,8 @@ import { PV } from '../core/state.js';
 import { kaching, sizzle, tone } from '../audio.js';
 import { SKINS, gc, partyLook, person, walkAnim } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
-import { M, T, TM, box, checker, chrome, colliders, emit, glassMat, label, merged, tex } from '../core/textures.js';
+import { buildLibrary } from './library.js';
+import { M, T, TM, box, checker, chrome, colliders, emit, glassMat, label, solidMesh } from '../core/textures.js';
 import { songMenu } from '../music.js';
 import { DART, POOL, dartTex, startDarts, startPool } from './barGames.js';
 import { buildCourt } from './basketball.js';
@@ -26,7 +27,6 @@ import { buildOuest } from './ouest.js';
 import { buildPark } from './park.js';
 import { buildServices } from './services.js';
 import { buildZoo, buildZooInteriors } from './zoo.js';
-import { hold } from '../player/eat.js';
 import { startEmote } from '../player/emotes.js';
 import { lookPanel, openLook } from '../player/look.js';
 import { setPose } from '../player/player.js';
@@ -135,6 +135,7 @@ export function buildPlaces() {
       c.scale.set(0.7, 1, 0.7);
       c.position.set(x, 2.3, d / 2 + 0.6);
       g.add(c);
+      solidMesh(c, 0.3);
     }
     box(w, 0.4, 1.6, 0xece8df, 0, 4.6, d / 2 + 0.6, P);
     box(2, 3, 0.12, 0x4e342e, 0, 0, d / 2 + 0.06, P);
@@ -222,239 +223,7 @@ export function buildPlaces() {
   box(19, 0.05, 2.6, 0, 16.5, 0, -40.5, { mat: TM(T.concrete(), 'cc'), ts: 3, shadow: false });
   buildPark();
   /* ----- intérieurs ----- */
-  /* ===== bibliothèque (refaite) ===== */
-  {
-    const S = shell(IL, 20, 16, 0xe8dcc5, TM(T.wood(0x8d6e4a), 'libf', { roughness: 0.6 }), 3.2);
-    const { f, spot, seat, npc } = S,
-      ox = S.ox,
-      oz = S.oz;
-    const books = [],
-      bg = new THREE.BoxGeometry(1, 1, 1),
-      bc = [
-        0xc0392b, 0x2980b9, 0xf1c40f, 0x27ae60, 0x8e44ad, 0xe67e22, 0x6d4c41, 0x1abc9c, 0x34495e, 0xd35400, 0x7f8c8d,
-        0xffffff,
-      ],
-      m4 = new THREE.Matrix4(),
-      q = new THREE.Quaternion(),
-      v = new THREE.Vector3(),
-      sc = new THREE.Vector3();
-    const shelf = (cx, cz, len, alongX, h, two) => {
-      const W2 = alongX ? len : 0.6,
-        D2 = alongX ? 0.6 : len;
-      f(W2, h, D2, 0x5d4037, cx, cz);
-      const lv = Math.floor(h / 0.5);
-      for (const side of two ? [-1, 1] : [1])
-        for (let L = 0; L < lv; L++) {
-          let a = -len / 2 + 0.08;
-          while (a < len / 2 - 0.1) {
-            const w = 0.05 + Math.random() * 0.05,
-              hh = 0.28 + Math.random() * 0.14;
-            const off = side * 0.31;
-            const px = alongX ? cx + a + w / 2 : cx + off,
-              pz = alongX ? cz + off : cz + a + w / 2;
-            books.push({
-              g: bg,
-              m: m4
-                .clone()
-                .compose(
-                  v.set(ox + px, 0.08 + L * 0.5 + hh / 2, oz + pz),
-                  q.identity(),
-                  sc.set(alongX ? w : 0.16, hh, alongX ? 0.16 : w),
-                ),
-              c: new THREE.Color(bc[Math.floor(Math.random() * bc.length)]),
-            });
-            a += w + 0.005;
-          }
-        }
-    };
-    shelf(0, -7.55, 19.4, true, 2.6, false);
-    shelf(-9.55, -3, 6, false, 2.6, false);
-    shelf(9.55, -3, 6, false, 2.6, false);
-    for (const z of [-4.8, -2.2]) for (const x of [-5.6, 5.6]) shelf(x, z, 4.4, true, 2, true);
-    merged(books);
-    const gl = new THREE.Group();
-    gl.position.set(ox, 0, oz - 3.5);
-    scene.add(gl);
-    const gs = new THREE.Mesh(
-      new THREE.SphereGeometry(0.42, 24, 16),
-      new THREE.MeshStandardMaterial({
-        map: tex((g, S2) => {
-          g.fillStyle = '#2b6cb0';
-          g.fillRect(0, 0, S2, S2);
-          g.fillStyle = '#4caf50';
-          for (let k = 0; k < 14; k++) {
-            g.beginPath();
-            g.ellipse(
-              Math.random() * S2,
-              30 + Math.random() * (S2 - 60),
-              20 + Math.random() * 30,
-              12 + Math.random() * 25,
-              Math.random() * 3,
-              0,
-              PI * 2,
-            );
-            g.fill();
-          }
-        }),
-        roughness: 0.5,
-      }),
-    );
-    gs.position.y = 1.15;
-    gl.add(gs);
-    const gst = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.25, 0.75, 10), M(0x5d4037, 0.6));
-    gst.position.y = 0.38;
-    gl.add(gst);
-    colliders.push({ x0: ox - 0.45, x1: ox + 0.45, z0: oz - 3.95, z1: oz - 3.05 });
-    insideAnims[IL] = insideAnims[IL] || [];
-    insideAnims[IL].push(dt => (gs.rotation.y += dt * (PV.libGlobeSpin > PV.t ? 4 : 0.2)));
-    spot(
-      0,
-      -2.6,
-      'Faire tourner le globe',
-      () => {
-        PV.libGlobeSpin = PV.t + 2.5;
-        setTimeout(
-          () =>
-            toast(
-              [
-                'Le Canada est le 2e plus grand pays au monde.',
-                "L'Islande n'a presque pas de moustiques.",
-                'Le Nil traverse 11 pays.',
-                "L'Australie est plus large que la Lune.",
-                "Le lac Baïkal contient 20 % de l'eau douce du monde.",
-              ][Math.floor(Math.random() * 5)],
-            ),
-          2500,
-        );
-      },
-      1.1,
-    );
-    f(3.4, 0.78, 1.6, 0x795548, 0, 1.6);
-    for (const x of [-0.9, 0.9]) {
-      const lp = new THREE.Mesh(
-        gc('lampb', () => new THREE.SphereGeometry(0.12, 8, 6)),
-        emit(0xfff1c4),
-      );
-      lp.position.set(ox + x, 0.98, oz + 1.6);
-      scene.add(lp);
-    }
-    for (const [x, z, r] of [
-      [-0.9, 2.75, PI],
-      [0.9, 2.75, PI],
-      [-0.9, 0.45, 0],
-      [0.9, 0.45, 0],
-    ]) {
-      f(0.45, 0.48, 0.45, 0x5d4037, x, z, 0, false);
-      seat(x, z, r, 0.48, [x, z + (r ? 1 : -1)], 'Lire un livre', 'read');
-    }
-    for (const x of [-8, -5.8]) {
-      f(1.6, 0.75, 0.8, 0xf5f5f5, x, 5.2);
-      f(0.7, 0.45, 0.05, 0x111111, x, 4.95, 0.85, false);
-      const scr = new THREE.MeshStandardMaterial({ color: 0x050505, emissive: 0x000000 });
-      const s2 = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.38), scr);
-      s2.position.set(ox + x, 1.08, oz + 4.98);
-      s2.rotation.y = PI;
-      scene.add(s2);
-      f(0.45, 0.48, 0.45, 0x212121, x, 4.3, 0, false);
-      spots.push({
-        x: ox + x,
-        z: oz + 3.6,
-        r: 1,
-        where: IL,
-        label: "Utiliser l'ordinateur",
-        act: () => {
-          setPose('sit', ox + x, oz + 4.3, 0, 'pc', [ox + x, oz + 3.4], 0.48);
-          PV.pose.scr = scr;
-          setTimeout(
-            () =>
-              toast(
-                [
-                  'Tu cherches des recettes de pouding chômeur.',
-                  'Tu regardes la météo de la Beauce.',
-                  'Tu lis les nouvelles du jour.',
-                ][Math.floor(Math.random() * 3)],
-              ),
-            1500,
-          );
-        },
-      });
-    }
-    for (const [x, z, r] of [
-      [5.6, 1.6, -PI / 2],
-      [7.6, 2.6, PI],
-    ]) {
-      f(0.9, 0.45, 0.9, 0x8e2b23, x, z);
-      f(
-        r === PI ? 0.9 : 0.2,
-        0.6,
-        r === PI ? 0.2 : 0.9,
-        0x7b1f1f,
-        x + (r === PI ? 0 : 0.35),
-        z + (r === PI ? 0.35 : 0),
-        0.45,
-        false,
-      );
-      seat(x, z, r, 0.45, [x + (r === PI ? 0 : -1), z + (r === PI ? -1 : 0)], 'Lire le journal', 'news');
-    }
-    f(0.5, 0.6, 0.5, 0x5d4037, 6.5, 1.2);
-    f(0.6, 1.5, 1.4, 0xc0392b, -9.6, 1.6);
-    for (let k = 0; k < 6; k++)
-      f(
-        0.04,
-        0.3,
-        0.22,
-        [0xffeb3b, 0x29b6f6, 0xff7043, 0x66bb6a, 0xab47bc, 0xef5350][k],
-        -9.28,
-        1.0 + 0.15 + Math.floor(k / 3) * 0.4,
-        1.2 + (k % 3) * 0.3,
-        false,
-        { shadow: false },
-      );
-    spot(
-      -8.5,
-      1.6,
-      'Lire une bande dessinée',
-      () => {
-        hold('comic');
-        setTimeout(
-          () =>
-            toast(
-              ['« Ils sont fous ces Romains! »', 'Le chat a encore mangé la lasagne...', 'Tintin part en Amérique!'][
-                Math.floor(Math.random() * 3)
-              ],
-            ),
-          900,
-        );
-      },
-      1.2,
-    );
-    f(3, 1, 0.8, 0x4e342e, 6.5, 5.8);
-    npc(6.5, 6.6, PI, { top: 'long' }, true, 0x6d4c41);
-    spot(
-      6.5,
-      4.8,
-      'Emprunter un livre',
-      () => {
-        toast(
-          'Tu empruntes « ' +
-            ['Les Belles-sœurs', 'Maria Chapdelaine', 'Le Survenant', "Bonheur d'occasion", 'Les Anciens Canadiens'][
-              Math.floor(Math.random() * 5)
-            ] +
-            ' »',
-        );
-        hold('book');
-      },
-      1.2,
-    );
-    npc(-5.6, -1.4, PI, { top: 'jacket' }, false, 0x2f8f7a);
-    npc(5.6, -3.5, 0, {}, true, 0xb83b4a);
-    {
-      const p = npc(0.9, 0.45, 0, {}, true, 0x8e5aa8);
-      p.position.y = 0.48 - 0.8 * p.userData.hs;
-      p.userData.legs.forEach(l => (l.rotation.x = -PI / 2));
-      p.userData.arms[1].rotation.x = -1;
-    }
-  }
+  buildLibrary(IL);
   /* ===== bar (vrais jeux) ===== */
   {
     const S = shell(IB, 16, 14, 0x3e2a1e, TM(T.wood(0x5d3a1a), 'pubf', { roughness: 0.7 }));
