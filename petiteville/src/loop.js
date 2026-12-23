@@ -532,7 +532,6 @@ export function update(dt) {
               g.position.set(n.home[0], n.home[3], n.home[1]);
               g.rotation.y = n.home[2];
             }
-            toast('Il se relève... fâché!');
           }
         }
       }
@@ -558,11 +557,7 @@ export function update(dt) {
       cu.vz *= 0.85;
       noise(0.16, 200, Math.min(1, 0.5 + sp * 0.04));
       PV.shake = Math.max(PV.shake, 0.3);
-      toast(
-        n.uniform
-          ? 'Oh non… tu as frappé le policier!'
-          : ['Bang!', 'Strike!', 'Oups...', 'Vole, vole!'][Math.floor(rnd() * 4)],
-      );
+      /* aucune bulle de texte sur les chocs (demande de Jul) */
       continue;
     }
     if (n.chase) {

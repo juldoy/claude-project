@@ -89,7 +89,6 @@ export function wtCollapse(vx, vz) {
   WT.ax = new THREE.Vector3(WT.dir.z, 0, -WT.dir.x);
   PV.shake = Math.max(PV.shake, 0.6);
   noise(0.5, 200, 1);
-  toast("CRAC! Le château d'eau va tomber!");
   const a = ac();
   if (a) {
     const o = a.createOscillator(),
@@ -125,7 +124,6 @@ export function wtImpact() {
   noise(0.8, 120, 1);
   noise(2.5, 700, 0.6);
   noise(3, 2500, 0.25);
-  toast("SPLASH! Le château d'eau s'écroule!");
   tk.visible = false;
   for (let k = 0; k < 14; k++) {
     const sh = new THREE.Mesh(

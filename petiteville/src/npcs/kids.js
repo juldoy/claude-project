@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { walkAnim } from '../characters.js';
 import { KIDS, PI } from '../core/engine.js';
-import { toast } from '../ui/hud.js';
 
 export function updateKids(dt, force) {
   if (!KIDS.length) return;
@@ -116,10 +115,6 @@ export function updateKids(dt, force) {
       if (d < r) {
         K.off.x += (dx / (d || 1)) * (r - d) * 0.9;
         K.off.z += (dz / (d || 1)) * (r - d) * 0.9;
-        if (PV.t - (K.dT || 0) > 2) {
-          K.dT = PV.t;
-          toast('Attention aux enfants! 🚸');
-        }
       }
     } else {
       const dx = P.x - cx,
