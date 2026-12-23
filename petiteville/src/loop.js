@@ -4,7 +4,7 @@ import { PV } from './core/state.js';
 import { MASTER, ac, audioWatch, noise, tone } from './audio.js';
 import { carry, hitStop, nearLoose, pickBall, throwBall, updateImpFx, updateLoose } from './balls.js';
 import { PEOPLE, walkAnim } from './characters.js';
-import { running, tackleT } from './combat.js';
+import { running, tackleT, updateRiposte } from './combat.js';
 import { jx, jy, keys } from './controls.js';
 import { $, PI, camera, renderer, scene, sky, sun } from './core/engine.js';
 import { adaptRes, renderNear, updateRoomLights } from './core/perf.js';
@@ -273,6 +273,23 @@ export function update(dt) {
       a.rotation.z = 0.08;
       PV.player.userData.arms[0].rotation.x = -0.6 * Math.sin(k * PI);
     }
+    if (PV.hitBack) {
+      /* frappé par un PNJ : recul d'environ 1,4 m, bras qui battent */
+      const hb = PV.hitBack,
+        k = (PV.t - hb.t) / 0.4;
+      if (k >= 1 || PV.driving || PV.pose) PV.hitBack = null;
+      else {
+        const q = PV.player.position,
+          sp = (1 - k) * 7 * dt,
+          ny = q.y - baseY();
+        if (!blocked(q.x + hb.x * sp, q.z, 0.45, null, ny)) q.x += hb.x * sp;
+        if (!blocked(q.x, q.z + hb.z * sp, 0.45, null, ny)) q.z += hb.z * sp;
+        const { arms } = PV.player.userData,
+          s = Math.sin(k * PI);
+        arms[0].rotation.set(-1.1 * s, 0, -0.08 - 0.5 * s);
+        arms[1].rotation.set(-1.1 * s, 0, 0.08 + 0.5 * s);
+      }
+    }
     const pp = PV.player.position;
     if (PV.t > PV.doorCd) {
       if (PV.inside < 0 && !PV.driving) {
@@ -524,10 +541,16 @@ export function update(dt) {
           A[0].rotation.set(0, 0, -0.08);
           A[1].rotation.set(0, 0, 0.08);
           L.forEach(l => l.rotation.set(0, 0, 0));
+          n.riposte = null;
           if (n.uniform && PV.POL && !PV.JAIL) {
             n.chase = { t0: PV.t, wh: 0 };
             toast("🚨 Le policier se relève… il vient t'arrêter!");
+          } else if (n.revenge && PV.inside < 0 && !PV.driving && !PV.JAIL) {
+            /* un PNJ sur trois revient frapper le joueur (combat.js) */
+            n.revenge = false;
+            n.riposte = { t0: PV.t };
           } else {
+            n.revenge = false;
             if (n.home) {
               g.position.set(n.home[0], n.home[3], n.home[1]);
               g.rotation.y = n.home[2];
@@ -560,6 +583,7 @@ export function update(dt) {
       /* aucune bulle de texte sur les chocs (demande de Jul) */
       continue;
     }
+    if (n.riposte && updateRiposte(n, dt)) continue;
     if (n.chase) {
       const P = PV.player.position,
         dx = P.x - g.position.x,
