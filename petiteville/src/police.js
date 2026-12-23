@@ -107,8 +107,10 @@ export function updateJail() {
     hud();
   }
   if (PV.t < PV.JAIL.until) {
-    P.x = Math.max(PV.POL.ox - 5.25, Math.min(PV.POL.ox - 2.6, P.x));
-    P.z = Math.max(PV.POL.oz - 6.75, Math.min(PV.POL.oz - 5.15, P.z));
+    /* intérieur de la cellule moins le rayon du joueur (0,45) : sinon il se retrouve dans les barreaux et, une fois
+       « coincé », il peut traverser les colonnes */
+    P.x = Math.max(PV.POL.ox - 5.0, Math.min(PV.POL.ox - 2.85, P.x));
+    P.z = Math.max(PV.POL.oz - 6.5, Math.min(PV.POL.oz - 5.4, P.z));
     if (P.y > 1.2) P.y = 1.2;
   }
   if (PV.t >= PV.JAIL.nx && PV.t < PV.JAIL.until - 1) {

@@ -5,12 +5,12 @@ import { SKINS, person } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, box, checker, chrome, colliders, emit, label } from '../core/textures.js';
 import { propSign } from '../world/props.js';
+import { buildPoliceInterior } from './policeStation.js';
 import { placeBld, plook, shell } from './buildings.js';
 import { B, cars, makeWindow } from './city.js';
 import { exitTo, fade } from './doors.js';
-import { hold, polLights } from '../player/eat.js';
+import { polLights } from '../player/eat.js';
 import { rebuildPlayer } from '../player/player.js';
-import { jailPlayer } from '../police.js';
 import { toggleCar } from '../physics.js';
 import { toast } from '../ui/hud.js';
 import { makeCar } from '../vehicles/car.js';
@@ -87,142 +87,7 @@ export function buildServices() {
     const p2 = box(0.1, 2, 0.1, 0x5d4037, -7.6, 0, -40.6);
     propSign([l, p1, p2], [p1, p2]);
   }
-  /* intérieur police */
-  {
-    const S = shell(IP, 18, 14, 0xe3e8ee, checker('#d5dbe1', '#b9c3cc'), 3.2);
-    const { f, spot, seat, npc, anim } = S,
-      ox = S.ox,
-      oz = S.oz;
-    f(5, 1.15, 1, 0x37474f, 0, -1.5);
-    f(5.2, 0.08, 1.2, 0x90a4ae, 0, -1.5, 1.15, false);
-    npc(0, -2.6, 0, { uniform: 'police' }, true);
-    spot(
-      0,
-      -0.3,
-      'Parler au sergent',
-      () =>
-        toast(
-          [
-            "Tout est calme à Petiteville aujourd'hui.",
-            "Quelqu'un a vu un orignal au dépanneur?",
-            'Pas de ballons dans la face, OK?',
-            'Bonne journée, citoyen!',
-          ][Math.floor(Math.random() * 4)],
-        ),
-      1.3,
-    );
-    {
-      const st = 0x2f3a40,
-        BZ = -4.8;
-      f(6.8, 0.02, 2.2, 0x868c90, -5.6, -5.9, 0.005, false);
-      for (const x of [-5.6, -2.25]) f(0.22, 3.2, 2.2, 0x8d9396, x, -5.9, 0, true);
-      f(6.8, 3.2, 0.1, 0x9aa0a3, -5.6, -6.95, 0, false);
-      for (let x = -8.9; x <= -2.4; x += 0.16) f(0.05, 3.2, 0.05, st, x, BZ, 0, false);
-      for (const y of [0.02, 1.0, 2.15, 3.1]) f(6.7, 0.09, 0.11, st, -5.6, BZ, y, false);
-      for (const [cx, n] of [
-        [-7.3, 1],
-        [-3.9, 2],
-      ]) {
-        for (const dx of [-0.65, 0.65]) f(0.13, 3.2, 0.16, 0x263238, cx + dx, BZ, 0, false);
-        f(1.43, 0.13, 0.16, 0x263238, cx, BZ, 2.25, false);
-        f(0.2, 0.3, 0.18, 0x546e7a, cx + 0.5, BZ, 1.05, false);
-        f(0.04, 0.1, 0.02, 0x111111, cx + 0.5, BZ + 0.1, 1.15, false);
-        const gq = new THREE.Group();
-        scene.add(gq);
-        const lb = label('CELLULE ' + n, '#b71c1c', '#ffffff', 1.3, 0.32, gq);
-        lb.position.set(ox + cx, 2.75, oz + BZ + 0.12);
-        f(1.9, 0.08, 0.75, 0x607d8b, cx - 0.35, -6.5, 0.42, false);
-        for (const ex of [-1.2, 0.5]) f(0.06, 0.42, 0.7, 0x607d8b, cx + ex, -6.5, 0, false);
-        f(1.8, 0.12, 0.68, 0xcfd8dc, cx - 0.35, -6.5, 0.5, false);
-        f(1.1, 0.13, 0.7, 0xe65100, cx - 0.05, -6.5, 0.53, false);
-        f(0.42, 0.42, 0.48, 0xb0bec5, cx + 1.05, -5.4, 0, false, { metal: true });
-        f(0.44, 0.06, 0.5, 0x90a4ae, cx + 1.05, -5.4, 0.42, false);
-      }
-      colliders.push({ x0: ox - 9, x1: ox - 2.15, z0: oz + BZ - 0.1, z1: oz + BZ + 0.1, h: 99 });
-    }
-    PV.POL = { ip: IP, ox, oz };
-    spot(
-      -3.9,
-      -4,
-      'Visiter la cellule',
-      () => jailPlayer('Clac! 🔒 La porte se referme… tu es pris pour 20 secondes!'),
-      1.2,
-    );
-    for (const [x, z] of [
-      [5, -4.5],
-      [5, -1.5],
-    ]) {
-      f(1.6, 0.75, 0.9, 0x5d4037, x, z);
-      f(0.5, 0.35, 0.05, 0x111111, x, z - 0.3, 0.75, false);
-      seat(x + 1.1, z, -PI / 2, 0.48, [x + 2, z]);
-    }
-    {
-      const o2 = npc(6.1, -1.5, -PI / 2, { uniform: 'police' }, false);
-      o2.position.y = 0.48 - 0.8 * o2.userData.hs;
-      o2.userData.legs.forEach(l => (l.rotation.x = -PI / 2));
-      anim(() => o2.userData.arms.forEach(a => (a.rotation.x = -0.9 + Math.sin(PV.t * 6) * 0.08)));
-    }
-    f(1.2, 0.9, 0.6, 0x8d6e63, 7.8, 4.5);
-    {
-      const bx2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.4), M(0xf48fb1, 0.6));
-      bx2.position.set(ox + 7.8, 0.96, oz + 4.5);
-      scene.add(bx2);
-    }
-    spot(
-      6.6,
-      4.5,
-      'Prendre un beigne',
-      () => {
-        hold('donut');
-        toast('Un classique du poste!');
-      },
-      1.2,
-    );
-    spot(
-      6.6,
-      3,
-      'Prendre un café',
-      () => {
-        hold('cafe');
-        toast('Café de poste… bien noir.');
-      },
-      1,
-    );
-    f(3, 1.8, 0.05, 0xfafafa, -4, 6.85, 0.6, false);
-    for (let k = 0; k < 4; k++) {
-      const pp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.8), M([0xffe082, 0xfff59d, 0xffcc80, 0xffe0b2][k], 0.9));
-      pp.position.set(ox - 5.2 + k * 0.8, 1.5, oz + 6.8);
-      pp.rotation.y = PI;
-      scene.add(pp);
-    }
-    spot(
-      -4,
-      5.6,
-      'Lire les avis de recherche',
-      () =>
-        toast(
-          [
-            'RECHERCHÉ : le voleur de tartes de la ferme',
-            'RECHERCHÉ : celui qui arrache les bornes-fontaines',
-            'RECHERCHÉ : lanceur de ballons dans la face',
-          ][Math.floor(Math.random() * 3)],
-        ),
-      1.3,
-    );
-    spot(
-      -7.5,
-      0.5,
-      "Enfiler l'uniforme de policier",
-      () => {
-        Object.assign(plook, { uniform: 'police', top: 'long', hat: 'cap', hatC: 0x1d2b4a, skirt: false });
-        rebuildPlayer();
-        kaching();
-        toast('Agent ' + ['Tremblay', 'Gagnon', 'Roy', 'Côté'][Math.floor(Math.random() * 4)] + ', au rapport!');
-      },
-      1.2,
-    );
-    f(0.6, 2, 1.4, 0x546e7a, -8.6, 0.5);
-  }
+  buildPoliceInterior(IP);
   /* intérieur caserne */
   {
     const S = shell(IC, 20, 16, 0xf5f5f5, checker('#c62828', '#b71c1c'), 4);
