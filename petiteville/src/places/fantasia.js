@@ -170,7 +170,6 @@ export function mascBump(g, x, z) {
       if (PV.t - (g.userData.bT || 0) > 1) {
         g.userData.bT = PV.t;
         noise(0.15, 180, 0.5);
-        toast(g.userData.name + ' : Hé! Attention! 😮');
       }
     }
     return;

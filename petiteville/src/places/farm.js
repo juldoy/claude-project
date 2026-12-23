@@ -259,14 +259,6 @@ export function animalCar(dt) {
           animalSound(a.kind, 1);
           if (k === PV.car && PV.driving) {
             PV.shake = Math.max(PV.shake, 0.1 + mr * 0.7);
-            toast(
-              {
-                cow: 'Meuh! Pauvre vache!',
-                horse: "Le cheval s'envole!",
-                pig: 'Groin! Le cochon roule!',
-                chicken: 'Cot cot! Plumes partout!',
-              }[a.kind],
-            );
           }
           if (a.kind === 'chicken')
             for (let i = 0; i < 10; i++) {

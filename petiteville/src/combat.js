@@ -21,7 +21,7 @@ export function tackle(n, dx, dz) {
   n.spin = 7 + rnd() * 5;
   noise(0.16, 200, 1);
   PV.shake = Math.max(PV.shake, 0.35);
-  if (n.uniform) toast('Tu as plaqué le policier!'); /* pas de bulle sur les chocs ordinaires (demande de Jul) */
+  /* aucune bulle de texte sur les chocs (demande de Jul) */
 }
 export function punch() {
   if (mg) {
@@ -62,7 +62,6 @@ export function punch() {
       const pk = PV.t < PV.strongUntil ? 1.8 : 1;
       n.v = new THREE.Vector3(fx * 5.5 * pk, 3.8 * pk, fz * 5.5 * pk);
       n.spin = 6 + rnd() * 5;
-      if (n.uniform) toast('Hé! Pas le policier!');
     }
   }
   if (hit) {
