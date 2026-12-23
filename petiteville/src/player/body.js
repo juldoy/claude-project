@@ -645,6 +645,10 @@ const FEM_HAIR = { Hair_Long: 1, Hair_Buns: 1, Hair_BuzzedFemale: 1 };
 const SMOOTH = { shirt: 30, pants: 24, shoe: 10 };
 const SHIRT_B = /spine|clavicle|pelvis/,
   LEGS_B = /thigh|calf|pelvis|spine_01/;
+/* maillot des femmes (hauteurs relatives) : bas, haut de la une-pièce, bande du bikini */
+const SWIM_LOW = 0.475,
+  SWIM_ONE = 0.83,
+  SWIM_BIK = [0.72, 0.81];
 
 /* habille le personnage procédural p (joueur) avec le corps réaliste ; ne fait rien si les modèles ne sont pas chargés */
 /* couleurs actuelles du corps procédural (un PNJ peut avoir été recoloré après sa création) */
@@ -772,10 +776,33 @@ export function dressBody(p, L, lite = false) {
         'shirt',
       );
     }
+    /* maillot des femmes, couleur du personnage : une-pièce (tronc) ou haut de bikini (bande sur la poitrine) */
+    if (swim && L.fem)
+      add(
+        clothShell(
+          b,
+          src.names,
+          L.bikini
+            ? (n, y) => SHIRT_B.test(n) && hy(y) > SWIM_BIK[0] && hy(y) < SWIM_BIK[1]
+            : (n, y) => SHIRT_B.test(n) && hy(y) > HIP && hy(y) < SWIM_ONE,
+          0.022,
+          shirtC,
+          0.55,
+          SMOOTH.shirt,
+          'swim' + (L.bikini ? 'b' : '1'),
+        ),
+        'shirt',
+      );
     if (!skirt) {
       /* pantalon jusque dans la chaussure : sinon les longs triangles de la cheville (modèle allégé) sont exclus → fente */
-      const low = swim ? (L.fem ? 1 : 0.4) : 0.03,
-        hi = HIP + (swim ? 0.125 : 0.1); /* maillot : couvre la bande sombre peinte sur la texture */
+      const low = swim ? (L.fem ? SWIM_LOW : 0.4) : 0.03,
+        hi =
+          HIP +
+          (swim
+            ? L.fem && L.bikini
+              ? 0.095
+              : 0.125
+            : 0.1); /* maillot : couvre la bande sombre peinte sur la texture */
       if (low < 1)
         add(
           clothShell(
@@ -783,8 +810,8 @@ export function dressBody(p, L, lite = false) {
             src.names,
             (n, y) => (LEGS_B.test(n) || (low < 0.1 && /foot/.test(n))) && hy(y) < hi && hy(y) > low,
             0.028,
-            pantsC,
-            0.8,
+            swim && L.fem ? shirtC : pantsC /* bas de maillot : même couleur que le haut */,
+            swim && L.fem ? 0.55 : 0.8,
             SMOOTH.pants,
             'pants' + low + hi,
           ),
