@@ -885,29 +885,29 @@ export function dressBody(p, L, lite = false) {
     if (top !== 'dress') mats.pants = sk.material;
     b0.parent.add(sk);
   }
-  if (topless) {
+    if (topless) {
     const matA = new THREE.MeshStandardMaterial({
-      color: 0xd4a090, // plus clair, moins « cercle brun »
-      roughness: 0.9,
+      color: 0xc99282, // visible mais pas trop sombre
+      roughness: 0.88,
     });
     const matT = new THREE.MeshStandardMaterial({
-      color: 0xb07868,
-      roughness: 0.72,
+      color: 0xa86b5c, // pointe un cran plus marquée
+      roughness: 0.7,
     });
     const chest = bone('spine_03') || bone('spine_02');
     if (chest) {
       for (const sx of [-1, 1]) {
         const gN = new THREE.Group();
-        gN.position.set(sx * 0.11, 0.02, 0.14);
+        gN.position.set(sx * 0.11, 0.02, 0.15);
 
-        /* aréole petite et plate */
-        const a = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), matA);
-        a.scale.set(1.3, 1.05, 0.4);
+        /* aréole moyenne, un peu plate */
+        const a = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 12), matA);
+        a.scale.set(1.35, 1.05, 0.45);
 
-        /* pointe un peu plus marquée */
-        const t = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), matT);
-        t.position.z = 0.022;
-        t.scale.set(1, 1, 1.4);
+        /* mamelon clairement lisible */
+        const t = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 10), matT);
+        t.position.z = 0.026;
+        t.scale.set(1, 1, 1.45);
 
         gN.add(a, t);
         chest.add(gN);
