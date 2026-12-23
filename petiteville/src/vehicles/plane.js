@@ -440,6 +440,7 @@ export function flyHud() {
 /* ---------- son du moteur et du vent ---------- */
 export function planeSound(F) {
   const a = F ? ac() : null;
+  if (FLY.snd && FLY.snd.a !== a && F) FLY.snd = null; // contexte audio recréé
   if (F && a && !FLY.snd) {
     try {
       const o = a.createOscillator(),

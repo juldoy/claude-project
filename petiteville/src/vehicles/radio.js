@@ -1,5 +1,5 @@
 import { PV } from '../core/state.js';
-import { MASTER, ac, stopMelody, tone } from '../audio.js';
+import { AC, MASTER, ac, stopMelody, tone } from '../audio.js';
 import { $ } from '../core/engine.js';
 import { SONGS, playSong } from '../music.js';
 import { panel } from '../places/casino.js';
@@ -64,6 +64,8 @@ export function radioPanel() {
 export let cmotor = null;
 export function updateEngine() {
   const on = PV.driving && !wk && PV.car && !PV.car.userData.bike && !PV.car.userData.sink;
+  // contexte audio recréé (iOS) : l'ancien moteur est muet, on le rebâtit sur le nouveau
+  if (cmotor && cmotor.a !== AC) cmotor = null;
   if (on && !cmotor) {
     try {
       const a = ac();
