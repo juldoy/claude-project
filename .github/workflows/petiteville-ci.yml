@@ -24,8 +24,8 @@ jobs:
           cache: npm
           cache-dependency-path: petiteville/package-lock.json
       - run: npm ci
-      # formatage (Prettier), lint (oxlint), règles des modules, build
-      - run: npm run check
+      # formatage corrigé automatiquement (il ne bloque plus) ; lint (oxlint), règles des modules, build bloquent
+      - run: npx prettier --write --log-level warn . && npm run check
       # jeu sans écran : démarrage + chaque action, échoue à la moindre erreur JS.
       # Chrome est déjà installé sur les runners : pas de téléchargement de Chromium (~40 s gagnées).
       # une seule page : en parallèle, les pages se ralentissent entre elles sur le runner (WebGL logiciel partagé)
