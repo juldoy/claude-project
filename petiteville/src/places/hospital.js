@@ -31,6 +31,7 @@ export const HOSP = {
   saved: 0,
   beepT: 0,
   newBed: null,
+  callT: null,
 };
 export const HP_C = { nurse: 0x4fc3f7, scrubs: 0x2e8b74, coat: 0xffffff, steel: 0x90a4ae };
 
@@ -359,7 +360,6 @@ function buildAmbulance() {
   k.position.set(x, 0, z);
   k.rotation.y = k.userData.h = PI;
   k.userData.spawn = [x, z, PI];
-  k.userData.act = ambAct;
   cars.push(k);
   HOSP.amb = k;
   /* patient et témoin d'un appel (cachés hors mission) */
@@ -383,14 +383,35 @@ function buildAmbulance() {
 function nearXZ(o, x, z, r) {
   return Math.hypot(o.position.x - x, o.position.z - z) < r;
 }
-function ambAct() {
+/* ambulance conduite par le joueur */
+function inAmb() {
+  return PV.driving && PV.car === HOSP.amb;
+}
+/* embarquer/déposer se font tout seuls (plus de bouton qui remplaçait « Sortir de l'ambulance » et
+   plus besoin de viser 8 m pile) : il suffit de ralentir près du patient, puis devant les urgences */
+function ambTick() {
   const k = HOSP.amb,
     m = HOSP.mission,
+    slow = Math.abs(k.userData.vf || 0) < 4,
     { x: bx, z: bz } = HOSP.bay;
-  if (!m) return nearXZ(k, bx, bz, 14) ? { label: "Mission : appel d'urgence", act: startCall } : null;
-  if (!m.aboard && nearXZ(k, m.x, m.z, 8)) return { label: 'Embarquer le patient', act: loadPatient };
-  if (m.aboard && nearXZ(k, bx, bz, 10)) return { label: 'Déposer aux urgences', act: dropPatient };
-  return null;
+  if (!m) {
+    /* appel automatique quelques secondes après être monté dans l'ambulance (ou après un dépôt) */
+    if (!inAmb()) HOSP.callT = null;
+    else if (HOSP.callT == null) HOSP.callT = PV.t + 3;
+    else if (PV.t > HOSP.callT) {
+      HOSP.callT = null;
+      startCall();
+    }
+    return;
+  }
+  if (!m.aboard) {
+    const pp = PV.player.position;
+    if (
+      (inAmb() && slow && nearXZ(k, m.x, m.z, 12)) ||
+      (!PV.driving && PV.inside < 0 && Math.hypot(pp.x - m.x, pp.z - m.z) < 4 && nearXZ(k, m.x, m.z, 25))
+    )
+      loadPatient();
+  } else if (slow && nearXZ(k, bx, bz, 12) && (inAmb() || !PV.driving)) dropPatient();
 }
 function startCall() {
   const pool = CALLS.filter(([x, z]) => !blocked(x, z, 0.8, null) && Math.hypot(x - HOSP.bay.x, z - HOSP.bay.z) > 30);
@@ -405,7 +426,7 @@ function startCall() {
   C.pt.visible = C.wt.visible = C.bc.visible = true;
   tone(880, 0.2, 0, 'square', 0.05);
   tone(660, 0.2, 0.25, 'square', 0.05);
-  toast("Appel 911 : quelqu'un est blessé " + where(x, z) + '! Suis le faisceau rouge (sirène!)');
+  toast("Appel 911 : quelqu'un est blessé " + where(x, z) + '! Suis le faisceau rouge et ralentis près du patient.');
 }
 function where(x, z) {
   const p = PV.driving ? PV.car.position : PV.player.position,
@@ -423,13 +444,14 @@ function loadPatient() {
   C.pt.visible = C.bc.visible = false;
   C.wt.userData.arms[1].rotation.set(-2.6, 0, 0.2);
   noise(0.3, 900, 0.12);
-  toast("Patient à bord, sur la civière! Vite à l'urgence de l'hôpital.");
+  toast("Patient à bord, sur la civière! Vite à l'urgence de l'hôpital (ralentis devant l'entrée).");
 }
 function dropPatient() {
   const m = HOSP.mission,
     dt = PV.t - m.t0,
     pay = 20 + (dt < 70 ? 15 : dt < 120 ? 5 : 0);
   HOSP.mission = null;
+  HOSP.callT = PV.t + 10;
   HOSP.call.wt.visible = false;
   HOSP.call.wt.userData.arms[1].rotation.set(0, 0, 0.08);
   HOSP.saved++;
@@ -983,21 +1005,33 @@ export function buildHospital() {
   for (const i of [i0 + 1, i0 + 2]) B[i].exitZ = 99;
   buildHospFloors(i0 + 1, i0 + 2);
   PV.curWhere = cw;
+  if (window.__PV_TEST) window.__hosp = HOSP;
 }
 export function updateHospital(dt) {
   if (HOSP.floors.includes(PV.inside)) hpBlips(dt);
+  if (!HOSP.amb) return;
+  ambTick();
   const m = HOSP.mission;
   if (!m) return;
-  const C = HOSP.call;
   if (!m.aboard) {
     /* le témoin fait de grands signes */
+    const C = HOSP.call;
     C.wt.userData.arms[1].rotation.set(-2.6 + 0.5 * Math.sin(PV.t * 6), 0, 0.3);
     C.bc.material.opacity = 0.22 + 0.1 * Math.sin(PV.t * 4);
-    if (PV.t > m.nextT && PV.inside < 0) {
-      m.nextT = PV.t + 6;
-      toast('Patient ' + where(m.x, m.z));
-    }
-  } else if (PV.t > m.nextT && PV.inside < 0) {
+  }
+  if (PV.t <= m.nextT || PV.inside >= 0) return;
+  if (!inAmb()) {
+    /* hors de l'ambulance : rappel discret (avant : un message toutes les 6 s, partout) */
+    m.nextT = PV.t + 25;
+    toast(
+      "Mission d'ambulance en cours : reprends l'ambulance" + (m.aboard ? '.' : ' pour aller chercher le patient.'),
+    );
+    return;
+  }
+  if (!m.aboard) {
+    m.nextT = PV.t + 6;
+    toast('Patient ' + where(m.x, m.z));
+  } else {
     m.nextT = PV.t + 7;
     toast('Urgences : ' + where(HOSP.bay.x, HOSP.bay.z));
   }
