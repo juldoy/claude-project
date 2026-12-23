@@ -92,6 +92,8 @@ export function lookPanel(kind, tab) {
       plook[k] = v;
       if (['top', 'shirt', 'pants', 'skirt'].includes(k)) plook.uniform = null;
     }
+    /* choisir des vêtements enlève le maillot de bain (sinon le joueur reste en maillot) */
+    if (k === 'preset' || ['top', 'shirt', 'pants', 'skirt', 'shoe'].includes(k)) plook.swim = false;
     rebuildPlayer();
     kaching();
     lookPanel(kind, tab);
