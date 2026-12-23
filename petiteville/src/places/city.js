@@ -291,6 +291,39 @@ export function buildBuilding(b, i) {
     }
   }
 }
+/* au départ : les passants trop proches du joueur sont repoussés plus loin sur leur trajet (et s'éloignent),
+   pour ne pas apparaître entouré de monde (et habiller moins de PNJ à la première image) */
+export function spreadWalkers(px, pz, R = 32) {
+  for (const n of npcs) {
+    if (n.mode !== 'walk' || n.p == null) continue;
+    const c0 = n.c || 0,
+      lm = n.lim || 64,
+      a = n.alongX ? px : pz,
+      dq = n.fix - (n.alongX ? pz : px);
+    if (Math.abs(dq) >= R) continue;
+    const need = Math.sqrt(R * R - dq * dq);
+    if (Math.abs(n.p - a) >= need) continue;
+    /* côté le plus proche d'abord, sinon l'autre ; trajet trop court : le bout le plus loin */
+    const s0 = n.p >= a ? 1 : -1,
+      lo = c0 - lm,
+      hi = c0 + lm;
+    let p = null;
+    for (const s of [s0, -s0]) {
+      const q = a + s * (need + 2 + (n.sp || 1) * 3);
+      if (q >= lo && q <= hi) {
+        p = q;
+        break;
+      }
+    }
+    if (p == null) p = Math.abs(lo - a) > Math.abs(hi - a) ? lo : hi;
+    n.p = p;
+    n.dir = p >= a ? 1 : -1;
+    const wy = n.beach ? 0 : 0.15;
+    if (n.alongX) n.g.position.set(p, wy, n.fix);
+    else n.g.position.set(n.fix, wy, p);
+  }
+}
+
 export function buildCity() {
   const gm = TM(T.grass(), 'grass', { roughness: 1 });
   gm.map.repeat.set(520, 360);

@@ -24,7 +24,7 @@ import { arenaCamClamp, arenaSeatMenu, crowdAt, updateArena } from './places/are
 import { updateCruise } from './places/cruise.js';
 import { ARC, updateArcade } from './places/arcade.js';
 import { updateChocoOut } from './places/chocolaterie.js';
-import { B, buildCity, cars, coins, npcs, spots } from './places/city.js';
+import { B, buildCity, cars, coins, npcs, spots, spreadWalkers } from './places/city.js';
 import { enter, exitTo, setIndoor } from './places/doors.js';
 import { RIDE, updatePark, updateRide } from './places/fantasia.js';
 import { updateFantasia2 } from './places/fantasia2.js';
@@ -1149,6 +1149,7 @@ export function start(d) {
       PV.player.visible = false;
     }
   }
+  if (PV.inside < 0) spreadWalkers(PV.player.position.x, PV.player.position.z);
   hud();
   $('load').remove();
   window.claude?.hot?.snapshot?.(() => ({
