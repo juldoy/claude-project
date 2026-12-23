@@ -1234,6 +1234,8 @@ export function start(d) {
       docks,
       PEOPLE,
     };
+  /* compile tous les shaders dès le chargement : sinon chaque nouveau lieu en vue fige le jeu (surtout sur iPhone) */
+  renderer.compile(scene, camera);
   loop();
 }
 

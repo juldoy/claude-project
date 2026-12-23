@@ -8,19 +8,21 @@
    chaque objet est copiée dans les sommets (rendu identique, beaucoup moins d'appels de dessin, surtout sur iPad/iPhone).
    Si la couleur ou un réglage d'un de ces matériaux change ensuite, ses objets sortent du lot. */
 import * as THREE from 'three';
-import { camera, scene } from './engine.js';
+import { camera, renderer, scene } from './engine.js';
 
 const CELL = 100;
 const MAXV = 1200; /* sommets au plus par objet regroupé */
 /* masque du calque 31 : originaux regroupés (non dessinés ; perf.js saute aussi leurs matrices) */
 export const BATCHED = 2147483648; /* (1 << 31) >>> 0, comme THREE.Layers.set(31) */
 let batchList = []; /* lots actifs (vérification des objets : chaque image si proches, sinon 1 image sur 8) */
-let watch = null; /* Map matériau d'origine → { sig, items } pour les lots à couleurs dans les sommets */
+let watch = null; /* Map matériau d'origine → { m, sig, items } pour les lots à couleurs dans les sommets */
+let watchList = []; /* les mêmes, en tableau (vérifiés par quart à chaque image) */
 let snap = null; /* Map objet → état au début de l'observation */
 let items = []; /* originaux fusionnés : { o, b, st } (seulement pendant makeBatches ; ensuite dans chaque lot) */
 let batches = null; /* Map clé → { mesh, items } */
 let frame = 0;
 let ancSt = null; /* Map ancêtre (groupe) → état */
+let ancList = []; /* ancêtres surveillés : { p, st, c, r } (centre et rayon de leur contenu) */
 
 /* version de la géométrie (sommets modifiés sur place, ex. vagues) */
 const gv = o => (o.geometry ? o.geometry.attributes.position.version + (o.geometry.index?.version || 0) : 0);
@@ -321,18 +323,32 @@ function makeBatches() {
     if (it.b.vc) {
       const m = it.o.material;
       let w = watch.get(m);
-      if (!w) watch.set(m, (w = { sig: sig(m), items: [] }));
+      if (!w) watch.set(m, (w = { m, sig: sig(m), items: [] }));
       w.items.push(it);
     }
   batchList = [...batches.values()];
+  watchList = [...watch.values()];
+  watch = null;
   /* on ne surveille que les ancêtres d'objets retenus */
   const used = new Set();
   for (const it of items) for (const p of it.anc) used.add(p);
   for (const p of [...ancSt.keys()]) if (!used.has(p)) ancSt.delete(p);
+  const box = new THREE.Box3(),
+    byAnc = new Map();
+  for (const it of items) for (const p of it.anc) (byAnc.get(p) || byAnc.set(p, []).get(p)).push(it);
+  ancList = [...ancSt].map(([p, st]) => {
+    box.setFromObject(p);
+    const c = box.getCenter(new THREE.Vector3());
+    /* its : objets regroupés sous ce groupe (pour les sortir du lot sans parcourir tous les lots) */
+    return { p, st, c, r: box.isEmpty() ? 0 : box.getSize(new THREE.Vector3()).length() / 2, its: byAnc.get(p) };
+  });
+  ancSt = null;
   for (const b of batches.values()) rebuild(b);
   for (const it of items) it.o.layers.set(31);
   snap = null;
   items = null;
+  /* les lots à couleurs dans les sommets utilisent d'autres shaders : on les compile tout de suite (sinon saccade) */
+  renderer.compile(scene, camera);
 }
 
 /* l'objet a changé : il sort du lot et redevient dessiné tel quel. Ses triangles sont rendus dégénérés dans le lot
@@ -373,25 +389,31 @@ export function updateBatches() {
   if (!batchList.length) return;
   const dirty = new Set();
   /* ancêtres qui ont bougé ou ont été masqués : tous leurs descendants sortent du lot */
-  let moved = null;
-  for (const [p, st] of ancSt)
-    if (!same(p, st)) {
-      (moved ||= new Set()).add(p);
-      ancSt.delete(p);
-    }
-  if (moved)
-    for (const b of batchList) for (const it of [...b.items]) if (it.anc.some(p => moved.has(p))) eject(it, dirty);
-  /* matériaux dont la couleur (copiée dans les sommets) ou un réglage a changé */
-  for (const [m, w] of watch)
-    if (!sigSame(m, w.sig)) {
-      for (const it of w.items) eject(it, dirty);
-      watch.delete(m);
-    }
-  /* objets : lots proches à chaque image, lots au-delà du brouillard 1 image sur 8 (invisibles de toute façon) */
+  /* comme les objets : groupes proches à chaque image, groupes au-delà du brouillard 1 image sur 8 */
   const cp = camera.position,
     near = (scene.fog ? scene.fog.far : 300) + 30;
+  for (let i = ancList.length - 1; i >= 0; i--) {
+    const a = ancList[i];
+    if ((frame + i) & 7 && cp.distanceTo(a.c) - a.r > near) continue;
+    if (same(a.p, a.st)) continue;
+    for (const it of a.its) eject(it, dirty);
+    ancList[i] = ancList[ancList.length - 1];
+    ancList.pop();
+  }
+  /* matériaux dont la couleur (copiée dans les sommets) ou un réglage a changé */
+  /* un quart des matériaux par image (des centaines ; un changement de couleur se voit au plus 4 images plus tard) */
+  for (let i = watchList.length - 1; i >= 0; i--) {
+    if ((frame + i) & 3) continue;
+    const w = watchList[i];
+    if (sigSame(w.m, w.sig)) continue;
+    for (const it of w.items) eject(it, dirty);
+    watchList[i] = watchList[watchList.length - 1];
+    watchList.pop();
+  }
+  /* objets : lots proches 1 image sur 2 (un objet frappé part au plus 1 image en retard, invisible à 60 i/s),
+     lots au-delà du brouillard 1 image sur 8 (invisibles de toute façon) */
   for (const b of batchList) {
-    if ((frame + b.i) & 7 && cp.distanceTo(b.c) - b.r > near) continue;
+    if ((frame + b.i) & 1 || ((frame + b.i) & 7 && cp.distanceTo(b.c) - b.r > near)) continue;
     const its = b.items;
     for (let i = its.length - 1; i >= 0; i--) if (!same(its[i].o, its[i].st)) eject(its[i], dirty);
   }
