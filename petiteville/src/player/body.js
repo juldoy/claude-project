@@ -885,11 +885,12 @@ export function dressBody(p, L, lite = false) {
     if (top !== 'dress') mats.pants = sk.material;
     b0.parent.add(sk);
   }
-  if (topless) {
+    if (topless) {
     const matA = new THREE.MeshStandardMaterial({ color: 0x8a4f45, roughness: 0.9 });
     const matT = new THREE.MeshStandardMaterial({ color: 0x6d3a32, roughness: 0.75 });
     const chest = bone('spine_03') || bone('spine_02');
     if (chest) {
+      const nipples = [];
       for (const sx of [-1, 1]) {
         const gN = new THREE.Group();
         gN.position.set(sx * 0.09, 0.04, 0.12);
@@ -899,7 +900,9 @@ export function dressBody(p, L, lite = false) {
         t.position.z = 0.022;
         gN.add(a, t);
         chest.add(gN);
+        nipples.push(gN);
       }
+      root.userData.nipples = nipples; // pas de if (!RIG) ici
     }
   }
   /* cheveux et barbe réalistes */
@@ -1001,6 +1004,7 @@ export function dressBody(p, L, lite = false) {
     };
   }
   ud.rig = RIG;
+  if (root.userData.nipples) RIG.nipples = root.userData.nipples;
   /* recolor (bronzage, etc.) vise aussi le corps réaliste */
   const rc = ud.recolor;
   ud.recolor = (role, c) => {
@@ -1014,6 +1018,10 @@ export function undressBody(p) {
   const ud = p.userData,
     R = ud.rig;
   if (!R) return;
+  if (R.nipples) {
+    R.nipples.forEach(n => n.parent && n.parent.remove(n));
+    R.nipples = null;
+  }
   p.remove(R.root);
   ud.legs.forEach(l => (l.children[0].visible = true));
   ud.arms.forEach((a, i) => {
