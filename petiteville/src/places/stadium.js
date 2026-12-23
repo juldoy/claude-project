@@ -636,7 +636,6 @@ function crowdCar(c, dt) {
       cu.vz *= 0.85;
       noise(0.16, 200, Math.min(1, 0.5 + sp * 0.04));
       PV.shake = Math.max(PV.shake, 0.3);
-      toast(['Bang!', 'Oups…', 'Attention aux piétons!', 'Vole, vole!'][Math.floor(Math.random() * 4)]);
       return true;
     }
     /* au pas : le piéton s'écarte de l'auto au lieu de se faire traverser */

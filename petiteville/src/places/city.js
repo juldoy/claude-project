@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addSway } from '../world/sway.js';
+import { addSway, breakable } from '../world/sway.js';
 import { PV } from '../core/state.js';
 import { FARM_DX } from './farm.js';
 import { SKINS, gc, person } from '../characters.js';
@@ -330,14 +330,18 @@ export function buildCity() {
     ci.rotation.x = -PI / 2;
     ci.position.set(0, 0.12, 37);
     scene.add(ci);
-    const tr = new THREE.Mesh(blob(1.1), M(0x3f7a33, 0.9));
-    tr.position.set(0, 1.2, 37);
+    const trG = new THREE.Group(),
+      tr = new THREE.Mesh(blob(1.1), M(0x3f7a33, 0.9));
+    trG.position.set(0, 0, 37);
+    scene.add(trG);
+    tr.position.set(0, 1.2, 0);
     tr.castShadow = true;
-    scene.add(tr);
-    /* arbuste du rond-point : solide, ses branches plient quand on le pousse ou qu'une auto le frappe */
+    trG.add(tr);
+    /* arbuste du rond-point : solide à pied, ses branches plient quand on le pousse ; arraché par une auto rapide */
     const trC = { x0: -1.2, x1: 1.2, z0: 35.8, z1: 38.2 };
     colliders.push(trC);
     addSway(tr, trC, { soft: true, amp: 0.18, k: 26 });
+    breakable(trG, trC, 'Arbuste du rond-point arraché!');
   }
   rz.receiveShadow = true;
   scene.add(rz);

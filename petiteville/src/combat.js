@@ -21,7 +21,7 @@ export function tackle(n, dx, dz) {
   n.spin = 7 + rnd() * 5;
   noise(0.16, 200, 1);
   PV.shake = Math.max(PV.shake, 0.35);
-  toast(n.uniform ? 'Tu as plaqué le policier!' : ['Plaqué!', 'Touché!', 'Quel plaquage!'][Math.floor(rnd() * 3)]);
+  if (n.uniform) toast('Tu as plaqué le policier!'); /* pas de bulle sur les chocs ordinaires (demande de Jul) */
 }
 export function punch() {
   if (mg) {
@@ -50,8 +50,7 @@ export function punch() {
   const fx = Math.sin(PV.face),
     fz = Math.cos(PV.face),
     p = PV.player.position;
-  let hit = false,
-    cop = false;
+  let hit = false;
   for (const n of npcs) {
     if (n.hit) continue;
     const dx = n.g.position.x - p.x,
@@ -63,10 +62,7 @@ export function punch() {
       const pk = PV.t < PV.strongUntil ? 1.8 : 1;
       n.v = new THREE.Vector3(fx * 5.5 * pk, 3.8 * pk, fz * 5.5 * pk);
       n.spin = 6 + rnd() * 5;
-      if (n.uniform) {
-        cop = true;
-        toast('Hé! Pas le policier!');
-      }
+      if (n.uniform) toast('Hé! Pas le policier!');
     }
   }
   if (hit) {
@@ -74,7 +70,6 @@ export function punch() {
       noise(0.14, 220, 0.9);
       PV.shake = Math.max(PV.shake, 0.25);
     }, 120);
-    if (!cop) toast(['Pow!', 'Bam!', 'K.O.!', 'Boum!'][Math.floor(rnd() * 4)]);
   }
 }
 export let running = false;

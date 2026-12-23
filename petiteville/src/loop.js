@@ -158,31 +158,13 @@ export function update(dt) {
           indoorShove(n.indoor, dx, dz, mag);
           return;
         }
-        /* foule de l'aréna ou de la place du stade : bloque, sans tomber */
-        if (n && n.crowd) {
-          if (PV.t - PV.lastShoveMsg > 2.5) {
-            PV.lastShoveMsg = PV.t;
-            toast(
-              ['Pardon!', 'Hé, fais la file!', 'Oups, excuse!', 'Tasse-toi pas trop!'][Math.floor(Math.random() * 4)],
-            );
-          }
-          return;
-        }
+        /* foule de l'aréna ou de la place du stade : bloque, sans tomber (aucune bulle de texte sur les collisions) */
+        if (n && n.crowd) return;
         if (!n || PV.t - (n.shT || 0) < 0.45 || ['sit', 'lie', 'swim'].includes(n.mode)) return;
         n.shT = PV.t;
         const f = 1.4 + 3.2 * mag;
         n.shove = { vx: dx * f, vz: dz * f, age: 0, fx: PV.player.position.x, fz: PV.player.position.z };
         noise(0.08, 260, 0.25);
-        if (PV.t - PV.lastShoveMsg > 1.6) {
-          PV.lastShoveMsg = PV.t;
-          toast(
-            n.uniform
-              ? 'Hé! Recule, toi!'
-              : ['Hé!', 'Attention!', 'Fais attention!', 'Oups, pardon...', 'Tasse-toi!'][
-                  Math.floor(Math.random() * 5)
-                ],
-          );
-        }
       };
       const stkN = npcAt(p.x, p.z);
       /* déjà collé à quelqu'un : on peut bouger, mais une personne de la foule ne se traverse pas (on doit s'en éloigner) */

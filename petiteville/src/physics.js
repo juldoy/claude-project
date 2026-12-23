@@ -4,7 +4,7 @@ import { noise } from './audio.js';
 import { PI } from './core/engine.js';
 import { colliders, stepH } from './core/textures.js';
 import { carCol } from './places/beach.js';
-import { swayKick } from './world/sway.js';
+import { swayKick, swayStop } from './world/sway.js';
 import { cars, poles } from './places/city.js';
 import { endEmote } from './player/emotes.js';
 import { dockY, ripple, splash, waveY } from './player/swim.js';
@@ -53,7 +53,6 @@ export function carCircles(k) {
 export function impact(sp) {
   if (sp < 3) return;
   PV.shake = Math.max(PV.shake, Math.min(1, sp / 16));
-  if (sp > 9) toast(sp > 16 ? 'CRASH!' : 'Boum!');
 }
 export function knock(P, vx, vz) {
   if (P.down) return;
@@ -67,7 +66,6 @@ export function knock(P, vx, vz) {
   P.axis = new THREE.Vector3(vz / d, 0, -vx / d);
   P.ang = 0;
   P.va = 1.5;
-  toast('Poteau à terre!');
 }
 export function physics(dt, ix, iy) {
   for (const k of cars) {
@@ -213,14 +211,15 @@ export function physics(dt, ix, iy) {
         k.position.z += nz * pen;
         const vn = u.vx * nx + u.vz * nz;
         if (vn >= 0) continue;
-        if (c.sway) swayKick(c.sway, u.vx, u.vz);
         if (c.pole && -vn > 5) {
+          if (c.sway) swayStop(c.sway);
           knock(c.pole, u.vx, u.vz);
           u.vx *= 0.8;
           u.vz *= 0.8;
           PV.shake = Math.max(PV.shake, 0.35);
           continue;
         }
+        if (c.sway) swayKick(c.sway, u.vx, u.vz);
         const J = -(1 + 0.25) * vn,
           Jx = J * nx,
           Jz = J * nz;

@@ -4,7 +4,7 @@ import { kaching, noise, tone } from '../audio.js';
 import { SKINS, gc, person, walkAnim } from '../characters.js';
 import { jx, keys } from '../controls.js';
 import { $, PI, scene } from '../core/engine.js';
-import { M, T, TM, box, label, speck, tex } from '../core/textures.js';
+import { M, T, TM, box, colliders, label, speck, steps, tex } from '../core/textures.js';
 import { propSign } from '../world/props.js';
 import { panel } from './casino.js';
 import { spots } from './city.js';
@@ -85,6 +85,25 @@ export function buildPuttHoles(holes, y = 0) {
       const L = Math.hypot(x1 - x0, z1 - z0),
         w = box(L + th * 2, 0.2, th * 2, 0, cx + (x0 + x1) / 2, y + 0.03, cz + (z0 + z1) / 2, { mat: wallM });
       w.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+      /* bordure = marche basse : on l'enjambe à pied, un véhicule monte par-dessus (au lieu de la traverser) ;
+         une bordure en biais est découpée en petits morceaux pour suivre sa forme */
+      if (!y) {
+        const n = Math.max(1, Math.ceil((Math.abs((x1 - x0) * (z1 - z0)) / (L || 1) / 0.3) * 2)),
+          r = th + 0.12;
+        for (let i = 0; i < n; i++) {
+          const ax = cx + x0 + ((x1 - x0) * i) / n,
+            az = cz + z0 + ((z1 - z0) * i) / n,
+            bx = cx + x0 + ((x1 - x0) * (i + 1)) / n,
+            bz = cz + z0 + ((z1 - z0) * (i + 1)) / n;
+          steps.push({
+            x0: Math.min(ax, bx) - r,
+            x1: Math.max(ax, bx) + r,
+            z0: Math.min(az, bz) - r,
+            z1: Math.max(az, bz) + r,
+            h: 0.23,
+          });
+        }
+      }
     };
     for (let i = 0; i < H.poly.length; i++) {
       const a = H.poly[i],
@@ -101,6 +120,7 @@ export function buildPuttHoles(holes, y = 0) {
       rg.rotation.x = PI / 2;
       rg.position.set(cx + x, y + 0.2, cz + z);
       scene.add(rg);
+      if (!y) steps.push({ x0: cx + x - r, x1: cx + x + r, z0: cz + z - r, z1: cz + z + r, h: 0.27 });
     });
     const cup = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), M(0x0b0b0b, 0.9));
     cup.rotation.x = -PI / 2;
@@ -143,6 +163,8 @@ export function buildPuttHoles(holes, y = 0) {
       }
       g.add(bl);
       H.millG = bl;
+      /* moulin solide (à pied et en véhicule) */
+      if (!y) colliders.push({ x0: cx - 1.3, x1: cx + 1.3, z0: cz - 0.5, z1: cz });
       H.gate = [-0.35, 0.35, 0.35, 0.35, 0.08];
     }
     if (H.mover) {

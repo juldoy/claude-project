@@ -1002,7 +1002,6 @@ export function updateFantasia2(dt) {
             if (k === 0 && RIDE && RIDE.kind === 'bumper') {
               noise(0.25, 160, 0.4);
               PV.shake = 0.25;
-              toast(['BOUM!', 'PAF!', 'BANG!', 'Bing!'][Math.floor(Math.random() * 4)]);
             }
           }
         }

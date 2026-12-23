@@ -18,7 +18,7 @@ import { hud, toast } from '../ui/hud.js';
 import { openMenu } from '../ui/menus.js';
 import { boats, makeBoat, moor } from '../vehicles/boats.js';
 import { addBench } from '../world/props.js';
-import { addSway } from '../world/sway.js';
+import { addSway, breakable } from '../world/sway.js';
 
 export let ISL, APH, ISLES, ROCKS, doves, LH;
 
@@ -388,6 +388,7 @@ export function buildBeach(still) {
   box(1.2, 0.6, 0.15, 0xd32f2f, 0, 2.35, -0.6, LGP);
   for (let k = 0; k < 5; k++) box(0.7, 0.05, 0.12, 0xf5f5f5, 0, 0.35 + k * 0.42, 0.85, LGP);
   addSway(lgG, lgC, { amp: 0.05, k: 40 });
+  breakable(lgG, lgC, 'Chaise du sauveteur à terre!');
   spots.push({
     x: 42,
     z: 47,
@@ -401,17 +402,21 @@ export function buildBeach(still) {
   });
   const ls = label('SAUVETEUR', '#d32f2f', '#fff', 1.4, 0.35, lgG);
   ls.position.set(0, 2.05, 0.82);
-  for (const x of [27.5, 34.5]) box(0.1, 2.4, 0.1, 0xffffff, x, 0, 45, { col: true });
+  /* filet + poteaux = un groupe (pied au centre) : solide à pied, plie quand on le pousse, tombe sous une auto */
+  const netG = new THREE.Group();
+  netG.position.set(31, 0, 45);
+  scene.add(netG);
+  for (const x of [-3.5, 3.5]) box(0.1, 2.4, 0.1, 0xffffff, x, 0, 0, { parent: netG });
   const net = new THREE.Mesh(
     new THREE.PlaneGeometry(7, 0.8),
     new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
   );
-  net.position.set(31, 1.95, 45);
-  scene.add(net);
-  /* le filet est solide (on ne le traverse pas) mais plie quand on le pousse ou qu'une auto le frappe */
-  const netC = { x0: 27.5, x1: 34.5, z0: 44.92, z1: 45.08 };
+  net.position.set(0, 1.95, 0);
+  netG.add(net);
+  const netC = { x0: 27.45, x1: 34.55, z0: 44.92, z1: 45.08 };
   colliders.push(netC);
   addSway(net, netC, { soft: true, amp: 0.3, k: 22, bulge: 0.3 });
+  breakable(netG, netC, 'Filet de volley arraché!');
   ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), M(0xfff176, 0.5));
   ball.castShadow = true;
   scene.add(ball);
@@ -729,6 +734,7 @@ export function buildParty(still) {
     pm.position.set(px, 0, pz);
     pm.userData.sway = 1;
     addSway(pm, pc, { amp: 0.07, k: 14 });
+    breakable(pm, pc, 'Palmier à terre!');
   }
   /* bar de plage */
   {

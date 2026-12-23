@@ -1,7 +1,6 @@
 import { PV } from '../core/state.js';
 import { noise } from '../audio.js';
 import { blocked } from '../physics.js';
-import { toast } from '../ui/hud.js';
 
 /* ---------- personnes à l'intérieur : solides et bousculables ---------- */
 export const indoorPeople = [];
@@ -20,10 +19,6 @@ export function indoorShove(o, dx, dz, mag) {
   const fixed = Math.abs(o.g.userData.legs[0].rotation.x) > 0.5 || o.g.position.y > 0.15 || o.g.rotation.x !== 0;
   /* une personne assise/couchée ne bouge pas : pas de « toc » (avant : un bruit sec toutes les 0,45 s en la frôlant) */
   if (!fixed) noise(0.08, 260, 0.25);
-  if (PV.t - PV.lastShoveMsg > 1.6) {
-    PV.lastShoveMsg = PV.t;
-    toast(['Hé!', 'Attention!', 'Pardon?', 'Tasse-toi!', 'Oups...'][Math.floor(Math.random() * 5)]);
-  }
   if (!fixed) {
     const f = 1.4 + 3.2 * mag;
     o.sh = { vx: dx * f, vz: dz * f, age: 0 };
