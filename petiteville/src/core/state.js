@@ -77,6 +77,7 @@ export const PV = {
   menuPos: null,
   // combat
   punchT: -9,
+  hitBack: null, // recul du joueur frappé par un PNJ qui riposte {t,x,z}
   // vehicles/boats
   lyreT: 0,
   lyreI: 0,
