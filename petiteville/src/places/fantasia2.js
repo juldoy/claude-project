@@ -117,8 +117,11 @@ export function buildFantasia2() {
   };
   const sp = l => spots.find(s => s.where === -1 && s.label === l);
   /* files d'attente des manèges existants */
-  queueLine(-178, -101.8, 0, '', sp('Monter dans le Dragon Rouge'));
-  queueLine(-113.6, -127.7, PI / 2, '', sp('Monter dans la grande roue'), -1);
+  /* montagne russe : file le long du quai de la station (entrée à l'est, près de l'allée) */
+  queueLine(-179.4, -101.2, PI / 2, '', null, -1);
+  /* grande roue : file au sud du quai d'embarquement, entrée sur l'allée du bateau pirate */
+  queueLine(-116.1, -125.2, 0, '', null);
+  seg(-112.8, -118, -104, -118, 3);
   queueLine(-118, -34, 0, '', sp('Monter sur un cheval du carrousel'));
   queueLine(-186, -57.4, 0, '', sp('Embarquer : LA CHUTE LIBRE'));
   queueLine(-150, -47.6, 0, '', sp('Embarquer : SAUTE-GRENOUILLE'), -1);
