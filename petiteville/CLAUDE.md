@@ -180,7 +180,9 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     `hpChair`, `hpStaff`, `hpGlass` (vitre intérieure claire : `glassMat` paraît noire vue de haut).
     Ambulance conduisible (type `ambulance`, sirène) sous la marquise est : `userData.act` = missions d'appel d'urgence
     (faisceau rouge, embarquer le patient, déposer aux urgences, argent selon le temps).
-  - Parc d'attractions Fantasia (en face de l'école ; `buildFantasia`, `buildFantasia2`) : montagne russe avec loop,
+  - Parc d'attractions Fantasia (en face de l'école ; `buildFantasia`, `buildFantasia2`) : montagne russe avec loop
+    (`places/coaster.js` : parcours `coasterTrack`, vitesse par énergie `V[]`, voie inclinée dans les virages, position
+    interpolée `C.at`, caméra du passager à hauteur des yeux avec `camera.up` incliné, remis à la descente),
     grande roue, carrousel, tours de chute, chaises volantes, simulateur 4D, bateau pirate, tasses tournantes,
     autos tamponneuses, Mission Galactique (manège intérieur où on tire sur des cibles), jeux de toutous,
     parade de mascottes (collision `mascBump`, vrai câlin `mascHug`), files d'attente réalistes.
