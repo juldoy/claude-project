@@ -1424,6 +1424,12 @@ export function buildFantasia() {
     PARK.parade.forEach(m => {
       m.g.position.set(-104, 0, -40 - m.d * 0.5);
     });
+    /* « Câlin à … » suit sa mascotte : sans ça, le spot restait à (0,0), au centre-ville, tant qu'on n'avait pas vu le parc */
+    PARK.mascSpots.forEach((sp, k) => {
+      const g = PARK.parade[k].g;
+      sp.x = g.position.x;
+      sp.z = g.position.z;
+    });
   }
   /* visiteurs */
   for (let k = 0; k < 10; k++) {
