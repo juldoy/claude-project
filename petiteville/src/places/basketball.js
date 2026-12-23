@@ -7,6 +7,7 @@ import { running } from '../combat.js';
 import { jx, jy, keys } from '../controls.js';
 import { $, PI, scene } from '../core/engine.js';
 import { M, T, TM, box, colliders, label } from '../core/textures.js';
+import { breakable } from '../world/sway.js';
 import { npcs, spots } from './city.js';
 import { endEmote } from '../player/emotes.js';
 import { setPose } from '../player/player.js';
@@ -84,17 +85,22 @@ export function buildCourt() {
     bb.nets.push(net);
     h.net = net;
   }
-  for (const s of [-1, 1])
-    for (const x of [-8, 0, 8]) {
-      box(0.08, 3, 0.08, 0x9e9e9e, cx + x, 0, cz + s * (W / 2 + 2), { shadow: false });
-    }
+  /* clôtures des côtés : un groupe par côté (poteaux + grillage), solide à pied ; renversée par un véhicule rapide */
   for (const s of [-1, 1]) {
+    const fg = new THREE.Group(),
+      fz = cz + s * (W / 2 + 2);
+    fg.position.set(cx, 0, fz);
+    scene.add(fg);
+    for (const x of [-8, 0, 8]) box(0.08, 3, 0.08, 0x9e9e9e, x, 0, 0, { shadow: false, parent: fg });
     const f = new THREE.Mesh(
       new THREE.PlaneGeometry(L + 4, 3),
       new THREE.MeshBasicMaterial({ color: 0x777777, wireframe: true, transparent: true, opacity: 0.35 }),
     );
-    f.position.set(cx, 1.5, cz + s * (W / 2 + 2));
-    scene.add(f);
+    f.position.set(0, 1.5, 0);
+    fg.add(f);
+    const fc = { x0: cx - (L + 4) / 2, x1: cx + (L + 4) / 2, z0: fz - 0.06, z1: fz + 0.06 };
+    colliders.push(fc);
+    breakable(fg, fc);
   }
   box(4, 0.45, 0.6, 0x8d6e63, cx - 4, 0, cz + W / 2 + 1.2, { col: true });
   box(4, 0.45, 0.6, 0x8d6e63, cx + 4, 0, cz + W / 2 + 1.2, { col: true });

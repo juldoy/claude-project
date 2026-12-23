@@ -1,7 +1,8 @@
 /* Réactions au contact (plage) : un objet souple (filet de volley, arbuste) plie quand on le pousse à pied ;
-   tous (palmiers, chaise du sauveteur aussi) tremblent quand une auto les frappe. Le collider reste solide :
-   on ne traverse jamais l'objet, il réagit seulement. Ressort amorti par objet, pivot = origine de l'objet. */
+   tous (palmiers, chaise du sauveteur aussi) tremblent quand une auto les frappe doucement et cassent (`breakable`) sur un choc fort. À pied, le collider
+   reste solide : on ne traverse jamais l'objet, il réagit seulement. Ressort amorti par objet, pivot = origine de l'objet. */
 import { PV } from '../core/state.js';
+import { poles } from '../places/city.js';
 
 export const SWAY = [];
 
@@ -29,6 +30,25 @@ export function addSway(o, c, { soft = false, amp = 0.1, k = 30, bulge = 0 } = {
   SWAY.push(c.sway);
 }
 
+/* objet renversé (poteau cassable) : on remet l'inclinaison à zéro, le renversement prend le relais */
+export function swayStop(s) {
+  s.ax = s.az = s.vx = s.vz = 0;
+  s.still = true;
+  s.o.rotation.x = s.rx0;
+  s.o.rotation.z = s.rz0;
+  if (s.bulge) s.o.position.set(s.px0, s.o.position.y, s.pz0);
+}
+
+/* objet qui casse sous un véhicule (reçoit le choc fort) : réutilise les poteaux de physics.js (`poles`) —
+   il se renverse autour de son pied, l'auto passe, il se relève 40 s plus tard quand aucune auto n'est proche.
+   g : groupe dont l'origine est au pied ; c : son collider (solide à pied) */
+export function breakable(g, c, msg) {
+  const P = { g, c, down: 0, ang: 0, va: 0, msg };
+  c.pole = P;
+  poles.push(P);
+  return P;
+}
+
 /* appelé par physics.js quand une auto frappe le collider (vitesse avant le rebond) : secousse selon la vitesse */
 export function swayKick(s, vx, vz) {
   const sp = Math.hypot(vx, vz);
@@ -53,6 +73,7 @@ export function updateSway(dt) {
   dt = Math.min(dt, 0.05);
   for (const s of SWAY) {
     const c = s.c;
+    if (c.pole && c.pole.down) continue;
     if (s.still && (!s.soft || Math.abs(P.x - c.x0) > 30 || Math.abs(P.z - c.z0) > 30)) continue;
     /* à pied : pousser un objet souple le fait plier dans le sens de la marche */
     if (s.soft && !PV.driving && (PV.mvx || PV.mvz) && dBox(c, P.x, P.z) < 0.6) {

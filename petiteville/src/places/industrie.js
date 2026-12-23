@@ -8,7 +8,7 @@ import { roomLight } from '../core/perf.js';
 import { M, T, TM, blob, box, checker, chrome, colliders, emit, glassMat, label } from '../core/textures.js';
 import { TOWER } from './beach.js';
 import { placeBld, shell } from './buildings.js';
-import { addProp } from '../world/props.js';
+import { addProp, propSign } from '../world/props.js';
 import { B, cars } from './city.js';
 import { fade } from './doors.js';
 import { hotelLift } from './hotel.js';
@@ -156,8 +156,10 @@ export function buildIndustrie() {
     const l = label('ZONE INDUSTRIELLE', '#455a64', '#ffeb3b', 4.4, 0.8);
     l.position.set(7.4, 2.6, -97);
     l.rotation.y = -PI / 2;
-    box(0.12, 2.2, 0.12, 0x5d4037, 7.4, 0, -95.6);
-    box(0.12, 2.2, 0.12, 0x5d4037, 7.4, 0, -98.4);
+    /* pancarte percutable (revole sous un véhicule, solide à pied) */
+    const zp1 = box(0.12, 2.2, 0.12, 0x5d4037, 7.4, 0, -95.6),
+      zp2 = box(0.12, 2.2, 0.12, 0x5d4037, 7.4, 0, -98.4);
+    propSign([l, zp1, zp2], [zp1, zp2]);
     const lot = new THREE.Mesh(new THREE.PlaneGeometry(40, 58), am.clone());
     lot.material.map = am.map.clone();
     lot.material.map.repeat.set(8, 12);

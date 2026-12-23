@@ -323,7 +323,6 @@ export function updateBoat(dt, ix, iy) {
     nz = b.position.z + u.vz * dt;
   if (!boatBlocked(b.position.x, b.position.z, b) && boatBlocked(nx, nz, b)) {
     if (Math.abs(vf) > 6) {
-      toast('Boum!');
       PV.shake = 0.4;
       noise(0.2, 180, 0.7);
     }

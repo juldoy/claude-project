@@ -77,7 +77,6 @@ export const PV = {
   menuPos: null,
   // combat
   punchT: -9,
-  lastShoveMsg: -9,
   // vehicles/boats
   lyreT: 0,
   lyreI: 0,

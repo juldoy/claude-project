@@ -13,7 +13,6 @@ export function hydrantHit(P, vx, vz) {
     v: new THREE.Vector3(vx * 0.7, 7 + sp * 0.35, vz * 0.7),
     spin: new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 14),
   };
-  toast('Borne-fontaine arrachée!');
   const N = 360,
     geo = new THREE.BufferGeometry(),
     pos = new Float32Array(N * 3),
