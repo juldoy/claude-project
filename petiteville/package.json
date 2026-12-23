@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "oxlint -c .oxlintrc.json --max-warnings=59 src tests vite.config.js",
+    "lint": "oxlint -c .oxlintrc.json --max-warnings=57 src tests vite.config.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:modules": "node tests/check-modules.mjs",
