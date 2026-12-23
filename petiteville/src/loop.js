@@ -57,6 +57,7 @@ import { checkWkDoor, exitWk, wk, wkPanel } from './vehicles/garage.js';
 import { updateRadio } from './vehicles/radio.js';
 import { updateGeysers } from './world/hydrants.js';
 import { updateProps } from './world/props.js';
+import { updateSway } from './world/sway.js';
 import { updateWaterTower } from './world/waterTower.js';
 
 export let camPos, look, clock;
@@ -379,6 +380,7 @@ export function update(dt) {
   updateCorn(dt);
   updateRadio();
   updateProps(dt);
+  updateSway(dt);
   animalCar(dt);
   updateIndoorPeople(dt);
   if (PV.roof && PV.t > PV.beatT) {

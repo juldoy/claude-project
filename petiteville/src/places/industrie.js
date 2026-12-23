@@ -8,6 +8,7 @@ import { roomLight } from '../core/perf.js';
 import { M, T, TM, blob, box, checker, chrome, colliders, emit, glassMat, label } from '../core/textures.js';
 import { TOWER } from './beach.js';
 import { placeBld, shell } from './buildings.js';
+import { addProp } from '../world/props.js';
 import { B, cars } from './city.js';
 import { fade } from './doors.js';
 import { hotelLift } from './hotel.js';
@@ -204,9 +205,14 @@ export function buildIndustrie() {
     }
   });
   buildWaterTower();
+  /* palettes de boîtes : solides à pied, elles revolent quand une auto les frappe */
   for (let k = 0; k < 6; k++) {
-    const pl = box(1.2, 0.15, 1.2, 0x8d6e4a, 14 + k * 1.5, 0, -118);
-    for (let j = 0; j < 2; j++) box(1, 0.4, 1, 0xd7b98e, 14 + k * 1.5, 0.15 + j * 0.4, -118);
+    const pg = new THREE.Group();
+    pg.position.set(14 + k * 1.5, 0, -118);
+    scene.add(pg);
+    box(1.2, 0.15, 1.2, 0x8d6e4a, 0, 0, 0, { parent: pg });
+    for (let j = 0; j < 2; j++) box(1, 0.4, 1, 0xd7b98e, 0, 0.15 + j * 0.4, 0, { parent: pg });
+    addProp(pg, 0.08, { snd: 260, bounce: 0.3 });
   }
   /* intérieur de l'usine */
   {

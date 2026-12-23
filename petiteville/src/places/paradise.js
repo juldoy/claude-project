@@ -6,7 +6,6 @@ import { M, box, colliders, label, rnd } from '../core/textures.js';
 import { ISLES } from './beach.js';
 import { spots } from './city.js';
 import { fade } from './doors.js';
-import { mapLabels } from './zoo.js';
 import { lounger, reclineOn, reclinePerson } from './lounger.js';
 import { docks, landH } from '../player/swim.js';
 import { hud, toast } from '../ui/hud.js';
@@ -36,7 +35,7 @@ export function buildParadise(sandT, still) {
   isl.position.set(X, PAR.cy, Z);
   isl.receiveShadow = true;
   scene.add(isl);
-  mapLabels.push({ n: 'Île Paradis', door: { x: X, z: Z } });
+  /* île secrète (règle de Jul) : jamais d'étiquette ni de dessin sur la carte (voir ui/map.js) */
   const cols = [0x26c6da, 0xff7043, 0xffca28, 0xec407a, 0x66bb6a, 0x42a5f5, 0xab47bc, 0xef5350, 0x8d6e63],
     hairs = [0x2a1a10, 0x111111, 0x8a5a2b, 0xc9a55a, 0x5a3a1a, 0xe0c27a, 0x7a3b1a];
   let ci = 0;
