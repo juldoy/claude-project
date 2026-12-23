@@ -98,7 +98,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       ? pick(['fit', 'avg', 'fit'])
       : pick(['muscle', 'fit', 'fit', 'avg', 'avg', 'thin'])); /* hommes : du musclé au normal */
   const swim = !!o.swim,
-    bikini = swim && fem && !!o.bikini;
+    bikini = swim && fem && !!o.bikini,
+    topless = swim && fem && !!o.topless;
   const top = o.greek
     ? 'dress'
     : swim
@@ -293,8 +294,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         [0, 0.91],
       ]),
       m: mx(0, 0, 0, bx * 0.98, 1, 0.68),
-      c: top === 'dress' || top === 'swimsuit' ? shirt : pants,
-      role: top === 'dress' || top === 'swimsuit' ? 'shirt' : 'pants',
+      c: top === 'dress' || top === 'swimsuit' || bikini || topless ? shirt : pants,
+      role: top === 'dress' || top === 'swimsuit' || bikini || topless ? 'shirt' : 'pants',
     },
     {
       g: lathe('tor3' + tk, [
@@ -310,8 +311,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         [0, 1.45],
       ]),
       m: mx(0, 0, 0, 1, 1, 0.7),
-      c: top === 'shirtless' || bikini ? skin : shirt,
-      role: top === 'shirtless' || bikini ? 'skin' : 'shirt',
+      c: top === 'shirtless' || bikini || topless ? skin : shirt,
+      role: top === 'shirtless' || bikini || topless ? 'skin' : 'shirt',
     },
     {
       g: gc('neck3', () => new THREE.CylinderGeometry(0.053, 0.062, 0.13, 12)),
@@ -360,7 +361,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
     ),
   ];
   /* bikini : haut deux-pièces (bande sur la poitrine), ventre à découvert */
-  if (bikini)
+  if (bikini && !topless)
     body.push({
       g: lathe('bik3' + tk, [
         [(wa + ch) / 2 + 0.012, 1.12],
@@ -372,6 +373,30 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       c: shirt,
       role: 'shirt',
     });
+    if (topless) {
+    const areola = 0xb07a6a,
+      tip = 0x9a5f55,
+      yChest = 1.22,
+      xOff = ch * 0.55,
+      zOff = 0.11;
+    for (const sx of [-1, 1]) {
+      body.push(
+        {
+          g: S(0.028, 12, 10),
+          m: mx(sx * xOff, yChest, zOff, 1.15, 0.85, 0.55),
+          c: areola,
+          role: 'skin',
+        },
+        {
+          g: S(0.012, 10, 8),
+          m: mx(sx * xOff, yChest, zOff + 0.012, 1, 0.9, 0.9),
+          c: tip,
+          role: 'skin',
+        },
+      );
+    }
+  }
+
   const iHair = body.length;
   {
     const capK = { buzz: 0.5, mohawk: 0.45, spiky: 0.5 }[style] || 0.56;
@@ -858,6 +883,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       skirt,
       swim,
       bikini,
+      topless,
       uniform: o.uniform || null,
       party: !!o.party,
       /* silhouette du corps réaliste des adultes : sablier (femmes) ; hommes selon la carrure (musclé, athlétique, normal) */
