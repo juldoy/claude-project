@@ -45,8 +45,7 @@ export function buildParadise(sandT, still) {
     const i = ci++;
     return person(cols[i % 9], cols[(i + 5) % 9], SKINS[(i * 3) % 5], hairs[i % 7], fem, {
       swim: true,
-      bikini: false,
-      topless: !!fem,
+      bikini: fem && i % 3 === 0,
       build: fem ? 'fit' : 'muscle',
       shape: fem ? 'curvy' : 'toned',
     });

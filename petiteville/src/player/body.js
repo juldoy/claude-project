@@ -692,12 +692,11 @@ export function dressBody(p, L, lite = false) {
     bone = n => bones[src.names.indexOf(n)];
   /* peau « réaliste chaude » (choix de Jul) : satinée, léger reflet et lueur chaude */
   const src0 = b0.material,
-    topless = !!L.topless && !!L.fem,
     skinMat = new (lite ? THREE.MeshStandardMaterial : THREE.MeshPhysicalMaterial)({
       name: src0.name,
       color: L.skin,
-      map: topless ? null : src0.map,
-      normalMap: topless ? null : src0.normalMap,
+      map: src0.map,
+      normalMap: src0.normalMap,
       normalScale: new THREE.Vector2(1, 1).multiplyScalar(
         L.fem ? 0.35 : { toned: 0.32, athletic: 0.25, natural: 0.12, muscled: 0.5 }[shape] || 0.3,
       ) /* relief des muscles, doux */,
@@ -775,8 +774,8 @@ export function dressBody(p, L, lite = false) {
     }
     if (!skirt) {
       /* pantalon jusque dans la chaussure : sinon les longs triangles de la cheville (modèle allégé) sont exclus → fente */
-      const low = swim ? (L.fem ? 0.48 : 0.4) : 0.03 /* femmes : bas de maillot (plus la texture seule) */,
-        hi = HIP + (swim ? 0.125 : 0.1);
+      const low = swim ? (L.fem ? 1 : 0.4) : 0.03,
+        hi = HIP + (swim ? 0.125 : 0.1); /* maillot : couvre la bande sombre peinte sur la texture */
       if (low < 1)
         add(
           clothShell(
@@ -864,65 +863,7 @@ export function dressBody(p, L, lite = false) {
     if (top !== 'dress') mats.pants = sk.material;
     b0.parent.add(sk);
   }
-  if (topless) {
-    const areolaMat = new THREE.MeshStandardMaterial({
-      color: 0xb07a6a,
-      roughness: 0.85,
-      metalness: 0,
-    });
-    const tipMat = new THREE.MeshStandardMaterial({
-      color: 0x9a5f55,
-      roughness: 0.7,
-      metalness: 0,
-    });
-    const chest = bone('spine_03') || bone('spine_02');
-    if (chest) {
-      const nipples = [];
-      for (const sx of [-1, 1]) {
-        const gN = new THREE.Group();
-        /* calibrage initial — ajuste si trop haut / bas / écarté */
-        gN.position.set(sx * 0.075 * k, 0.05 * k, 0.095 * k);
 
-        const areola = new THREE.Mesh(new THREE.SphereGeometry(0.022 * k, 12, 10), areolaMat);
-        areola.scale.set(1.25, 0.9, 0.55);
-
-        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.01 * k, 10, 8), tipMat);
-        tip.position.z = 0.012 * k;
-
-        gN.add(areola, tip);
-        chest.add(gN);
-        nipples.push(gN);
-      }
-      /* pour les retirer proprement dans undressBody */
-      if (!RIG) {
-        /* RIG n’existe pas encore ici : on stocke sur root */
-        root.userData.nipples = nipples;
-      }
-    }
-  }
-  
-  /* mamelons : femmes topless uniquement (corps réaliste) */
-  if (topless) {
-    const areolaMat = new THREE.MeshStandardMaterial({ color: 0x8a4f45, roughness: 0.9 });
-    const tipMat = new THREE.MeshStandardMaterial({ color: 0x6d3a32, roughness: 0.75 });
-    const chest = bone('spine_03') || bone('spine_02') || bone('spine_01');
-    const nipples = [];
-    if (chest) {
-      for (const sx of [-1, 1]) {
-        const gN = new THREE.Group();
-        /* positions en espace local de l’os (grosses pour être visibles) */
-        gN.position.set(sx * 0.09, 0.04, 0.11);
-        const areola = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), areolaMat);
-        areola.scale.set(1.3, 1.0, 0.6);
-        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), tipMat);
-        tip.position.z = 0.02;
-        gN.add(areola, tip);
-        chest.add(gN);
-        nipples.push(gN);
-      }
-    }
-    root.userData.nipples = nipples;
-  }
   /* cheveux et barbe réalistes */
   const head = bone('Head'),
     hp = p.userData.headParts || {},
@@ -1022,7 +963,6 @@ export function dressBody(p, L, lite = false) {
     };
   }
   ud.rig = RIG;
-  if (root.userData.nipples) RIG.nipples = root.userData.nipples;
   /* recolor (bronzage, etc.) vise aussi le corps réaliste */
   const rc = ud.recolor;
   ud.recolor = (role, c) => {
@@ -1036,10 +976,6 @@ export function undressBody(p) {
   const ud = p.userData,
     R = ud.rig;
   if (!R) return;
-  if (R.nipples) {
-    R.nipples.forEach(n => n.parent && n.parent.remove(n));
-    R.nipples = null;
-  }
   p.remove(R.root);
   ud.legs.forEach(l => (l.children[0].visible = true));
   ud.arms.forEach((a, i) => {
