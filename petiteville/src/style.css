@@ -17,6 +17,10 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
+/* iPhone : touch-action n'est pas hérité ; sans ceci, deux tapes rapides sur un bouton (Frapper) zooment la page */
+button {
+  touch-action: manipulation;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -274,13 +274,13 @@ export function update(dt) {
       PV.player.userData.arms[0].rotation.x = -0.6 * Math.sin(k * PI);
     }
     if (PV.hitBack) {
-      /* frappé par un PNJ : recul d'environ 1,4 m, bras qui battent */
+      /* frappé par un PNJ : recul d'environ 2,5 m, corps penché vers l'arrière, bras qui battent */
       const hb = PV.hitBack,
-        k = (PV.t - hb.t) / 0.4;
+        k = (PV.t - hb.t) / 0.55;
       if (k >= 1 || PV.driving || PV.pose) PV.hitBack = null;
       else {
         const q = PV.player.position,
-          sp = (1 - k) * 7 * dt,
+          sp = (1 - k) * 9 * dt,
           ny = q.y - baseY();
         if (!blocked(q.x + hb.x * sp, q.z, 0.45, null, ny)) q.x += hb.x * sp;
         if (!blocked(q.x, q.z + hb.z * sp, 0.45, null, ny)) q.z += hb.z * sp;
@@ -344,9 +344,11 @@ export function update(dt) {
       PV.player.rotation.x =
         PV.dive || PV.pdive || PV.swimming || PV.swimTilt > 0.02
           ? PV.swimTilt
-          : PV.t - tackleT < 0.45
-            ? 0.7 * Math.sin(((PV.t - tackleT) / 0.45) * PI)
-            : 0;
+          : PV.hitBack
+            ? -0.5 * Math.sin(Math.min(1, (PV.t - PV.hitBack.t) / 0.55) * PI)
+            : PV.t - tackleT < 0.45
+              ? 0.7 * Math.sin(((PV.t - tackleT) / 0.45) * PI)
+              : 0;
   }
   updateFireworks(dt);
   updateCasino(dt);

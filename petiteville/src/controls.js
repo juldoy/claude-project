@@ -112,6 +112,9 @@ export function init() {
   for (const z of [zl, zr])
     for (const ev of ['touchstart', 'touchmove']) z.addEventListener(ev, e => e.preventDefault(), { passive: false });
   document.addEventListener('contextmenu', e => e.preventDefault());
+  /* Safari iOS ignore user-scalable=no : bloquer le zoom par pincement et par double-tape */
+  for (const ev of ['gesturestart', 'gesturechange', 'dblclick'])
+    document.addEventListener(ev, e => e.preventDefault());
   zr.addEventListener('pointerdown', e => {
     dragId = e.pointerId;
     lastX = e.clientX;

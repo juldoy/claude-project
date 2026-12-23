@@ -150,8 +150,8 @@ export function updateRiposte(n, dt) {
     r.landed = true;
     if (d < 1.6 && !PV.driving && PV.inside < 0) {
       noise(0.14, 220, 0.9);
-      PV.shake = Math.max(PV.shake, 0.45);
-      /* recul du joueur (aucune bulle de texte, demande de Jul) */
+      PV.shake = Math.max(PV.shake, 0.3);
+      /* recul du joueur bien visible (aucune bulle de texte, demande de Jul) */
       if (!PV.pose) {
         endEmote();
         PV.hitBack = { t: PV.t, x: dx / d, z: dz / d };
