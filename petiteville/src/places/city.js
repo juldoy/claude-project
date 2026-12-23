@@ -17,6 +17,7 @@ import {
   label,
   merged,
   rnd,
+  solidMesh,
   uvScale,
 } from '../core/textures.js';
 import { buildBeach } from './beach.js';
@@ -183,7 +184,8 @@ export function buildBuilding(b, i) {
     kn.position.set(0.5, 1.55, F + 0.16);
     g.add(kn);
     box(4.2, 0.3, 2.2, 0, 0, 0, F + 1.1, { ...P, mat: TM(T.wood(0x9c7a55), 'wdp'), ts: 2, shadow: false });
-    for (const x of [-1.9, 1.9]) box(0.16, 2.7, 0.16, 0xf5f3ee, x, 0.3, F + 2, P);
+    /* poteaux du porche : solides */
+    for (const x of [-1.9, 1.9]) solidMesh(box(0.16, 2.7, 0.16, 0xf5f3ee, x, 0.3, F + 2, P), 0.12);
     const pr = box(4.6, 0.14, 2.5, 0, 0, 3.05, F + 1.15, { ...P, mat: TM(T.shingle(b.roof), 'sh' + b.roof) });
     pr.rotation.x = 0.18;
     box(1.6, 0.15, 0.6, 0, 0, 0, F + 2.5, { ...P, mat: TM(T.concrete(), 'cc'), ts: 3, shadow: false });
@@ -223,6 +225,7 @@ export function buildBuilding(b, i) {
         c.position.set(x, 2.7, F + 2.2);
         c.castShadow = true;
         g.add(c);
+        solidMesh(c, 0.4);
       }
       box(W, 0.6, 3.2, 0xece8df, 0, 5, F + 1.4, P);
       const sh = new THREE.Shape();

@@ -8,7 +8,7 @@ import { plook, shell } from './buildings.js';
 import { fade } from './doors.js';
 import { hpChair, hpSitNpc } from './hospital.js';
 import { hold } from '../player/eat.js';
-import { rebuildPlayer, setPose } from '../player/player.js';
+import { rebuildPlayer } from '../player/player.js';
 import { jailPlayer } from '../police.js';
 import { toast } from '../ui/hud.js';
 
@@ -110,19 +110,21 @@ export function buildPoliceInterior(IP) {
       f(0.08, 0.08, 0.05, 0, x, -6.94, y, false, { mat: emit(c), shadow: false });
     const lb = label("CENTRE D'APPELS 911", '#b71c1c', '#ffffff', 1.8, 0.3);
     lb.position.set(ox, 2.95, oz - 6.94);
-    const back = hpChair(S, 0, -5.6, PI, 0x263238);
-    seat(0, -5.6, PI, 0.49, back, 'Prendre un appel 911');
-    const dsp = cop(0, -5.6, PI, true);
+    /* 2 postes : la répartitrice à gauche, une chaise libre à droite pour le joueur */
+    hpChair(S, -0.75, -5.6, PI, 0x263238);
+    hpChair(S, 0.85, -5.6, PI, 0x263238);
+    seat(0.85, -5.6, PI, 0.49, [0.85, -4.6], 'Prendre un appel 911');
+    const dsp = cop(-0.75, -5.6, PI, true);
     hpSitNpc(dsp, 0.49);
     anim(() => {
       const t = PV.t;
       dsp.userData.arms[0].rotation.x = -1.0 + Math.sin(t * 7) * 0.05;
       dsp.userData.arms[1].rotation.x = -0.4 - Math.max(0, Math.sin(t * 0.7)) * 1.3;
-      dsp.rotation.y = PI + Math.sin(t * 0.4) * 0.25;
+      dsp.rotation.y = PI + Math.sin(t * 0.4) * 0.2;
     });
     spot(
-      1.5,
-      -4.9,
+      2.1,
+      -4.6,
       'Écouter la radio de police',
       () => {
         noise(0.35, 1800, 0.25);

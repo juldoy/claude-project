@@ -209,6 +209,16 @@ export function uvScale(g, w, h, d, ts) {
   uv.needsUpdate = true;
 }
 export const colliders = [];
+/* rend solide (à pied et en véhicule) un objet fixe déjà placé dans un groupe : boîte hw × hd autour de sa position monde */
+export function solidMesh(o, hw, hd = hw, h) {
+  let r = o;
+  while (r.parent) r = r.parent;
+  r.updateMatrixWorld(true);
+  const p = o.getWorldPosition(new THREE.Vector3());
+  const c = { x0: p.x - hw, x1: p.x + hw, z0: p.z - hd, z1: p.z + hd };
+  if (h !== undefined) c.h = h;
+  colliders.push(c);
+}
 /* surfaces basses où l'on marche dessus (trottoirs) : {x0,x1,z0,z1,h} — voir stepH() */
 export const steps = [];
 /* hauteur du sol (trottoir) sous (x, z), 0 ailleurs */
