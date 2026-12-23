@@ -238,7 +238,7 @@ Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pix
 
 Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la CI des PR (`petiteville-ci.yml`, + smoke) :
 
-- **Formatage** : Prettier (`.prettierrc.json`, 120 colonnes, apostrophes simples). Lancer `npm run format` avant de committer.
+- **Formatage** : Prettier (`.prettierrc.json`, 120 colonnes, apostrophes simples). Lancer `npm run format` avant de committer. En CI et au déploiement, `prettier --write` corrige le formatage avant `npm run check` (il ne bloque plus) ; lint, modules et build bloquent toujours.
 - **Lint** : oxlint (`.oxlintrc.json`). 0 erreur ; les avertissements existants sont plafonnés (`--max-warnings` dans
   `package.json`) : **ne pas en ajouter**. Quand on en corrige, baisser le plafond. Attention : une variable « inutilisée »
   peut avoir un effet de bord (ex. `const m = box(...)` ajoute un objet à la scène) → retirer seulement le `const m =`.
