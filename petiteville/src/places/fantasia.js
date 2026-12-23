@@ -4,7 +4,6 @@ import { kaching, noise, tone } from '../audio.js';
 import { SKINS, person, walkAnim } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, blob, box, colliders, emit, label } from '../core/textures.js';
-import { panel } from './casino.js';
 import { npcs, spots } from './city.js';
 import { stripeTex } from './industrie.js';
 import { mapLabels } from './zoo.js';
@@ -12,8 +11,8 @@ import { ease, hold } from '../player/eat.js';
 import { baseY, endEmote } from '../player/emotes.js';
 import { setPose, standUp } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
-import { closeMenu } from '../ui/menus.js';
 import { propPole, propSign } from '../world/props.js';
+import { buildParkFood } from './parkFood.js';
 import { buildCoaster, updateCoaster } from './coaster.js';
 
 export let _rv, _rq, _ro;
@@ -1193,74 +1192,8 @@ export function buildFantasia() {
     l.position.set(-150, 4.6, -24.4);
   }
   mapLabels.push({ n: 'Jeux de toutous', door: { x: -150, z: -26 } });
-  /* ===== KIOSQUES À BOUFFE ===== */
-  for (const [x, z, n, col, menu] of [
-    [
-      -112,
-      -17,
-      'BARBE À PAPA',
-      '#ec407a',
-      [
-        ['icecream', 'Barbe à papa (crème glacée)', 2],
-        ['popsicle', 'Sucette géante', 2],
-      ],
-    ],
-    [
-      -88,
-      -17,
-      'POPCORN & SLUSH',
-      '#ffa000',
-      [
-        ['chips', 'Popcorn', 2],
-        ['slush', 'Slush', 2],
-        ['soda', 'Boisson', 2],
-      ],
-    ],
-    [
-      -120,
-      -90,
-      'HOT-DOGS DU PARC',
-      '#c62828',
-      [
-        ['hotdog', 'Hot-dog', 4],
-        ['poutine', 'Poutine', 5],
-        ['lemonade', 'Limonade', 2],
-      ],
-    ],
-  ]) {
-    const cc = parseInt(col.slice(1), 16);
-    box(3, 1.1, 1.6, cc, x, 0, z, { col: true });
-    box(3.6, 0.15, 2.4, 0xffffff, x, 2.6, z);
-    for (const dx of [-1.5, 1.5]) box(0.12, 1.5, 0.12, 0xeeeeee, x + dx, 1.1, z);
-    const l = label(n, col, '#ffffff', 3.4, 0.5);
-    l.position.set(x, 3.05, z + 1.21);
-    const v = person(cc, 0x263238, SKINS[Math.abs(x) % 5], 0x3b2a1a, x < -100, {});
-    v.position.set(x, 0, z - 1.3);
-    spots.push({
-      x,
-      z: z + 1.8,
-      r: 1.5,
-      where: -1,
-      label: n.charAt(0) + n.slice(1).toLowerCase(),
-      act: () =>
-        panel(
-          n,
-          '<div class="gbtns">' +
-            menu.map(([k, nm, p]) => `<button data-a="${k}"><b>${nm}</b> · ${p} $</button>`).join('') +
-            '</div>',
-          a => {
-            const it = menu.find(m => m[0] === a);
-            closeMenu();
-            if (!it) return;
-            if (PV.money < it[2]) return toast('Il te faut ' + it[2] + ' $.');
-            PV.money -= it[2];
-            hud();
-            hold(a);
-            toast('Miam!');
-          },
-        ),
-    });
-  }
+  /* ===== KIOSQUES À BOUFFE (places/parkFood.js) ===== */
+  buildParkFood();
   for (let k = 0; k < 4; k++) {
     const x = -130 + k * 7;
     box(2.2, 0.45, 0.6, 0x8d6e4a, x, 0, -19, { col: true });
