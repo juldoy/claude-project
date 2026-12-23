@@ -3,31 +3,103 @@ export let AC = null,
   MASTER = null,
   NBUF = null,
   VOICES = 0;
+let _rz = 0, // dernier essai de resume() hors geste (limité)
+  _ct = -1, // dernier currentTime vu
+  _ctW = 0, // heure murale où currentTime a bougé pour la dernière fois
+  _dead = false, // contexte « running » mais figé (bogue iOS) → recréé au prochain geste
+  _el = null; // élément <audio> muet gardé en vie (session audio iOS)
+function makeAC() {
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  const cp = AC.createDynamicsCompressor();
+  cp.threshold.value = -8;
+  cp.knee.value = 6;
+  cp.ratio.value = 4;
+  cp.attack.value = 0.002;
+  cp.release.value = 0.15;
+  MASTER = AC.createGain();
+  MASTER.gain.value = 1;
+  MASTER.connect(cp);
+  cp.connect(AC.destination);
+  NBUF = null;
+  _ct = -1;
+  _ctW = performance.now();
+  _dead = false;
+  _unl = false;
+}
 export const ac = () => {
   try {
-    if (!AC) {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-      const cp = AC.createDynamicsCompressor();
-      cp.threshold.value = -8;
-      cp.knee.value = 6;
-      cp.ratio.value = 4;
-      cp.attack.value = 0.002;
-      cp.release.value = 0.15;
-      MASTER = AC.createGain();
-      MASTER.gain.value = 1;
-      MASTER.connect(cp);
-      cp.connect(AC.destination);
+    if (!AC || AC.state === 'closed') makeAC();
+    if (AC.state !== 'running') {
+      // hors geste, iOS refuse : on réessaie au plus 1 fois par seconde
+      const n = performance.now();
+      if (n - _rz > 1000) {
+        _rz = n;
+        AC.resume().catch(() => {});
+      }
     }
-    if (AC.state !== 'running') AC.resume();
   } catch (e) {}
   return AC;
 };
+/* Surveille le contexte (appelé à chaque image) : sur iOS, après une interruption
+   ou un retour d'arrière-plan, il peut rester « running » sans que le temps avance. */
+export function audioWatch() {
+  if (!AC || document.hidden) return;
+  const n = performance.now();
+  if (AC.state !== 'running') {
+    _ctW = n;
+    return;
+  }
+  if (AC.currentTime !== _ct) {
+    _ct = AC.currentTime;
+    _ctW = n;
+  } else if (n - _ctW > 1500) _dead = true;
+}
+// WAV muet de 0,5 s (un fichier vide ne démarre pas la session audio sur iOS)
+function silentWav() {
+  const n = 4000,
+    b = new DataView(new ArrayBuffer(44 + n * 2)),
+    w = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF');
+  b.setUint32(4, 36 + n * 2, true);
+  w(8, 'WAVEfmt ');
+  b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true);
+  b.setUint16(22, 1, true);
+  b.setUint32(24, 8000, true);
+  b.setUint32(28, 16000, true);
+  b.setUint16(32, 2, true);
+  b.setUint16(34, 16, true);
+  w(36, 'data');
+  b.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+function keepSession() {
+  try {
+    if (!_el) {
+      _el = document.createElement('audio');
+      _el.setAttribute('playsinline', '');
+      _el.setAttribute('x-webkit-airplay', 'deny');
+      _el.preload = 'auto';
+      _el.loop = true;
+      _el.src = silentWav();
+    }
+    if (_el.paused) _el.play().catch(() => {});
+  } catch (e) {}
+}
 export let _unl = false;
 export const unlockAudio = () => {
+  if (AC && _dead) {
+    // contexte figé : on le remplace (doit se faire pendant un geste sur iOS)
+    try {
+      AC.close();
+    } catch (e) {}
+    AC = null;
+  }
   const a = ac();
   if (!a) return;
-  if (a.state !== 'running') a.resume();
-  if (!_unl) {
+  keepSession();
+  if (a.state !== 'running') a.resume().catch(() => {});
+  if (!_unl || a.state !== 'running') {
     _unl = true;
     try {
       const b = a.createBuffer(1, 1, 22050),
@@ -35,14 +107,6 @@ export const unlockAudio = () => {
       src.buffer = b;
       src.connect(a.destination);
       src.start(0);
-    } catch (e) {}
-    try {
-      const el = document.createElement('audio');
-      el.setAttribute('playsinline', '');
-      el.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
-      el.loop = true;
-      el.volume = 0.01;
-      el.play().catch(() => {});
     } catch (e) {}
   }
 };
@@ -200,8 +264,16 @@ export function init() {
   try {
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
   } catch (e) {}
-  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, unlockAudio, { passive: true }));
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && AC && AC.state !== 'running') AC.resume();
-  });
+  // capture : les boutons du jeu font stopPropagation, le déverrouillage doit quand même passer
+  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach(ev =>
+    addEventListener(ev, unlockAudio, { passive: true, capture: true }),
+  );
+  const back = () => {
+    if (document.hidden || !AC) return;
+    _ctW = performance.now();
+    if (AC.state !== 'running') AC.resume().catch(() => {});
+    if (_el && _el.paused) _el.play().catch(() => {});
+  };
+  document.addEventListener('visibilitychange', back);
+  addEventListener('pageshow', back);
 }

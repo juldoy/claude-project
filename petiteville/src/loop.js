@@ -1,7 +1,7 @@
 import { BAK } from './places/bakery.js';
 import * as THREE from 'three';
 import { PV } from './core/state.js';
-import { MASTER, ac, noise, tone } from './audio.js';
+import { MASTER, ac, audioWatch, noise, tone } from './audio.js';
 import { carry, hitStop, nearLoose, pickBall, throwBall, updateImpFx, updateLoose } from './balls.js';
 import { PEOPLE, walkAnim } from './characters.js';
 import { running, tackleT } from './combat.js';
@@ -377,6 +377,7 @@ export function update(dt) {
   updateChocoOut(dt);
   updateWaterTower(dt);
   updateCorn(dt);
+  audioWatch();
   updateRadio();
   updateProps(dt);
   animalCar(dt);
