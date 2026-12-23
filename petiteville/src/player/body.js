@@ -778,7 +778,7 @@ export function dressBody(p, L, lite = false) {
       );
     }
     /* maillot des femmes, couleur du personnage : une-pièce (tronc) ou haut de bikini (bande sur la poitrine) */
-    if (swim && L.fem)
+    if (swim && L.fem && !topless)
       add(
         clothShell(
           b,
