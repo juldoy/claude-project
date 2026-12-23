@@ -93,6 +93,8 @@ export function queueLine(bx, bz, ang, name, spotRef, lat = 1) {
     );
     p.position.set(x, 0, z);
     p.rotation.y = ang + PI + (k % 2 ? 0.3 : -0.2);
+    /* on ne traverse pas les gens dans la file */
+    colliders.push({ x0: x - 0.25, x1: x + 0.25, z0: z - 0.25, z1: z + 0.25, h: 99 });
   }
   if (spotRef) {
     const [sx, sz] = P(L + 0.4, -0.6 + W * (lanes - 0.5));
@@ -123,15 +125,21 @@ export function buildFantasia2() {
   queueLine(-134, -67, 0, '', sp('Monter dans les chaises volantes'));
   /* ===== BATEAU PIRATE ===== */
   {
+    /* coque en « banane » : le dessous suit un arc centré sur l'axe, comme un vrai bateau pirate, donc il ne touche
+       jamais le sol en oscillant ; rangées en gradins de chaque côté, face au centre du bateau, avec barre de sécurité */
     const C = { x: -92, y: 9, z: -118 },
-      piv = new THREE.Group();
+      piv = new THREE.Group(),
+      Ro = 8.3,
+      SPAN = 0.72;
     piv.position.set(C.x, C.y, C.z);
     scene.add(piv);
     const wd = M(0x6d4c41, 0.8),
-      dk = M(0x4e342e, 0.8);
+      dk = M(0x4e342e, 0.8),
+      gold = M(0xffd54f, 0.4, 0.5),
+      steel = M(0x37474f, 0.5);
     for (const s of [-1, 1]) {
       for (const dz of [-3.2, 3.2]) {
-        const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, Math.hypot(C.y, 3.2), 8), M(0x37474f, 0.5));
+        const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, Math.hypot(C.y, 3.2), 8), steel);
         lg.position.set(C.x + s * 3.4, C.y / 2, C.z + dz / 2);
         lg.rotation.x = -Math.atan2(dz, C.y);
         lg.castShadow = true;
@@ -139,67 +147,111 @@ export function buildFantasia2() {
       }
       colliders.push({ x0: C.x + s * 3.4 - 0.5, x1: C.x + s * 3.4 + 0.5, z0: C.z - 3.7, z1: C.z + 3.7, h: 99 });
     }
-    const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 7.2, 10), M(0x37474f, 0.5));
+    const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 7.2, 10), steel);
     ax.rotation.z = PI / 2;
     ax.position.set(C.x, C.y, C.z);
     scene.add(ax);
+    /* bandes de l'arc (r1 → r2, angles a0 → a1 depuis la verticale), extrudées en largeur w, centrées en x = x0 */
+    const arcBand = (r1, r2, a0, a1, w, x0, m, r2b = r2) => {
+      const sh = new THREE.Shape(),
+        N = 24;
+      for (let i = 0; i <= N; i++) {
+        const a = a0 + ((a1 - a0) * i) / N;
+        if (i) sh.lineTo(Math.sin(a) * r1, -Math.cos(a) * r1);
+        else sh.moveTo(Math.sin(a) * r1, -Math.cos(a) * r1);
+      }
+      for (let i = N; i >= 0; i--) {
+        const a = a0 + ((a1 - a0) * i) / N,
+          u = Math.abs((2 * i) / N - 1),
+          r = r2 + (r2b - r2) * u * u * u;
+        sh.lineTo(Math.sin(a) * r, -Math.cos(a) * r);
+      }
+      const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false, curveSegments: 1 });
+      g.translate(0, 0, -w / 2);
+      g.rotateY(PI / 2);
+      const me = new THREE.Mesh(g, m);
+      me.position.x = x0;
+      me.castShadow = true;
+      piv.add(me);
+      return me;
+    };
+    const Rd = 7.35;
+    arcBand(Ro, Rd, -SPAN, SPAN, 3, 0, wd); /* coque + pont incurvé */
+    arcBand(Ro - 0.25, Ro - 0.45, -SPAN, SPAN, 3.04, 0, gold); /* liseré doré */
     for (const s of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 7, 0.3), M(0x37474f, 0.5));
-      arm.position.set(s * 1.4, -3.5, 0);
-      piv.add(arm);
+      /* bastingage des deux côtés : plus haut aux extrémités (proue et poupe relevées) */
+      arcBand(Rd + 0.05, Rd - 0.95, -SPAN, SPAN, 0.14, s * 1.45, dk, 5.6);
+      arcBand(Rd - 0.95, Rd - 1.05, -SPAN * 0.92, SPAN * 0.92, 0.2, s * 1.45, gold);
     }
-    const ship = new THREE.Group();
-    ship.position.y = -7.6;
-    piv.add(ship);
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 10), wd);
-    ship.add(hull);
     for (const s of [-1, 1]) {
-      const bow = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.4, 4), wd);
-      bow.rotation.x = (s * PI) / 2;
-      bow.rotation.y = PI / 4;
-      bow.position.z = s * 6.1;
-      bow.scale.set(1, 1, 0.45);
-      ship.add(bow);
+      /* proue / poupe : cloison verticale au bout du pont + figure de proue à l'extérieur */
+      const e = new THREE.Mesh(new THREE.BoxGeometry(3, 1.9, 0.2), dk);
+      e.position.set(0, -Math.cos(SPAN) * Rd + 0.9, s * 4.8);
+      piv.add(e);
+      const fh = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 6), gold);
+      fh.position.set(0, -4.5, s * 5.15);
+      fh.rotation.x = s * (PI / 2 - 0.5);
+      piv.add(fh);
     }
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.15, 10), M(0xffd54f, 0.5));
-    rail.position.y = 0.75;
-    ship.add(rail);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 6, 8), dk);
-    mast.position.set(0, 3.5, 0);
-    ship.add(mast);
+    /* bras de suspension à l'extérieur de la coque (en V vers les deux bouts), comme une vraie nacelle */
+    for (const s of [-1, 1])
+      for (const a of [-0.42, 0, 0.42]) {
+        const L = Rd - 0.6,
+          arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, L, 0.28), steel);
+        arm.position.set(s * 1.75, (-Math.cos(a) * L) / 2, (Math.sin(a) * L) / 2);
+        arm.rotation.x = a;
+        arm.castShadow = true;
+        piv.add(arm);
+      }
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 5.2, 8), dk);
+    mast.position.set(0, -Rd + 2.6, 0);
+    piv.add(mast);
     const sail = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.4, 2.6),
+      new THREE.PlaneGeometry(2.6, 2.2),
       new THREE.MeshStandardMaterial({ color: 0xfafafa, side: THREE.DoubleSide, roughness: 0.9 }),
     );
-    sail.position.set(0, 4, 0.1);
-    sail.rotation.y = PI / 2;
-    ship.add(sail);
+    sail.position.set(0, -Rd + 3.4, 0.12);
+    piv.add(sail);
     const flag = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 0.6),
       new THREE.MeshStandardMaterial({ color: 0x111111, side: THREE.DoubleSide }),
     );
-    flag.position.set(0, 6.3, 0.5);
+    flag.position.set(0.5, -Rd + 5, 0);
     flag.rotation.y = PI / 2;
-    ship.add(flag);
+    piv.add(flag);
     const sk = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), M(0xffffff, 0.5));
-    sk.position.set(0.02, 6.3, 0.5);
-    ship.add(sk);
+    sk.position.set(0.5, -Rd + 5, 0.02);
+    piv.add(sk);
+    /* rangées en gradins : 4 de chaque côté du mât, 3 places chacune, dos vers le bout du bateau */
     const seats = [];
-    for (let r = 0; r < 5; r++)
-      for (const sx of [-0.8, 0.8]) {
-        const z = -4 + r * 2;
-        const bn = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.15, 0.5), dk);
-        bn.position.set(sx, 0.75, z);
-        ship.add(bn);
-        const seat = new THREE.Object3D();
-        seat.position.set(sx, 1, z);
-        seat.rotation.y = sx < 0 ? PI / 2 : -PI / 2;
-        ship.add(seat);
-        seats.push(seat);
-        if ((r + (sx > 0 ? 1 : 0)) % 3 === 0) rider(seat, r * 2 + (sx > 0 ? 1 : 0));
+    [0.13, 0.26, 0.39, 0.52].forEach((a0, r) => {
+      for (const s of [-1, 1]) {
+        const a = s * a0,
+          zc = Math.sin(a) * Rd,
+          yf = -Math.cos(a) * Rd + 0.05; /* plancher de la rangée (sur le pont) */
+        const st = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.5, 0.95), wd);
+        st.position.set(0, yf - 0.25, zc);
+        piv.add(st);
+        const bn = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.12, 0.5), M(0xc62828, 0.6));
+        bn.position.set(0, yf + 0.45, zc + s * 0.15);
+        piv.add(bn);
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.7, 0.1), M(0xc62828, 0.6));
+        bk.position.set(0, yf + 0.8, zc + s * 0.42);
+        piv.add(bk);
+        const lb = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), gold);
+        lb.rotation.z = PI / 2;
+        lb.position.set(0, yf + 0.85, zc - s * 0.25);
+        piv.add(lb);
+        for (const sx of [-0.85, 0, 0.85]) {
+          const seat = new THREE.Object3D();
+          seat.position.set(sx, yf + 0.68, zc + s * 0.12);
+          seat.rotation.y = s > 0 ? PI : 0;
+          piv.add(seat);
+          seats.push(seat);
+          const k = seats.length;
+          if (k % 3 === r % 3 && k % 2) rider(seat, k);
+        }
       }
-    ship.traverse(o => {
-      if (o.isMesh) o.castShadow = true;
     });
     {
       const l = label('LE BATEAU PIRATE', '#4e342e', '#ffd54f', 5, 0.8);
@@ -207,15 +259,29 @@ export function buildFantasia2() {
       const p = box(0.12, 2.6, 0.12, 0x5d4037, C.x + 6.5, 0, C.z + 5.1);
       propSign([l, p], [p]);
     }
-    box(2, 0.35, 8, 0x8d6e63, C.x + 2.6, 0, C.z, { shadow: false });
+    box(2, 0.35, 8, 0x8d6e63, C.x + 2.6, 0, C.z, { shadow: false, step: true });
     const PS = { piv, seats, ph: 0 };
     PARK.pirate = PS;
     mapLabels.push({ n: 'Bateau pirate', door: { x: C.x, z: C.z } });
     const act = () => {
       if (PS.ph > 5) return toast('Le bateau est en mer! Attends le prochain départ.');
-      const free = seats.find(s => !s.children.length);
+      /* place libre la plus au bout (là où ça brasse le plus) */
+      const free = seats.findLast(s => !s.children.length);
       PS.ph = Math.min(PS.ph, 3.5);
       rideBoard('pirate', free, [C.x + 3.6, C.z], () => -PI / 2);
+      /* caméra embarquée : derrière la tête, du côté du bout, regarde vers le centre du bateau (bouge avec lui) */
+      const sz = Math.sign(free.position.z),
+        cp = new THREE.Vector3(),
+        cl = new THREE.Vector3(),
+        cr = { p: cp, l: cl };
+      RIDE.camFn = () => {
+        piv.updateWorldMatrix(true, false);
+        cp.set(free.position.x * 0.6, free.position.y + 1.45, free.position.z + sz * 0.35);
+        cl.set(0, -5.6, 0);
+        piv.localToWorld(cp);
+        piv.localToWorld(cl);
+        return cr;
+      };
       toast("À l'abordage, moussaillon!");
     };
     const s0 = { x: C.x + 3.6, z: C.z, r: 2.2, where: -1, label: 'Monter dans le bateau pirate', act };
@@ -368,17 +434,36 @@ export function buildFantasia2() {
       seat.position.set(0, 0.55, -0.2);
       g.add(seat);
       g.position.set(C.x - 5 + k * 2, 0.05, C.z + (k % 2 ? 2 : -2));
+      g.rotation.order = 'YXZ';
       g.rotation.y = Math.random() * 6;
       scene.add(g);
-      if (k > 0) rider(seat, k);
-      cars.push({ g, seat, h: g.rotation.y, v: 2, steer: 0 });
+      const p = k > 0 ? rider(seat, k) : null;
+      /* vx/vz : vitesse (m/s), w : rotation (rad/s), tx/tz : bascule de la caisse au choc (ressort) */
+      cars.push({
+        g,
+        seat,
+        p,
+        h: g.rotation.y,
+        vx: 0,
+        vz: 0,
+        w: 0,
+        tx: 0,
+        tz: 0,
+        tvx: 0,
+        tvz: 0,
+        tgt: null,
+        aiT: 0,
+        back: 0,
+        joy: 0,
+      });
     }
-    const BC = { cars, C, AW, AD, rideT: 0 };
+    const BC = { cars, C, AW, AD, rideT: 0, bumps: 0 };
     PARK.bumper = BC;
     mapLabels.push({ n: 'Autos tamponneuses', door: C });
     const act = () => {
       BC.rideT = PV.t;
-      cars[0].v = 0;
+      BC.bumps = 0;
+      cars[0].vx = cars[0].vz = cars[0].w = 0;
       rideBoard('bumper', cars[0].seat, [C.x, C.z + AD / 2 + 1.6], () => cars[0].h);
       toast('Conduis avec le joystick et fonce dans les autres autos!');
     };
@@ -546,7 +631,18 @@ export function buildFantasia2() {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.08, 8, 20), emit(0xffeb3b));
       ring.position.copy(pos);
       scene.add(ring);
-      targets.push({ obj, ring, pts, hit: 0 });
+      /* cible à bouclier : ouverte (jaune) une partie du temps seulement ; une sur trois se déplace */
+      const n = targets.length;
+      targets.push({
+        obj,
+        ring,
+        pts,
+        hit: 0,
+        base: pos.clone(),
+        ph: Math.random() * 6,
+        mv: n % 3 === 1 ? 0.9 : 0,
+        open: true,
+      });
     };
     /* rangée 1 (z 21) : planètes */
     for (const [x, y, z, r, c] of [
@@ -740,6 +836,10 @@ export function buildFantasia2() {
       state: 'dwell',
       dw: 4,
       score: 0,
+      combo: 0,
+      shots: 0,
+      hits: 0,
+      cool: 0,
       targets,
       laser: null,
       aimY: 0,
@@ -774,18 +874,21 @@ export function buildFantasia2() {
       });
     placeCars();
     const shoot = () => {
+      if (PV.t < DR.cool) return;
+      DR.cool = PV.t + 0.45;
+      DR.shots++;
       const o = camera.position.clone(),
         d = new THREE.Vector3();
       camera.getWorldDirection(d);
       let best = null,
         bt = 99;
       for (const T2 of targets) {
-        if (T2.hit > PV.t) continue;
+        if (T2.hit || !T2.open) continue;
         const v = T2.ring.position.clone().sub(o),
           along = v.dot(d);
         if (along < 0.5 || along > 30) continue;
         const perp = v.clone().addScaledVector(d, -along).length();
-        if (perp < 1.1 + along * 0.045 && along < bt) {
+        if (perp < 0.6 + along * 0.025 && along < bt) {
           bt = along;
           best = T2;
         }
@@ -801,12 +904,18 @@ export function buildFantasia2() {
       beam.visible = true;
       DR.laser = PV.t + 0.15;
       if (best) {
-        best.hit = PV.t + 10;
-        DR.score += best.pts;
+        best.hit = 1;
+        DR.hits++;
+        DR.combo = Math.min(4, DR.combo + 1);
+        DR.score += best.pts * DR.combo;
         best.ring.material = emit(0xff1744);
         best.obj.userData.spinT = PV.t;
-        tone(500, 0.2, 0.1, 'sawtooth', 0.06);
-        toast('Touché! +' + best.pts + ' · Score : ' + DR.score);
+        tone(500 + DR.combo * 120, 0.2, 0.1, 'sawtooth', 0.06);
+      } else {
+        /* tir raté : la série retombe et coûte des points */
+        DR.combo = 0;
+        DR.score = Math.max(0, DR.score - 50);
+        tone(160, 0.15, 0.05, 'square', 0.04);
       }
     };
     anim(dt => {
@@ -832,8 +941,13 @@ export function buildFantasia2() {
       });
       targets.forEach(T2 => {
         T2.ring.rotation.y += dt * 2;
-        T2.ring.scale.setScalar(T2.hit > PV.t ? 0.6 : 1 + Math.sin(PV.t * 5) * 0.1);
-        if (T2.hit <= PV.t && T2.ring.material.emissive.getHex() !== 0xffeb3b) T2.ring.material = emit(0xffeb3b);
+        /* cycle de 5 s : ouverte ~2,6 s, fermée ~2,4 s */
+        T2.open = (PV.t + T2.ph) % 5 < 2.6;
+        if (T2.mv) T2.ring.position.set(T2.base.x, T2.base.y + Math.sin(PV.t * 1.7 + T2.ph) * T2.mv * 0.6, T2.base.z);
+        if (T2.mv) T2.ring.position.x += Math.cos(PV.t * 1.3 + T2.ph) * T2.mv;
+        T2.ring.scale.setScalar(T2.hit ? 0.6 : T2.open ? 1 + Math.sin(PV.t * 5) * 0.1 : 0.45);
+        const want = T2.hit ? 0xff1744 : T2.open ? 0xffeb3b : 0x3d2b7a;
+        if (T2.ring.material.emissive.getHex() !== want) T2.ring.material = emit(want);
         if (T2.obj.userData.spinT && PV.t - T2.obj.userData.spinT < 0.8)
           T2.obj.rotation.z = Math.sin((PV.t - T2.obj.userData.spinT) * 25) * 0.3;
         else T2.obj.rotation.z = 0;
@@ -869,7 +983,7 @@ export function buildFantasia2() {
         }
       } else {
         const rem = DR.lap + TL - DR.s;
-        DR.s += Math.min(2.4, 0.4 + rem * 0.5) * dt;
+        DR.s += Math.min(3, 0.4 + rem * 0.5) * dt;
         if (rem <= 0.02) {
           DR.s = (((DR.lap + TL) % TL) + TL) % TL;
           DR.state = 'dwell';
@@ -877,20 +991,21 @@ export function buildFantasia2() {
           if (on) {
             const sc = DR.score,
               rank =
-                sc >= 6000
+                sc >= 11000
                   ? 'Commandant de la galaxie'
-                  : sc >= 3500
+                  : sc >= 6500
                     ? "Pilote d'élite"
-                    : sc >= 1500
+                    : sc >= 2500
                       ? "Cadet de l'espace"
                       : 'Recrue';
-            rideEnd('Mission terminée! Score : ' + sc + ' · Rang : ' + rank);
+            const pr = DR.shots ? Math.round((DR.hits / DR.shots) * 100) : 0;
+            rideEnd('Mission terminée! Score : ' + sc + ' · Précision : ' + pr + ' % · Rang : ' + rank);
           }
         }
       }
       placeCars();
       if (on) {
-        RIDE.score = DR.score;
+        RIDE.score = DR.combo > 1 ? DR.score + ' · x' + DR.combo : DR.score;
         const A = PV.player.userData.arms;
         A[1].rotation.x = -1.4 - DR.aimP;
         A[1].rotation.z = -DR.aimY * 0.5;
@@ -900,6 +1015,8 @@ export function buildFantasia2() {
       if (DR.state !== 'dwell') return toast('Le vaisseau est parti! Attends le prochain au quai.');
       if (RIDE) return;
       DR.score = 0;
+      DR.combo = DR.shots = DR.hits = 0;
+      targets.forEach(T2 => (T2.hit = 0));
       DR.dw = 2.5;
       DR.aimY = 0;
       DR.aimP = 0.08;
@@ -921,7 +1038,7 @@ export function buildFantasia2() {
             .addScaledVector(d, 12),
         };
       };
-      toast('Mission Galactique! Vise avec le joystick, puis appuie sur TIRER.');
+      toast('Mission Galactique! Tire sur les cibles jaunes ouvertes. Un tir raté brise ta série!');
     };
     spot(0, 23.6, 'Embarquer : Mission Galactique', act, 1.6);
     spot(5.4, 22.4, 'Embarquer : Mission Galactique', act, 1.2);
@@ -960,57 +1077,152 @@ export function updateFantasia2(dt) {
     if (RIDE && RIDE.kind === 'cups' && p > 26.5) rideEnd('Ouf! La tête me tourne!');
   }
   const BC = PARK.bumper;
-  if (BC && (near || (RIDE && RIDE.kind === 'bumper'))) {
-    const C = BC.C,
-      hx = BC.AW / 2 - 1,
-      hz = BC.AD / 2 - 1;
-    BC.cars.forEach((c, k) => {
-      if (k === 0 && RIDE && RIDE.kind === 'bumper') {
-        const thr = -PV.JOYY;
-        c.v += (thr * 4.5 - c.v) * Math.min(1, dt * 2.5);
-        c.h -= PV.JOYX * 2.4 * dt * (c.v < -0.2 ? -1 : 1);
-      } else {
-        c.steer += (Math.random() - 0.5) * dt * 3;
-        c.steer = Math.max(-1.2, Math.min(1.2, c.steer));
-        c.h += c.steer * dt;
-        c.v += (2.6 - c.v) * dt;
-      }
-      let x = c.g.position.x + Math.sin(c.h) * c.v * dt,
-        z = c.g.position.z + Math.cos(c.h) * c.v * dt;
-      if (x < C.x - hx || x > C.x + hx) {
-        c.h = -c.h;
-        x = Math.max(C.x - hx, Math.min(C.x + hx, x));
-        c.v = 0.5;
-      }
-      if (z < C.z - hz || z > C.z + hz) {
-        c.h = PI - c.h;
-        z = Math.max(C.z - hz, Math.min(C.z + hz, z));
-        c.v = 0.5;
-      }
-      for (const o of BC.cars) {
-        if (o === c) continue;
-        const dx = x - o.g.position.x,
-          dz = z - o.g.position.z,
-          d = Math.hypot(dx, dz);
-        if (d < 1.7 && d > 0.01) {
-          x += ((dx / d) * (1.7 - d)) / 2;
-          z += ((dz / d) * (1.7 - d)) / 2;
-          if (Math.abs(c.v) > 1.2) {
-            c.v = k === 0 && RIDE && RIDE.kind === 'bumper' ? -c.v * 0.4 : 0.3;
-            if (!(k === 0 && RIDE && RIDE.kind === 'bumper')) c.h += PI * 0.6;
-            o.v = Math.max(o.v, 2);
-            if (k === 0 && RIDE && RIDE.kind === 'bumper') {
-              noise(0.25, 160, 0.4);
-              PV.shake = 0.25;
-            }
-          }
-        }
-      }
-      c.g.position.x = x;
-      c.g.position.z = z;
-      c.g.rotation.y = c.h;
-    });
-    if (RIDE && RIDE.kind === 'bumper' && PV.t - BC.rideT > 30) rideEnd('Fin du tour! Bonne conduite!');
-  }
+  if (BC && (near || (RIDE && RIDE.kind === 'bumper'))) updateBumper(BC, dt);
 }
+/* Autos tamponneuses : vraie physique (élan, glisse, rebonds élastiques, tête-à-queue, caisse qui bascule).
+   Aucun toast au choc (règle de Jul) : seulement son, secousse et réactions des passagers. */
+function updateBumper(BC, dt) {
+  dt = Math.min(dt, 0.05);
+  const C = BC.C,
+    hx = BC.AW / 2 - 0.95,
+    hz = BC.AD / 2 - 0.95,
+    R = 0.85,
+    riding = RIDE && RIDE.kind === 'bumper',
+    cars = BC.cars;
+  cars.forEach((c, k) => {
+    const me = k === 0 && riding,
+      fx = Math.sin(c.h),
+      fz = Math.cos(c.h);
+    let acc = 0,
+      wt = 0;
+    if (me) {
+      acc = -PV.JOYY * 7;
+      wt = -PV.JOYX * 2.8;
+    } else {
+      /* IA : choisit une proie (souvent le joueur), fonce dessus, recule après un gros choc */
+      c.aiT -= dt;
+      if (c.aiT <= 0 || !c.tgt || c.tgt === c) {
+        c.aiT = 2 + Math.random() * 3;
+        c.tgt = riding && Math.random() < 0.35 ? cars[0] : cars[(k + 1 + Math.floor(Math.random() * 5)) % cars.length];
+      }
+      if (c.back > 0) {
+        c.back -= dt;
+        acc = -4;
+        wt = 1.6;
+      } else {
+        const o = c.tgt.g.position,
+          want = Math.atan2(o.x - c.g.position.x, o.z - c.g.position.z);
+        wt = Math.max(-2.2, Math.min(2.2, angDiff(c.h, want) * 2.5));
+        acc = Math.abs(angDiff(c.h, want)) < 1.2 ? 5.5 : 2;
+      }
+      if (k === 0) acc *= 0.6;
+    }
+    c.vx += fx * acc * dt;
+    c.vz += fz * acc * dt;
+    /* avant / côté : la caisse glisse de côté (adhérence faible) */
+    let fw = c.vx * fx + c.vz * fz,
+      lt = c.vx * fz - c.vz * fx;
+    fw *= Math.exp(-dt * 0.9);
+    lt *= Math.exp(-dt * 2.6);
+    fw = Math.max(-2.6, Math.min(5.2, fw));
+    c.vx = fx * fw + fz * lt;
+    c.vz = fz * fw - fx * lt;
+    c.w += (wt - c.w) * Math.min(1, dt * 3.2);
+    c.h += c.w * dt;
+    const P = c.g.position;
+    P.x += c.vx * dt;
+    P.z += c.vz * dt;
+    /* bande de caoutchouc : rebond */
+    let wj = 0;
+    if (P.x < C.x - hx || P.x > C.x + hx) {
+      P.x = Math.max(C.x - hx, Math.min(C.x + hx, P.x));
+      wj = Math.abs(c.vx);
+      c.vx *= -0.7;
+      c.w += (Math.random() - 0.5) * wj * 0.8;
+      c.tvz += Math.sign(c.vx) * wj * 0.25;
+    }
+    if (P.z < C.z - hz || P.z > C.z + hz) {
+      P.z = Math.max(C.z - hz, Math.min(C.z + hz, P.z));
+      wj = Math.max(wj, Math.abs(c.vz));
+      c.vz *= -0.7;
+      c.w += (Math.random() - 0.5) * wj * 0.8;
+      c.tvx -= Math.sign(c.vz) * wj * 0.25;
+    }
+    if (wj > 1.5) {
+      if (me) {
+        noise(0.18, 220, Math.min(0.35, wj * 0.07));
+        PV.shake = Math.max(PV.shake, Math.min(0.3, wj * 0.05));
+      }
+      if (!me) c.back = 0.6;
+    }
+  });
+  /* chocs entre autos : impulsion élastique (masses égales), effet de vrille et bascule */
+  for (let i = 0; i < cars.length; i++)
+    for (let j = i + 1; j < cars.length; j++) {
+      const a = cars[i],
+        b = cars[j],
+        dx = a.g.position.x - b.g.position.x,
+        dz = a.g.position.z - b.g.position.z,
+        d = Math.hypot(dx, dz);
+      if (d >= 2 * R || d < 0.001) continue;
+      const nx = dx / d,
+        nz = dz / d,
+        pen = (2 * R - d) / 2;
+      a.g.position.x += nx * pen;
+      a.g.position.z += nz * pen;
+      b.g.position.x -= nx * pen;
+      b.g.position.z -= nz * pen;
+      const rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+      if (rel >= 0) continue;
+      const J = (-(1 + 0.85) * rel) / 2;
+      a.vx += nx * J;
+      a.vz += nz * J;
+      b.vx -= nx * J;
+      b.vz -= nz * J;
+      for (const [c, sx, sz] of [
+        [a, -nx, -nz],
+        [b, nx, nz],
+      ]) {
+        /* (sx,sz) = direction du point de contact vu de l'auto c */
+        const fx = Math.sin(c.h),
+          fz = Math.cos(c.h),
+          co = fx * sx + fz * sz,
+          si = fz * sx - fx * sz;
+        c.w += 2 * si * co * J * 0.9;
+        c.tvx += co * J * 0.35;
+        c.tvz -= si * J * 0.35;
+        if (J > 1.2 && c.p) c.joy = PV.t;
+        if (J > 1.4 && c !== cars[0]) c.back = Math.random() < 0.5 ? 0.5 : 0;
+      }
+      if (riding && (a === cars[0] || b === cars[0])) {
+        if (J > 0.6) {
+          noise(0.22, 150 + Math.random() * 60, Math.min(0.45, 0.1 + J * 0.08));
+          tone(90, 0.12, 0, 'triangle', Math.min(0.12, J * 0.03));
+          PV.shake = Math.max(PV.shake, Math.min(0.45, J * 0.09));
+        }
+        if (J > 1.5) BC.bumps++;
+      } else if (J > 1.5 && near2(a, 12)) noise(0.15, 180, Math.min(0.15, J * 0.03));
+    }
+  cars.forEach(c => {
+    /* ressort de la caisse (bascule avant/arrière et côté) */
+    c.tvx += (-c.tx * 140 - c.tvx * 9) * dt;
+    c.tvz += (-c.tz * 140 - c.tvz * 9) * dt;
+    c.tx = Math.max(-0.2, Math.min(0.2, c.tx + c.tvx * dt));
+    c.tz = Math.max(-0.2, Math.min(0.2, c.tz + c.tvz * dt));
+    c.g.rotation.set(c.tx, c.h, c.tz);
+    if (c.p) {
+      /* passagers : bras en l'air quelques instants après un gros choc */
+      const u = PV.t - c.joy < 0.9 ? 1 - (PV.t - c.joy) / 0.9 : 0,
+        A = c.p.userData.arms;
+      A[0].rotation.x = -2.6 * u;
+      A[1].rotation.x = -2.6 * u;
+    }
+  });
+  if (riding && PV.t - BC.rideT > 40)
+    rideEnd(BC.bumps ? 'Fin du tour! ' + BC.bumps + ' gros chocs!' : 'Fin du tour! Bonne conduite!');
+}
+const near2 = (c, r) => {
+  const P = PV.player.position;
+  return Math.hypot(P.x - c.g.position.x, P.z - c.g.position.z) < r;
+};
 export const bulbs = [];
