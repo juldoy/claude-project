@@ -994,8 +994,8 @@ export function buildHospital() {
   const i0 = B.length;
   B.push(
     { n: 'Hôpital de Petiteville', k: 'hopital' },
-    { n: 'Hôpital · 2e étage', k: 'hopitalfl' },
-    { n: 'Hôpital · 3e étage', k: 'hopitalfl' },
+    { n: 'Hôpital · 2e étage', k: 'hopitalfl', base: i0 },
+    { n: 'Hôpital · 3e étage', k: 'hopitalfl', base: i0 },
   );
   HOSP.floors = [i0, i0 + 1, i0 + 2];
   placeBld(i0, -67, 21, PI, 30, 16, buildFacade);

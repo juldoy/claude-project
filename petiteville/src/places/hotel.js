@@ -87,7 +87,7 @@ export function buildHotelFloors() {
   for (let fl = 1; fl <= 3; fl++) {
     const P = pal[fl - 1],
       i = B.length;
-    B.push({ n: 'Hôtel · ' + (fl === 1 ? '1er' : fl + 'e') + ' étage', k: 'hotelfl' });
+    B.push({ n: 'Hôtel · ' + (fl === 1 ? '1er' : fl + 'e') + ' étage', k: 'hotelfl', base: HOTEL.lobby });
     HOTEL.floors.push(i);
     if (fl === 3) {
       buildSuites(i, P);

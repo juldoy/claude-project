@@ -48,7 +48,8 @@ export function exitTo(i, then) {
   stopMelody();
   PV.songEnd = 0;
   fade(() => {
-    const b = B[i];
+    /* étage sans porte extérieure (hôtel, hôpital) : on ressort par le rez-de-chaussée */
+    const b = B[B[i].base ?? i];
     PV.inside = -1;
     stopMelody();
     PV.songEnd = 0;
