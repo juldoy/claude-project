@@ -315,16 +315,20 @@ export function updateJumbo(dt, far) {
   const p = PV.player.position,
     [cx, cz] = W(30, 0);
   if (!watch && Math.hypot(p.x - cx, p.z - cz) > 140) return;
+  /* regardé de loin (télé d'un intérieur, ex. maternité) : rendu allégé pour ne pas faire planter l'iPhone
+     (avant : toute la ville à 174 m de la caméra + intérieurs, 5,5 fois par seconde, en plus de la pièce) */
+  const remote = far || PV.inside >= 0;
   JUMBO.tvT -= dt;
   if (JUMBO.tvT > 0) return;
-  JUMBO.tvT = 0.18;
+  JUMBO.tvT = remote ? 0.3 : 0.18;
   drawBar();
   aimCam();
   /* rendu de la télé dans la texture de l'écran (l'écran lui-même est masqué pendant ce rendu) */
   const old = renderer.getRenderTarget();
   JUMBO.live.visible = JUMBO.barM.visible = false;
   renderer.setRenderTarget(JUMBO.rt);
-  renderNear(JUMBO.cam);
+  if (remote) renderNear(JUMBO.cam, 110, 999);
+  else renderNear(JUMBO.cam);
   renderer.setRenderTarget(old);
   JUMBO.live.visible = JUMBO.barM.visible = true;
   if (watch && JUMBO.tv) {

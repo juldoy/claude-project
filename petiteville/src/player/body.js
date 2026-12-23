@@ -1211,14 +1211,16 @@ export function updateBody(p) {
   /* jambes : la cuisse suit la jambe procédurale ; le genou plie quand la jambe est derrière (marche)
      ou quand on est assis (mollet vers le bas) */
   /* assis (joueur, PNJ assis, conducteur) : cuisse vers l'avant → mollet vers le bas */
-  const sitP = PV.pose && PV.player === p && PV.pose.kind === 'sit';
+  const sitP = PV.pose && PV.player === p && PV.pose.kind === 'sit',
+    /* assis dans un lit (`pose.legsOut`) : jambes allongées, le mollet suit la cuisse */
+    flatP = sitP && PV.pose.legsOut;
   p.getWorldQuaternion(T.q2);
   ud.legs.forEach((leg, i) => {
     const [th, ca, ft] = R.legs[i],
       rx = leg.rotation.x;
     T.v.set(0, -1, 0).applyEuler(leg.rotation).applyQuaternion(T.q2);
     aim(th, ca, T.v);
-    if ((sitP && rx < -1) || rx < -1.2) T.v.set(0, -1, 0).applyQuaternion(T.q2);
+    if (!flatP && ((sitP && rx < -1) || rx < -1.2)) T.v.set(0, -1, 0).applyQuaternion(T.q2);
     else if (rx > 0)
       T.v
         .set(0, -1, 0)
