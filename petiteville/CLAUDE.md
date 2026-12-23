@@ -186,6 +186,8 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     grande roue, carrousel, tours de chute, chaises volantes, simulateur 4D, bateau pirate, tasses tournantes,
     autos tamponneuses, Mission Galactique (manège intérieur où on tire sur des cibles), jeux de toutous,
     parade de mascottes (collision `mascBump`, vrai câlin `mascHug`), files d'attente réalistes.
+    `places/fantasia3.js` (`FUN`) : La Pieuvre, Montgolfières, glissade La Vague (sacs, `slideY`), Manoir hanté
+    (intérieur en serpentin, `B[i].camWant` plus haut pour voir par-dessus les cloisons), testeur de force, bancs.
   - Îles : île du phare (`ISL`), île d'Aphrodite (`APH`), Party Island (`PRT`, la plus éloignée : DJ `djConsole`,
     beer pong `bpThrow`, piste de danse, bars, feux d'artifice `islandFireworks` seulement via leur bouton).
     Taxi-bateau depuis le quai. Château d'eau destructible (`buildWaterTower`), bornes-fontaines (`updateHydrants`).
