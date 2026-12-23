@@ -58,6 +58,7 @@ export const PV = {
   camYaw: undefined, // initialisé dans ui/hud.js
   face: undefined, // initialisé dans ui/hud.js
   lastDrag: undefined, // initialisé dans ui/hud.js
+  rideLook: 0, // manège à caméra embarquée : rotation du regard (glisser le doigt), revient au centre
   snap: undefined, // initialisé dans ui/hud.js
   t: undefined, // initialisé dans ui/hud.js
   cur: undefined, // initialisé dans ui/hud.js

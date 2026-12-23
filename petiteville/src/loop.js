@@ -61,7 +61,7 @@ import { updateProps } from './world/props.js';
 import { updateSway } from './world/sway.js';
 import { updateWaterTower } from './world/waterTower.js';
 
-export let camPos, look, clock;
+export let camPos, look, clock, rideLk;
 
 export function update(dt) {
   const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -1052,6 +1052,19 @@ export function update(dt) {
       const r = cf();
       want.copy(r.p);
       PV.CAMLOOK = r.l;
+      /* manège : glisser le doigt tourne la tête à gauche/droite autour de la caméra, puis le regard revient */
+      if (RIDE && RIDE.camFn) {
+        if (PV.t - PV.lastDrag > 2.5) PV.rideLook *= Math.max(0, 1 - dt * 2);
+        PV.rideLook = Math.max(-2.6, Math.min(2.6, PV.rideLook));
+        if (Math.abs(PV.rideLook) > 0.001) {
+          const dx = r.l.x - r.p.x,
+            dz = r.l.z - r.p.z,
+            c = Math.cos(PV.rideLook),
+            s = Math.sin(PV.rideLook);
+          rideLk.set(r.p.x + dx * c + dz * s, r.l.y, r.p.z - dx * s + dz * c);
+          PV.CAMLOOK = rideLk;
+        }
+      } else PV.rideLook = 0;
     } else arenaCamClamp(want);
   }
   if (big && B[PV.inside].W) {
@@ -1252,6 +1265,7 @@ export function start(d) {
 export function init() {
   /* ---------- Boucle ---------- */
   camPos = new THREE.Vector3();
+  rideLk = new THREE.Vector3();
   look = new THREE.Vector3();
   clock = new THREE.Clock();
 }

@@ -4,14 +4,16 @@ import { kaching, noise, tone } from '../audio.js';
 import { SKINS, person } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, box, checker, colliders, emit, label } from '../core/textures.js';
+import { roomLight } from '../core/perf.js';
 import { propPole, propSign } from '../world/props.js';
 import { placeBld, shell } from './buildings.js';
 import { B, spots } from './city.js';
 import { RIDE, rideBoard, rideEnd, rider, scream } from './fantasia.js';
 import { stripeTex } from './industrie.js';
+import { queueLine } from './fantasia2.js';
 import { mapLabels } from './zoo.js';
 import { hold } from '../player/eat.js';
-import { setPose } from '../player/player.js';
+import { setPose, standUp } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
 
 /* ---------- PARC FANTASIA : nouvelles attractions dans les espaces vides ----------
@@ -59,6 +61,15 @@ function ringFence(cx, cz, r, gate) {
       h: 99,
     });
   }
+}
+/* allée (même dalle que les chemins du parc) */
+function path(ax, az, bx, bz, w) {
+  const L = Math.hypot(bx - ax, bz - az),
+    hor = Math.abs(bx - ax) > Math.abs(bz - az);
+  box(hor ? L : w, 0.05, hor ? w : L, 0, (ax + bx) / 2, -0.004, (az + bz) / 2, {
+    mat: M(0xffe0b2, 0.95),
+    shadow: false,
+  });
 }
 /* banc de parc assoyable (rot = direction du regard) */
 function parkBench(x, z, rot) {
@@ -142,7 +153,7 @@ function riderCam(seat, C, out, back, up) {
 
 /* ===== LA PIEUVRE ===== */
 function buildPieuvre() {
-  const C = { x: -193, z: -80 },
+  const C = { x: -193, z: -78 },
     HUB_Y = 4.4,
     ARM = 6.6,
     REST = -0.38;
@@ -238,14 +249,17 @@ function buildPieuvre() {
     if (k % 2 === 0) rider(seats[k % 4 === 0 ? 0 : 1], k + 3);
     arms.push({ hinge, hang, car, seats, spin: (k % 2 ? 1 : -1) * (1.2 + k * 0.12) });
   }
-  sign('LA PIEUVRE', '#7b1fa2', '#ffeb3b', C.x + 11.2, C.z + 3.2, PI / 2);
+  sign('LA PIEUVRE', '#7b1fa2', '#ffeb3b', C.x + 10.6, C.z - 2.4, PI / 2);
   const PU = { C, rot, arms, ph: 0, HUB_Y, REST };
   FUN.pieuvre = PU;
   mapLabels.push({ n: 'La Pieuvre', door: { x: C.x + 10.5, z: C.z } });
+  /* file d'attente le long de la clôture, entrée à l'est sur la petite allée */
+  queueLine(C.x + 9.2, C.z + 0.4, PI / 2, '', null, -1);
+  path(-177.8, C.z + 2.7, -164, C.z + 2.7, 2.6);
   const s0 = {
-    x: C.x + 10.6,
-    z: C.z,
-    r: 2,
+    x: C.x + 10.4,
+    z: C.z + 0.4,
+    r: 1.6,
     where: -1,
     label: 'Embarquer : LA PIEUVRE',
     act: () => {
@@ -264,7 +278,7 @@ function buildPieuvre() {
         }
       if (!best) return toast('Toutes les nacelles sont pleines!');
       PU.ph = Math.min(PU.ph, 3);
-      rideBoard('pieuvre', best, [C.x + 10.8, C.z], null);
+      rideBoard('pieuvre', best, [C.x + 11.5, C.z - 1.3], null);
       RIDE.camFn = riderCam(best, C, 5.2, 2, 2.3);
       PV.snap = true;
       toast('Accroche-toi aux tentacules!');
@@ -312,7 +326,10 @@ function buildBalloons() {
   mast.castShadow = true;
   scene.add(mast);
   colliders.push({ x0: C.x - 0.7, x1: C.x + 0.7, z0: C.z - 0.7, z1: C.z + 0.7, h: 99 });
-  ringFence(C.x, C.z, 8, -PI / 2);
+  const GA = -PI / 2 + 0.5,
+    gx = C.x + Math.cos(GA) * 8,
+    gz = C.z + Math.sin(GA) * 8;
+  ringFence(C.x, C.z, 8, GA);
   const rot = new THREE.Group();
   rot.position.set(C.x, 0, C.z);
   rot.userData.ride = 1;
@@ -397,15 +414,17 @@ function buildBalloons() {
     if (k % 3 === 1) rider(seats[0], k + 7);
     cars.push({ g, arm, a, seats });
   }
-  sign('LES MONTGOLFIÈRES', '#0288d1', '#ffffff', C.x - 3.4, C.z - 9.4, PI);
+  sign('LES MONTGOLFIÈRES', '#0288d1', '#ffffff', gx + 2.6, gz - 3.4, PI);
+  /* file d'attente du portillon jusqu'à l'allée nord */
+  queueLine(gx, gz - 0.9, PI, '', null);
   const BL = { C, R, rot, cars, ph: 0 };
   FUN.balloons = BL;
   placeBalloonArms(BL, 0);
-  mapLabels.push({ n: 'Les Montgolfières', door: { x: C.x, z: C.z - 9 } });
+  mapLabels.push({ n: 'Les Montgolfières', door: { x: gx, z: gz - 4 } });
   const s0 = {
-    x: C.x,
-    z: C.z - 9,
-    r: 2,
+    x: gx,
+    z: gz - 1.1,
+    r: 1.6,
     where: -1,
     label: 'Embarquer : LES MONTGOLFIÈRES',
     act: () => {
@@ -424,7 +443,7 @@ function buildBalloons() {
         }
       if (!best) return toast('Toutes les nacelles sont pleines!');
       BL.ph = Math.min(BL.ph, 3);
-      rideBoard('balloons', best, [C.x, C.z - 9.2], null);
+      rideBoard('balloons', best, [gx + 1.5, gz - 1.6], null);
       /* caméra derrière soi, vers le centre : on regarde le parc par-dessus la nacelle */
       RIDE.camFn = riderCam(best, C, -3, -7, 1.9);
       PV.snap = true;
@@ -556,7 +575,7 @@ function buildSlide() {
   const ttl = label('LA VAGUE', '#0277bd', '#ffffff', 5.6, 1.1);
   ttl.position.set(SL_X, SL_H + 2.6, SL_ZT + 0.2);
   /* escalier (décor) le long du côté ouest */
-  const sx = x0 - 1,
+  const sx = x0 + lanes * LW + 1,
     nSt = 36;
   for (let k = 0; k < nSt; k++) {
     const y = ((k + 1) / nSt) * SL_H,
@@ -566,7 +585,7 @@ function buildSlide() {
   for (let k = 0; k <= 6; k++) {
     const z = SL_ZB - 2 - ((SL_ZB - 2 - (T0 + 2)) * k) / 6,
       y = (k / 6) * SL_H;
-    box(0.12, y + 1, 0.12, 0x78909c, sx - 0.7, 0, z, { shadow: false });
+    box(0.12, y + 1, 0.12, 0x78909c, sx + 0.7, 0, z, { shadow: false });
   }
   colliders.push({ x0: sx - 0.8, x1: sx + 0.8, z0: T0 + 2, z1: SL_ZB - 2, h: 99 });
   /* sacs de jute pour les PNJ et le joueur */
@@ -600,12 +619,13 @@ function buildSlide() {
     placeSack(s, l, s.z);
   }
   FUN.slide = SL;
-  sign('GLISSADE GÉANTE', '#0277bd', '#ffffff', x0 - 2.4, SL_ZB + 1.5, PI / 2);
+  sign('GLISSADE GÉANTE', '#0277bd', '#ffffff', sx + 2.6, SL_ZB + 2.2, PI / 2);
+  queueLine(sx, SL_ZB - 0.6, PI / 2, '', null);
   mapLabels.push({ n: 'Glissade La Vague', door: { x: sx, z: SL_ZB } });
   spots.push({
     x: sx,
     z: SL_ZB - 0.6,
-    r: 1.8,
+    r: 1.6,
     where: -1,
     label: 'Monter et glisser : LA VAGUE',
     act: () => {
@@ -775,10 +795,15 @@ function buildForce() {
         hud();
         FT.st = 1;
         FT.t = 0;
-        PV.player.position.x = X + 2;
-        PV.player.position.z = Z;
-        PV.face = -PI / 2;
-        PV.player.rotation.set(0, PV.face, 0);
+        /* debout devant le socle ; caméra de côté qui voit toute la tour jusqu'à la cloche */
+        setPose('stand', X + 2, Z, -PI / 2, 'force', [X + 2.6, Z], 0);
+        PV.pose.cam = true;
+        PV.pose.btn = () => ({ label: FT.st === 1 ? 'FRAPPER!' : '…', act: sp.act });
+        PV.CAMFN = () => ({
+          p: _w.set(X + 8.6, 3.2, Z + 7.4),
+          l: _l.set(X + 0.6, 3.7, Z),
+        });
+        PV.snap = true;
         sp.label = 'FRAPPER!';
         toast('Frappe quand la jauge est au plus haut!');
       } else if (FT.st === 1) {
@@ -792,9 +817,21 @@ function buildForce() {
   };
   FT.sp = sp;
   spots.push(sp);
+  path(-164, Z, X + 2.6, Z, 2.4);
 }
 function forceReset(FT) {
   FT.st = 0;
+  if (PV.pose && PV.pose.extra === 'force') {
+    /* garder le toutou gagné dans la main (standUp lâche les objets non comestibles) */
+    const held = PV.eat;
+    PV.eat = null;
+    standUp();
+    PV.eat = held;
+  }
+  if (PV.CAMFN) {
+    PV.CAMFN = null;
+    PV.camYaw = PV.face;
+  }
   FT.sp.label = 'Testeur de force (1 $)';
   if (FT.mallet.parent) FT.mallet.parent.remove(FT.mallet);
   const { arms } = PV.player.userData;
@@ -814,7 +851,7 @@ function updateForce(dt, near) {
   if (FT.st === 0) return;
   FT.t += dt;
   const P = PV.player.position;
-  if (Math.hypot(P.x - FT.X - 2, P.z - FT.Z) > 2.5 || PV.driving || PV.pose) {
+  if (Math.hypot(P.x - FT.X - 2, P.z - FT.Z) > 2.5 || PV.driving || !PV.pose || PV.pose.extra !== 'force') {
     forceReset(FT);
     lightUp(FT, 0);
     FT.puck.position.y = 0.5;
@@ -887,7 +924,9 @@ function buildManor() {
   const i = B.length;
   B.push({ n: 'Manoir hanté', k: 'manoir', big: true });
   FUN.manor = i;
-  placeBld(i, -173, -87, PI / 2, 12, 14, (g, w, d) => {
+  /* porte au nord, sur l'allée principale (z -95) */
+  placeBld(i, -173, -86.3, PI, 14, 12, (g, w, d) => {
+    const TZ = d / 2 - 1.7;
     const P = { parent: g },
       wallC = 0x4a3b5c;
     box(w, 6.2, d, wallC, 0, 0, 0, P);
@@ -901,11 +940,11 @@ function buildManor() {
     g.add(roof);
     /* tourelle au coin avant gauche */
     const tw = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 9, 12), M(0x3e2f4d, 0.8));
-    tw.position.set(-w / 2 + 0.6, 4.5, d / 2 - 0.6);
+    tw.position.set(-w / 2 + 0.6, 4.5, TZ);
     tw.castShadow = true;
     g.add(tw);
     const tr = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.6, 12), M(0x263238, 0.8));
-    tr.position.set(-w / 2 + 0.6, 10.8, d / 2 - 0.6);
+    tr.position.set(-w / 2 + 0.6, 10.8, TZ);
     g.add(tr);
     /* fenêtres (certaines éclairées en vert, d'autres placardées) */
     for (const [x, y, lit] of [
@@ -916,7 +955,7 @@ function buildManor() {
       [-w / 2 + 0.6, 6.8, 1],
     ]) {
       const wn = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 0.1), lit ? emit(0xb2ff59) : M(0x111111, 0.6));
-      wn.position.set(x, y + 0.7, x === -w / 2 + 0.6 ? d / 2 + 0.95 : d / 2 + 0.06);
+      wn.position.set(x, y + 0.7, x === -w / 2 + 0.6 ? TZ + 1.58 : d / 2 + 0.06);
       g.add(wn);
       if (!lit)
         for (const a of [0.5, -0.4]) {
@@ -943,9 +982,11 @@ function buildManor() {
   /* cour : pierres tombales et arbre mort */
   const tm = M(0x9e9e9e, 0.9);
   for (const [x, z, r] of [
-    [-164.9, -91.6, 0.15],
-    [-164.9, -82.4, -0.2],
-    [-165.2, -84, 0.1],
+    [-165.3, -89.6, 0.15],
+    [-165.3, -86.2, -0.2],
+    [-165.3, -83, 0.1],
+    [-181.1, -88.5, -0.12],
+    [-181.1, -85, 0.18],
   ]) {
     const t = box(0.15, 0.8, 0.6, 0, x, 0, z, { mat: tm, col: true });
     t.rotation.z = r;
@@ -970,21 +1011,21 @@ function buildManor() {
       br.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
       tg.add(br);
     }
-    tg.position.set(-165, 0, -94.6);
+    tg.position.set(-165.2, 0, -81);
     scene.add(tg);
-    colliders.push({ x0: -165.35, x1: -164.65, z0: -94.95, z1: -94.25, h: 99 });
+    colliders.push({ x0: -165.55, x1: -164.85, z0: -81.35, z1: -80.65, h: 99 });
   }
-  mapLabels.push({ n: 'Manoir hanté', door: { x: -165, z: -87 } });
+  mapLabels.push({ n: 'Manoir hanté', door: { x: -173, z: -93 } });
 
   /* intérieur : 24 × 28, entrée au centre du mur sud (+z) */
-  const S = shell(i, 24, 28, 0x221a2a, checker('#1c1424', '#120c18'), 4);
+  const S = shell(i, 24, 28, 0x3a2d48, checker('#3d2f4c', '#2a2036'), 4);
   /* caméra plus proche et plus haute : on voit par-dessus les cloisons du parcours */
-  B[i].camWant = (want, tx, tz) => want.set(tx - Math.sin(PV.camYaw) * 2.6, 6.4, tz - Math.cos(PV.camYaw) * 2.6);
+  B[i].camWant = (want, tx, tz) => want.set(tx - Math.sin(PV.camYaw) * 2, 8.6, tz - Math.cos(PV.camYaw) * 2);
   const { f, spot, seat, anim } = S,
     ox = S.ox,
     oz = S.oz;
-  const WC = 0x2e2238,
-    H = 2.6,
+  const WC = 0x4a3a5a,
+    H = 2.2,
     T = 0.3;
   const wx = (x0, x1, z) => f(x1 - x0, H, T, WC, (x0 + x1) / 2, z); /* mur est-ouest */
   const wz = (z0, z1, x) => f(T, H - 0.02, z1 - z0, WC, x, (z0 + z1) / 2); /* mur nord-sud */
@@ -996,7 +1037,7 @@ function buildManor() {
   wx(-4, 4, 8);
   wx(-12, -10, 4);
   wx(-8, -2, 4);
-  f(4, H + 0.03, 14, 0x1a1220, 0, 1); /* bloc central */
+  f(4, H + 0.03, 14, 0x34283f, 0, 1); /* bloc central */
   wx(-12, -6, -6);
   wx(-4, -2, -6);
   wx(2, 6, -6);
@@ -1209,8 +1250,7 @@ function buildManor() {
     colliders.push({ x0: X(x - 0.5), x1: X(x + 0.5), z0: Zp(z - 1.1), z1: Zp(z + 1.1), h: 0.7 });
     return lid;
   };
-  coffin(-9, -10);
-  coffin(9, -10);
+  const sideLids = [coffin(-9, -10), coffin(9, -10)];
   const vLid = coffin(0, -11);
   const vamp = person(0x111111, 0x111111, 0xe0e0e0, 0x111111, false, {});
   vamp.position.set(X(0), -1.2, Zp(-11));
@@ -1309,7 +1349,184 @@ function buildManor() {
   en.rotation.y = PI / 2;
   spot(0, 12, 'Suivre le parcours hanté', () => toast('Va à gauche, par la bibliothèque… si tu oses!'), 1.4);
   /* animations (appelées à chaque image quand on est dedans) */
-  const HM = { scare: 0, scT: 0, moan: 3 };
+  /* lumière blafarde (allumée seulement quand on est proche) et éclairs par la fenêtre de la crypte */
+  const glow = new THREE.PointLight(0xc8ffd8, 0.9, 34);
+  glow.position.set(ox, 6, oz);
+  scene.add(glow);
+  roomLight(glow, 22);
+  const winM = new THREE.MeshStandardMaterial({ color: 0x101820, emissive: 0xffffff, emissiveIntensity: 0 });
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.6), winM);
+  win.position.set(X(0), 2.6, Zp(-13.83));
+  scene.add(win);
+  for (const dx of [-0.75, 0, 0.75]) f(0.06, 1.6, 0.04, 0x111111, dx, -13.8, 1.8, false, { shadow: false });
+  /* brume au sol dans la crypte */
+  const fogM = new THREE.MeshBasicMaterial({ color: 0xd0e0ff, transparent: true, opacity: 0.16, depthWrite: false });
+  const fogs = [];
+  for (let k = 0; k < 3; k++) {
+    const fg = new THREE.Mesh(new THREE.CircleGeometry(3.2, 14), fogM);
+    fg.rotation.x = -PI / 2;
+    scene.add(fg);
+    fogs.push(fg);
+  }
+  /* orgue hanté (hall) : joue tout seul, ou on peut en jouer */
+  f(0.7, 1.3, 1.8, 0x3e2723, -3.45, 9.8, 0, true);
+  for (let k = 0; k < 7; k++) {
+    const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9 + k * 0.15, 8), M(0xc9a227, 0.3, 0.8));
+    pp.position.set(X(-3.65), 1.3 + (0.9 + k * 0.15) / 2, Zp(9.1 + k * 0.23));
+    scene.add(pp);
+  }
+  const organ = notes => {
+    const base = [220, 261.6, 311.1, 329.6, 293.7, 207.7, 196, 220];
+    notes.forEach((n, k) => {
+      tone(base[n % base.length], 0.55, k * 0.32, 'sawtooth', 0.025);
+      tone(base[n % base.length] / 2, 0.55, k * 0.32, 'triangle', 0.03);
+    });
+  };
+  seat(-2.6, 9.8, -PI / 2, 0.5, [-1.8, 9.8], "S'asseoir à l'orgue");
+  f(0.5, 0.5, 0.9, 0x3e2723, -2.6, 9.8, 0, false);
+  spot(-2.4, 11.2, "Jouer de l'orgue hanté", () => {
+    organ([0, 1, 2, 3, 2, 1, 0, 5, 6, 7]);
+    HM.organT = 3.5;
+    toast("L'orgue continue de jouer… tout seul!");
+  });
+  /* grimoire sur un lutrin (bibliothèque) */
+  f(0.5, 1.1, 0.5, 0x4e342e, -9.5, 8.6, 0, true);
+  const grim = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.4), M(0x4a148c, 0.6));
+  grim.position.set(X(-9.5), 1.16, Zp(8.6));
+  grim.rotation.x = -0.3;
+  scene.add(grim);
+  const grimGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0x76ff03, transparent: true, opacity: 0 }),
+  );
+  grimGlow.position.set(X(-9.5), 1.5, Zp(8.6));
+  scene.add(grimGlow);
+  const SPELLS = [
+    'Le grimoire murmure : « Celui qui lit ces lignes ne dormira pas ce soir… »',
+    'Les lettres brillent en vert : « Le vampire a faim. »',
+    'Une voix glaciale : « Ne te retourne pas… »',
+    'Le livre se referme tout seul. Un rire résonne dans le manoir!',
+  ];
+  spot(-9.5, 9.6, 'Lire le grimoire', () => {
+    HM.grimT = 2.5;
+    noise(1.2, 400, 0.12);
+    tone(90, 1.4, 0, 'sine', 0.05);
+    toast(SPELLS[Math.floor(Math.random() * SPELLS.length)]);
+  });
+  /* cercueils de côté : on peut les ouvrir… */
+  const pops = sideLids.map(lid => {
+    const sk = new THREE.Group();
+    const sku = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), bone);
+    sku.position.y = 0.5;
+    sk.add(sku);
+    for (const s2 of [-0.07, 0.07]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), emit(0xff1744));
+      e.position.set(s2, 0.53, 0.16);
+      sk.add(e);
+    }
+    const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.5, 8), bone);
+    rb.position.y = 0.05;
+    sk.add(rb);
+    lid.getWorldPosition(_v);
+    sk.position.set(_v.x - 0.45, 0, _v.z);
+    sk.scale.setScalar(0.01);
+    scene.add(sk);
+    return { lid, sk, t: -1 };
+  });
+  pops.forEach((P2, k) =>
+    spot(k ? 9 : -9, -8.4, 'Ouvrir le cercueil', () => {
+      if (P2.t >= 0) return;
+      P2.t = 0;
+      noise(0.4, 180, 0.3);
+      tone(700, 0.3, 0.25, 'sawtooth', 0.04);
+      tone(520, 0.4, 0.4, 'sawtooth', 0.04);
+      PV.shake = 0.3;
+    }),
+  );
+  /* araignée qui tombe du plafond dans le couloir des fantômes */
+  const spider = new THREE.Group();
+  {
+    const sb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), M(0x111111, 0.5));
+    spider.add(sb);
+    for (let k = 0; k < 8; k++) {
+      const lg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.03), M(0x111111, 0.5));
+      const side = k < 4 ? 1 : -1;
+      lg.position.set(side * 0.25, 0, -0.15 + (k % 4) * 0.1);
+      lg.rotation.z = side * -0.5;
+      spider.add(lg);
+    }
+    const th = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 3, 4), M(0xeeeeee, 0.5));
+    th.position.y = 1.6;
+    spider.add(th);
+  }
+  spider.position.set(X(10.5), 3.4, Zp(-3.5));
+  scene.add(spider);
+  /* miroir maudit (sortie) : un visage de fantôme apparaît */
+  const mGhost = new THREE.Group();
+  {
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), ghostM);
+    mGhost.add(hd);
+    for (const s2 of [-0.14, 0.14]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), M(0x111111, 0.9));
+      e.position.set(s2, 0.06, -0.36);
+      mGhost.add(e);
+    }
+    const mo = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), M(0x111111, 0.9));
+    mo.scale.set(1, 1.6, 0.5);
+    mo.position.set(0, -0.16, -0.38);
+    mGhost.add(mo);
+  }
+  mGhost.position.set(X(8), 1.8, Zp(13.62));
+  mGhost.visible = false;
+  scene.add(mGhost);
+  spot(8, 12.6, 'Se regarder dans le miroir', () => {
+    HM.mirT = 1.6;
+    mGhost.visible = true;
+    noise(0.6, 260, 0.3);
+    tone(1250, 0.5, 0.05, 'sawtooth', 0.05);
+    tone(1500, 0.4, 0.2, 'sawtooth', 0.04);
+    PV.shake = 0.45;
+  });
+  /* voyante : boule de cristal (sortie) */
+  f(1, 0.75, 0.8, 0x4a148c, 10.6, 10, 0, true);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), emit(0xb388ff));
+  ball.position.set(X(10.6), 0.98, Zp(10));
+  scene.add(ball);
+  {
+    const zel = person(0x6a1b9a, 0x311b92, SKINS[3], 0x111111, true, {});
+    zel.position.set(X(11.4), 0, Zp(10));
+    zel.rotation.y = -PI / 2;
+    colliders.push({ x0: X(11.1), x1: X(11.7), z0: Zp(9.7), z1: Zp(10.3), h: 99 });
+  }
+  const chr = new THREE.Group();
+  chr.position.set(X(9.6), 0, Zp(10));
+  chr.rotation.y = PI / 2;
+  scene.add(chr);
+  {
+    const wd = M(0x3e2723, 0.8);
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.5), wd);
+    s1.position.y = 0.48;
+    chr.add(s1);
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.06), wd);
+    b1.position.set(0, 0.9, -0.25);
+    chr.add(b1);
+  }
+  colliders.push({ x0: X(9.35), x1: X(9.85), z0: Zp(9.75), z1: Zp(10.25), h: 0.52 });
+  const FORTUNES = [
+    'Madame Zelda : « Je vois… un toutou dans ton avenir! »',
+    'Madame Zelda : « Un grand voyage en montgolfière t’attend. »',
+    'Madame Zelda : « Méfie-toi du vampire de la crypte… »',
+    'Madame Zelda : « Tu feras sonner la cloche du testeur de force! »',
+    'Madame Zelda : « Les fantômes t’aiment bien. Trop bien… »',
+  ];
+  seat(9.6, 10, PI / 2, 0.52, [9, 11], "S'asseoir devant la voyante");
+  spot(9.4, 11.3, 'Consulter la voyante', () => {
+    HM.ballT = 2;
+    tone(880, 0.8, 0, 'sine', 0.04);
+    tone(1320, 0.8, 0.2, 'sine', 0.03);
+    toast(FORTUNES[Math.floor(Math.random() * FORTUNES.length)]);
+  });
+  const HM = { scare: 0, scT: 0, moan: 3, organT: 0, auto: 9, grimT: 0, mirT: 0, ballT: 0, bolt: 5, flash: 0, spi: 0 };
   anim(dt => {
     const t = PV.t,
       P = PV.player.position;
@@ -1382,6 +1599,69 @@ function buildManor() {
         vamp.position.y = -1.2;
       }
     }
+    /* orgue qui joue tout seul de temps en temps quand on est dans le hall */
+    HM.auto -= dt;
+    if (HM.auto < 0) {
+      HM.auto = 14 + Math.random() * 8;
+      if (Math.hypot(P.x - X(-3), P.z - Zp(10)) < 6) organ([7, 6, 5, 0, 2, 1]);
+    }
+    /* grimoire : lueur verte et livres qui s'affolent */
+    if (HM.grimT > 0) HM.grimT -= dt;
+    grimGlow.material.opacity = Math.max(0, Math.min(0.6, HM.grimT * 0.4)) * (0.7 + 0.3 * Math.sin(t * 20));
+    /* éclairs */
+    HM.bolt -= dt;
+    if (HM.bolt < 0) {
+      HM.bolt = 7 + Math.random() * 6;
+      HM.flash = 0.35;
+      noise(1.6, 90, 0.35, 0.25);
+    }
+    HM.flash = Math.max(0, HM.flash - dt);
+    winM.emissiveIntensity = HM.flash > 0 ? (Math.sin(HM.flash * 60) > 0 ? 2 : 0.4) : 0.05;
+    glow.intensity = 0.9 + (HM.flash > 0 ? 1.4 : 0);
+    fogs.forEach((fg, k) =>
+      fg.position.set(
+        X(-6 + k * 6 + Math.sin(t * 0.3 + k) * 1.5),
+        0.12 + k * 0.02,
+        Zp(-10 + Math.cos(t * 0.25 + k * 2) * 1.2),
+      ),
+    );
+    /* cercueils qui s'ouvrent */
+    pops.forEach(P2 => {
+      if (P2.t < 0) return;
+      P2.t += dt;
+      const k = P2.t < 0.4 ? P2.t / 0.4 : P2.t < 3 ? 1 : Math.max(0, 1 - (P2.t - 3) / 0.6);
+      P2.lid.rotation.z = k * 1.8;
+      P2.sk.scale.setScalar(Math.max(0.01, k));
+      P2.sk.position.y = 0.2 + k * 0.6;
+      P2.sk.rotation.y = Math.sin(t * 10) * 0.3 * k;
+      if (P2.t > 3.6) P2.t = -1;
+    });
+    /* araignée : tombe quand on passe dessous, remonte ensuite */
+    const ds = Math.hypot(P.x - X(10.5), P.z - Zp(-3.5));
+    if (ds < 1.8 && HM.spi <= 0) {
+      HM.spi = 3;
+      noise(0.5, 2500, 0.15);
+    }
+    if (HM.spi > 0) HM.spi -= dt;
+    const sy =
+      HM.spi > 2.4
+        ? 3.4 - (3 - HM.spi) * 3.2
+        : HM.spi > 0.8
+          ? 1.5 + Math.sin(t * 6) * 0.08
+          : HM.spi > 0
+            ? 3.4 - HM.spi * 2.4
+            : 3.4;
+    spider.position.y += (sy - spider.position.y) * Math.min(1, dt * 12);
+    spider.rotation.y += dt * 2;
+    /* miroir maudit */
+    if (HM.mirT > 0) {
+      HM.mirT -= dt;
+      mGhost.position.y = 1.8 + Math.sin(t * 15) * 0.05;
+      if (HM.mirT <= 0) mGhost.visible = false;
+    }
+    /* boule de cristal */
+    if (HM.ballT > 0) HM.ballT -= dt;
+    ball.scale.setScalar(1 + (HM.ballT > 0 ? 0.15 * Math.sin(t * 12) : 0.04 * Math.sin(t * 2)));
     /* gémissements lointains */
     HM.moan -= dt;
     if (HM.moan < 0) {

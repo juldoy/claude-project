@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { SKINS, person } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
-import { M, TM, blob, box, colliders, label } from '../core/textures.js';
+import { M, TM, blob, box, colliders, label, steps } from '../core/textures.js';
 import { panel } from './casino.js';
 import { npcs, spots } from './city.js';
 import { hold } from '../player/eat.js';
@@ -229,7 +229,40 @@ function machine(kind, x, z) {
 }
 
 /* ---- kiosque complet ; face vers +z, comptoir en z ---- */
-function stand({ x, z, name, col, c2, menu, top, machines, skin, fem }) {
+function stand(o) {
+  /* construit face à +z, puis tourne tout le kiosque de `rot` autour de (x, z) pour qu'il fasse face au chemin */
+  const n0 = scene.children.length,
+    c0 = colliders.length,
+    s0 = spots.length,
+    t0 = steps.length;
+  standBody(o);
+  const { x, z, rot = 0 } = o;
+  if (!rot) return;
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rot;
+  for (const ch of scene.children.slice(n0)) {
+    ch.position.x -= x;
+    ch.position.z -= z;
+    g.add(ch);
+  }
+  scene.add(g);
+  const cs = Math.cos(rot),
+    sn = Math.sin(rot),
+    P = (px, pz) => [x + (px - x) * cs + (pz - z) * sn, z - (px - x) * sn + (pz - z) * cs];
+  const box2 = b => {
+    const [ax, az] = P(b.x0, b.z0),
+      [bx, bz] = P(b.x1, b.z1);
+    b.x0 = Math.min(ax, bx);
+    b.x1 = Math.max(ax, bx);
+    b.z0 = Math.min(az, bz);
+    b.z1 = Math.max(az, bz);
+  };
+  colliders.slice(c0).forEach(box2);
+  steps.slice(t0).forEach(box2);
+  for (const sp of spots.slice(s0)) [sp.x, sp.z] = P(sp.x, sp.z);
+}
+function standBody({ x, z, name, col, c2, menu, top, machines, skin, fem }) {
   const cc = parseInt(col.slice(1), 16),
     W = 3.6,
     zb = z - 1.75; /* mur du fond */
@@ -470,6 +503,7 @@ export function buildParkFood() {
   stand({
     x: -112,
     z: -17,
+    rot: PI / 2 /* face au chemin de l'entrée */,
     name: 'BARBE À PAPA',
     col: '#ec407a',
     c2: '#ffffff',
@@ -486,6 +520,7 @@ export function buildParkFood() {
   stand({
     x: -88,
     z: -17,
+    rot: -PI / 2,
     name: 'POPCORN & SLUSH',
     col: '#ffa000',
     c2: '#d32f2f',
@@ -502,6 +537,7 @@ export function buildParkFood() {
   stand({
     x: -120,
     z: -90,
+    rot: PI /* face à l'allée nord */,
     name: 'HOT-DOGS DU PARC',
     col: '#c62828',
     c2: '#ffd600',
@@ -515,14 +551,20 @@ export function buildParkFood() {
     skin: SKINS[1],
     fem: true,
   });
+  /* petites allées entre le chemin de l'entrée et les comptoirs */
+  for (const [x0, x1] of [
+    [-109.6, -102.4],
+    [-97.6, -90.4],
+  ])
+    box(x1 - x0, 0.05, 2.4, 0, (x0 + x1) / 2, -0.004, -17, { mat: M(0xffe0b2, 0.95), shadow: false });
   /* terrasses */
   patio(-117, -15, '#ec407a', N3);
-  patio(-106.8, -15, '#ab47bc', N3, [[0x26a69a, 0x37474f, SKINS[4], 0x111111, true]]);
-  patio(-93.2, -15, '#ffa000', N3);
+  patio(-106.8, -13.9, '#ab47bc', N3, [[0x26a69a, 0x37474f, SKINS[4], 0x111111, true]]);
+  patio(-93.2, -13.9, '#ffa000', N3);
   patio(-83.6, -15.4, '#29b6f6', N2Z, [null, [0xffca28, 0x5b7fa6, SKINS[0], 0x8a5a2b, false]]);
-  patio(-125, -85.5, '#c62828', N4, [null, [0x5c6bc0, 0x2c3e50, SKINS[2], 0x3b2a1a, false]]);
-  patio(-115, -85.5, '#ffd600', N4);
-  patio(-120, -82, '#43a047', N4, [
+  patio(-125.8, -91.2, '#c62828', N4, [null, [0x5c6bc0, 0x2c3e50, SKINS[2], 0x3b2a1a, false]]);
+  patio(-114.2, -91.2, '#ffd600', N4);
+  patio(-120, -85.4, '#43a047', N4, [
     [0xef5350, 0x1b1b1b, SKINS[3], 0x111111, true],
     null,
     null,

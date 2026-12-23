@@ -125,6 +125,7 @@ export function init() {
   zr.addEventListener('pointermove', e => {
     if (e.pointerId !== dragId) return;
     PV.camYaw -= (e.clientX - lastX) * 0.0065;
+    PV.rideLook -= (e.clientX - lastX) * 0.0065;
     lastX = e.clientX;
     PV.lastDrag = PV.t;
   });
