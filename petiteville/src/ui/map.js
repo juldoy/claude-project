@@ -4,6 +4,7 @@ import { $, renderer, scene } from '../core/engine.js';
 import { PEOPLE } from '../characters.js';
 import { B } from '../places/city.js';
 import { mapLabels } from '../places/zoo.js';
+import { PAR } from '../places/paradise.js';
 
 /* ---------- carte ---------- */
 export const mapS = { z: 1, px: 0, py: 0, W: 0, H: 0, b: null, sc: 1 };
@@ -15,6 +16,20 @@ export function mapWorldPos() {
 /* rendu de la ville vue du ciel, fait une seule fois puis gardé (avant : ~15 s à chaque ouverture, image
    2600 px qui faisait planter Safari sur iPhone). Sans ombres ni personnages, au plus MAP_PX pixels de côté. */
 const MAP_PX = 2048;
+/* île Paradis = île secrète : tout ce qui est posé dessus ou autour est caché pendant le rendu de la carte
+   (sauf les très grandes surfaces comme la mer) */
+function secretObjs() {
+  return scene.children.filter(o => {
+    if (!o.visible) return false;
+    const g = o.geometry;
+    if (g && !g.boundingSphere) g.computeBoundingSphere();
+    /* centre réel (les lots regroupés de batch.js sont à l'origine, sommets en coordonnées du monde) */
+    const bs = g && g.boundingSphere,
+      x = o.position.x + (bs ? bs.center.x : 0),
+      z = o.position.z + (bs ? bs.center.z : 0);
+    return Math.hypot(x - PAR.x, z - PAR.z) < PAR.R + 22 && (!bs || bs.radius < 80);
+  });
+}
 function renderMapBase(x0, x1, z0, z1, W, H) {
   const cam = new THREE.OrthographicCamera(x0, x1, -z0, -z1, 270, 320);
   cam.position.set(0, 300, 0);
@@ -23,7 +38,7 @@ function renderMapBase(x0, x1, z0, z1, W, H) {
   const rt = new THREE.WebGLRenderTarget(W, H),
     fog = scene.fog,
     sh = renderer.shadowMap.autoUpdate,
-    hid = PEOPLE.filter(p => p.visible);
+    hid = PEOPLE.filter(p => p.visible).concat(secretObjs());
   scene.fog = null;
   renderer.shadowMap.autoUpdate = false; /* garder l'ombre déjà calculée : pas de passe d'ombres sur toute la carte */
   hid.forEach(p => (p.visible = false));

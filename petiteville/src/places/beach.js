@@ -18,6 +18,7 @@ import { hud, toast } from '../ui/hud.js';
 import { openMenu } from '../ui/menus.js';
 import { boats, makeBoat, moor } from '../vehicles/boats.js';
 import { addBench } from '../world/props.js';
+import { addSway } from '../world/sway.js';
 
 export let ISL, APH, ISLES, ROCKS, doves, LH;
 
@@ -366,19 +367,27 @@ export function buildBeach(still) {
         toast('Ahhh, le soleil...');
       },
     });
-  const lg = 0xf5f5f5;
+  /* chaise du sauveteur : un groupe (pivot au sol) qui tremble quand une auto la frappe ; solide sur toute
+     sa base, échelle comprise (avant : seulement une bande à l'avant, on passait au travers des pattes) */
+  const lg = 0xf5f5f5,
+    lgG = new THREE.Group(),
+    LGP = { parent: lgG };
+  lgG.position.set(42, 0, 45.5);
+  scene.add(lgG);
   for (const [dx, dz] of [
     [-0.6, -0.6],
     [0.6, -0.6],
     [-0.6, 0.6],
     [0.6, 0.6],
-  ])
-    box(0.12, 2.2, 0.12, lg, 42 + dx, 0, 45.5 + dz);
-  carCol.push({ x0: 41.3, x1: 42.7, z0: 44.8, z1: 46.2 });
-  colliders.push({ x0: 41.35, x1: 42.65, z0: 44.85, z1: 45.0 });
-  box(1.6, 0.15, 1.6, 0xd32f2f, 42, 2.2, 45.5);
-  box(1.2, 0.6, 0.15, 0xd32f2f, 42, 2.35, 44.9);
-  for (let k = 0; k < 5; k++) box(0.7, 0.05, 0.12, 0xf5f5f5, 42, 0.35 + k * 0.42, 46.35 + k * 0.0);
+  ]) {
+    box(0.12, 2.2, 0.12, lg, dx, 0, dz, LGP);
+  }
+  const lgC = { x0: 41.3, x1: 42.7, z0: 44.8, z1: 46.45 };
+  colliders.push(lgC);
+  box(1.6, 0.15, 1.6, 0xd32f2f, 0, 2.2, 0, LGP);
+  box(1.2, 0.6, 0.15, 0xd32f2f, 0, 2.35, -0.6, LGP);
+  for (let k = 0; k < 5; k++) box(0.7, 0.05, 0.12, 0xf5f5f5, 0, 0.35 + k * 0.42, 0.85, LGP);
+  addSway(lgG, lgC, { amp: 0.05, k: 40 });
   spots.push({
     x: 42,
     z: 47,
@@ -390,8 +399,8 @@ export function buildBeach(still) {
       toast('Tu surveilles la plage!');
     },
   });
-  const ls = label('SAUVETEUR', '#d32f2f', '#fff', 1.4, 0.35);
-  ls.position.set(42, 2.05, 46.32);
+  const ls = label('SAUVETEUR', '#d32f2f', '#fff', 1.4, 0.35, lgG);
+  ls.position.set(0, 2.05, 0.82);
   for (const x of [27.5, 34.5]) box(0.1, 2.4, 0.1, 0xffffff, x, 0, 45, { col: true });
   const net = new THREE.Mesh(
     new THREE.PlaneGeometry(7, 0.8),
@@ -399,6 +408,10 @@ export function buildBeach(still) {
   );
   net.position.set(31, 1.95, 45);
   scene.add(net);
+  /* le filet est solide (on ne le traverse pas) mais plie quand on le pousse ou qu'une auto le frappe */
+  const netC = { x0: 27.5, x1: 34.5, z0: 44.92, z1: 45.08 };
+  colliders.push(netC);
+  addSway(net, netC, { soft: true, amp: 0.3, k: 22, bulge: 0.3 });
   ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), M(0xfff176, 0.5));
   ball.castShadow = true;
   scene.add(ball);
@@ -632,7 +645,6 @@ export function buildBeach(still) {
   still(v1, 'volley', 29.8, 42.2, 0);
   still(v2, 'volley', 31, 47.8, PI);
   vbN = [v1, v2];
-  colliders.push({ x0: 27.5, x1: 34.5, z0: 44.92, z1: 45.08 });
   spots.push({ x: 31, z: 40.2, r: 1.6, where: -1, label: 'Jouer au volley', act: joinVolley });
 }
 export function chatGroup(still, cx, cz, n, by, mk) {
@@ -658,9 +670,10 @@ export function buildParty(still) {
       o.swim ? { bikini: i % 2 === 0, ...o } : o,
     );
   };
-  /* palmiers */
-  const parts = [],
-    d = new THREE.Object3D(),
+  /* palmiers : un mesh par palmier (pivot au pied) pour qu'il tremble quand une auto le frappe */
+  let palmMat = null,
+    parts = [];
+  const d = new THREE.Object3D(),
     add = (g, c) => {
       d.updateMatrix();
       parts.push({ g, m: d.matrix.clone(), c: new THREE.Color(c) });
@@ -684,10 +697,11 @@ export function buildParty(still) {
     [66, 36.5],
   ]) {
     const dir = rnd() < 0.5 ? -1 : 1;
-    let x = px,
+    parts = [];
+    let x = 0,
       y = 0;
     for (let i = 0; i < 8; i++) {
-      d.position.set(x, y + 0.45, pz);
+      d.position.set(x, y + 0.45, 0);
       d.rotation.set(0, 0, -dir * 0.05 * i);
       d.scale.set(1 - i * 0.04, 1, 1 - i * 0.04);
       add(seg, i % 2 ? 0x8b6b4a : 0x7a5c3e);
@@ -695,19 +709,27 @@ export function buildParty(still) {
       y += 0.9;
     }
     for (let k = 0; k < 8; k++) {
-      d.position.set(x, y + 0.1, pz);
+      d.position.set(x, y + 0.1, 0);
       d.rotation.set(0, (k / 8) * PI * 2 + rnd() * 0.3, -0.35 - rnd() * 0.3);
       d.scale.set(1, 1, 1);
       add(frond, new THREE.Color().setHSL(0.27 + rnd() * 0.05, 0.5, 0.28 + rnd() * 0.08).getHex());
     }
     for (let k = 0; k < 3; k++) {
-      d.position.set(x + Math.cos(k * 2) * 0.25, y - 0.1, pz + Math.sin(k * 2) * 0.25);
+      d.position.set(x + Math.cos(k * 2) * 0.25, y - 0.1, Math.sin(k * 2) * 0.25);
       d.rotation.set(0, 0, 0);
       add(nut, 0x5d3a1a);
     }
-    colliders.push({ x0: px - 0.25, x1: px + 0.25, z0: pz - 0.25, z1: pz + 0.25 });
+    const pc = { x0: px - 0.25, x1: px + 0.25, z0: pz - 0.25, z1: pz + 0.25 };
+    colliders.push(pc);
+    const pm = merged(parts);
+    if (palmMat) {
+      pm.material.dispose();
+      pm.material = palmMat;
+    } else palmMat = pm.material;
+    pm.position.set(px, 0, pz);
+    pm.userData.sway = 1;
+    addSway(pm, pc, { amp: 0.07, k: 14 });
   }
-  merged(parts);
   /* bar de plage */
   {
     const X = -32,

@@ -81,6 +81,14 @@ export function buildChoco() {
   const IC = i;
   placeBld(IC, 27, -138, -PI / 2, 24, 18, (g, W, D) => {
     const P = { parent: g };
+    /* collider d'un décor extérieur, donné en coordonnées locales du bâtiment */
+    const solid = (lx, lz, hw, h) => {
+      g.updateMatrixWorld(true);
+      const v = g.localToWorld(new THREE.Vector3(lx, 0, lz)),
+        c = { x0: v.x - hw, x1: v.x + hw, z0: v.z - hw, z1: v.z + hw };
+      if (h) c.h = h;
+      colliders.push(c);
+    };
     box(W, 7, D, 0xb388ff, 0, 0, 0, P);
     box(W + 0.4, 0.4, D + 0.4, 0x5d3418, 0, 7, 0, P);
     for (let k = 0; k < 26; k++) {
@@ -113,6 +121,7 @@ export function buildChoco() {
       const cn = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 6.6, 12), caneMat());
       cn.position.set(x, 3.3, D / 2 + 0.5);
       g.add(cn);
+      solid(x, D / 2 + 0.5, 0.35);
     }
     box(4.6, 3.6, 0.15, 0x4e2a10, 0, 0, D / 2 + 0.08, P);
     for (let r = 0; r < 3; r++)
@@ -121,11 +130,13 @@ export function buildChoco() {
     l.position.set(0, 4.9, D / 2 + 0.12);
     for (const s of [-1, 1]) {
       lolli(s * (W / 2 + 1.6), 4.5, D / 2 - 2, 1.4, s < 0 ? '#ff4081' : '#ffeb3b', s < 0 ? '#ffffff' : '#e91e63', g);
+      solid(s * (W / 2 + 1.6), D / 2 - 2, 0.2); /* bâton du suçon géant */
       for (let k = 0; k < 3; k++) {
         const gd = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), M([0xff5252, 0x69f0ae, 0x40c4ff][k], 0.2));
         gd.position.set(s * (W / 2 - 2 - k * 1.8), 0.5, D / 2 + 2.2);
         gd.castShadow = true;
         g.add(gd);
+        solid(s * (W / 2 - 2 - k * 1.8), D / 2 + 2.2, 0.45, 1); /* jujube : on peut sauter dessus */
       }
     }
     for (let k = 0; k < 8; k++) {
@@ -534,6 +545,7 @@ export function buildChoco() {
         ['#ff4081', '#ffeb3b', '#00e5ff', '#76ff03', '#e040fb'][k],
         '#ffffff',
       );
+    colliders.push({ x0: ox - 13.3, x1: ox - 7.1, z0: oz + 11.35, z1: oz + 11.85 }); /* rangée de suçons */
   }
   /* chocolatiers */
   for (const [x, z, r, fe] of [

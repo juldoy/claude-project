@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addSway } from '../world/sway.js';
 import { PV } from '../core/state.js';
 import { FARM_DX } from './farm.js';
 import { SKINS, gc, person } from '../characters.js';
@@ -333,7 +334,10 @@ export function buildCity() {
     tr.position.set(0, 1.2, 37);
     tr.castShadow = true;
     scene.add(tr);
-    colliders.push({ x0: -1.2, x1: 1.2, z0: 35.8, z1: 38.2 });
+    /* arbuste du rond-point : solide, ses branches plient quand on le pousse ou qu'une auto le frappe */
+    const trC = { x0: -1.2, x1: 1.2, z0: 35.8, z1: 38.2 };
+    colliders.push(trC);
+    addSway(tr, trC, { soft: true, amp: 0.18, k: 26 });
   }
   rz.receiveShadow = true;
   scene.add(rz);

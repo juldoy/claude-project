@@ -4,6 +4,7 @@ import { noise } from './audio.js';
 import { PI } from './core/engine.js';
 import { colliders, stepH } from './core/textures.js';
 import { carCol } from './places/beach.js';
+import { swayKick } from './world/sway.js';
 import { cars, poles } from './places/city.js';
 import { endEmote } from './player/emotes.js';
 import { dockY, ripple, splash, waveY } from './player/swim.js';
@@ -212,6 +213,7 @@ export function physics(dt, ix, iy) {
         k.position.z += nz * pen;
         const vn = u.vx * nx + u.vz * nz;
         if (vn >= 0) continue;
+        if (c.sway) swayKick(c.sway, u.vx, u.vz);
         if (c.pole && -vn > 5) {
           knock(c.pole, u.vx, u.vz);
           u.vx *= 0.8;
