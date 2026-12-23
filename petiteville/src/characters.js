@@ -373,7 +373,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       c: shirt,
       role: 'shirt',
     });
-    if (topless) {
+  if (topless) {
     const areola = 0xb07a6a,
       tip = 0x9a5f55,
       yChest = 1.22,
