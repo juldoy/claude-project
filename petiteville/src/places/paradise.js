@@ -311,38 +311,7 @@ export function buildParadise(sandT, still) {
   }
 
   /* cabine de plage pour se mettre en maillot (ouverte vers l'ouest, rideau) */
-  {
-    const cx = X + 10.5,
-      cz = Z - 1.5,
-      y = H(cx, cz),
-      st = [0xffffff, 0x26a69a];
-    box(0.08, 2.2, 1.6, st[1], cx + 0.8, y - 0.05, cz, { col: true });
-    for (const s of [-1, 1]) {
-      for (let k = 0; k < 4; k++)
-        box(0.4, 2.2, 0.08, st[k % 2], cx - 0.6 + k * 0.4, y - 0.05, cz + s * 0.8, { col: k === 0 });
-      colliders.push({ x0: cx - 0.8, x1: cx + 0.84, z0: cz + s * 0.8 - 0.05, z1: cz + s * 0.8 + 0.05 });
-    }
-    box(1.9, 0.1, 1.9, 0x26a69a, cx, y + 2.15, cz);
-    const cu = new THREE.Mesh(
-      gc('parCurtain', () => new THREE.BoxGeometry(0.04, 1.8, 0.7)),
-      M(0xff7043, 0.9),
-    );
-    cu.position.set(cx - 0.8, y + 1.15, cz + 0.42);
-    scene.add(cu);
-    spots.push({
-      x: cx,
-      z: cz,
-      r: 0.9,
-      where: -1,
-      label: () => (plook.swim ? 'Cabine : remettre tes vêtements' : 'Cabine : mettre ton maillot de bain'),
-      act: () => {
-        plook.swim = !plook.swim;
-        rebuildPlayer();
-        noise(0.3, 1800, 0.06);
-        toast(plook.swim ? 'Te voilà en maillot!' : 'Te revoilà habillé.');
-      },
-    });
-  }
+  swimCabin(X + 10.5, Z - 1.5, H(X + 10.5, Z - 1.5));
 
   /* couples qui marchent main dans la main autour de l'île */
   [
@@ -469,4 +438,35 @@ export function updateParadise(dt) {
 
 export function init() {
   ISLES.push(PAR);
+}
+
+/* cabine de plage (île Paradis, Party Island) : on y entre pour mettre ou enlever son maillot.
+   Ouverte vers -x (s = 1) ou +x (s = -1), rideau ; st = [rayure claire, couleur], cur = rideau */
+export function swimCabin(cx, cz, y, s = 1, st = [0xffffff, 0x26a69a], cur = 0xff7043) {
+  box(0.08, 2.2, 1.6, st[1], cx + s * 0.8, y - 0.05, cz, { col: true });
+  for (const t of [-1, 1]) {
+    for (let k = 0; k < 4; k++)
+      box(0.4, 2.2, 0.08, st[k % 2], cx - s * (0.6 - k * 0.4), y - 0.05, cz + t * 0.8, { col: k === 0 });
+    colliders.push({ x0: cx - 0.84, x1: cx + 0.84, z0: cz + t * 0.8 - 0.05, z1: cz + t * 0.8 + 0.05 });
+  }
+  box(1.9, 0.1, 1.9, st[1], cx, y + 2.15, cz);
+  const cu = new THREE.Mesh(
+    gc('parCurtain', () => new THREE.BoxGeometry(0.04, 1.8, 0.7)),
+    M(cur, 0.9),
+  );
+  cu.position.set(cx - s * 0.8, y + 1.15, cz + 0.42);
+  scene.add(cu);
+  spots.push({
+    x: cx,
+    z: cz,
+    r: 0.9,
+    where: -1,
+    label: () => (plook.swim ? 'Cabine : remettre tes vêtements' : 'Cabine : mettre ton maillot de bain'),
+    act: () => {
+      plook.swim = !plook.swim;
+      rebuildPlayer();
+      noise(0.3, 1800, 0.06);
+      toast(plook.swim ? 'Te voilà en maillot!' : 'Te revoilà habillé.');
+    },
+  });
 }

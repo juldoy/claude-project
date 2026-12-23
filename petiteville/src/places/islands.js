@@ -16,6 +16,7 @@ import { docks, landH, waveY } from '../player/swim.js';
 import { boats, makeBoat } from '../vehicles/boats.js';
 import { hud, toast } from '../ui/hud.js';
 import { openMenu } from '../ui/menus.js';
+import { swimCabin } from './paradise.js';
 
 /* ---------- PARTY ISLAND ---------- */
 export const PRT = { x: 140, z: 330, r: 28, R: 32, cy: -0.9, n: 'Party Island' };
@@ -186,7 +187,7 @@ export function buildPartyIsland(sandT, still) {
       }
       PIS.boost = PV.t + 30;
       PIS.hypeT = PV.t + 20;
-      toast("C'est TOI le DJ! Appuie sur « Console DJ » pour mixer.");
+      toast("C'est TOI le DJ! Mixe avec la console à gauche.");
       djConsole();
     },
   });
@@ -209,12 +210,14 @@ export function buildPartyIsland(sandT, still) {
     }
   scene.add(tiles);
   PIS.tiles = tiles;
+  /* on marche SUR les dalles (dessus à fy + 0.04) au lieu d'y enfoncer les pieds */
+  docks.push({ x0: X - NX / 2, x1: X + NX / 2, z0: FZ - NZ / 2, z1: FZ + NZ / 2, top: fy + 0.04 });
   for (let k = 0; k < 34; k++) {
     const x = X - 5.5 + Math.random() * 11,
       z = FZ - 4.5 + Math.random() * 9.5,
       g = P(k % 2 === 0);
     if (k % 3 === 0) bottle(g);
-    still(g, 'dance', x, z, Math.atan2(X - x, SZ - z) + (Math.random() - 0.5) * 0.8, { baseY: fy, pis: true });
+    still(g, 'dance', x, z, Math.atan2(X - x, SZ - z) + (Math.random() - 0.5) * 0.8, { baseY: fy + 0.04, pis: true });
   }
   /* bars tiki (tournés vers la piste de danse) */
   for (const s of [-1, 1]) {
@@ -394,6 +397,8 @@ export function buildPartyIsland(sandT, still) {
       },
     });
   }
+  /* cabine de plage pour se mettre en maillot (entre le Tiki bar et la scène, ouverte vers la piste) */
+  swimCabin(X - 11.5, Z + 6, H(X - 11.5, Z + 6), -1, [0xffffff, 0xd500f9], 0x00e5ff);
   /* serviettes, gens couchés, baigneurs, bouées */
   for (let k = 0; k < 6; k++) {
     const a = -0.4 - k * 0.42,
@@ -571,7 +576,7 @@ export function bpOpp() {
 /* console DJ */
 export const DJB = [
   [
-    '🎵 Musique',
+    '🎵',
     [
       ['house', 'House'],
       ['techno', 'Techno'],
@@ -580,17 +585,17 @@ export const DJB = [
     ],
   ],
   [
-    '🎛️ Effets',
+    '🎛️',
     [
-      ['drop', '💥 DROP', 'big'],
+      ['drop', '💥 Drop'],
       ['scratch', '💿 Scratch'],
       ['horn', '📯 Klaxon'],
     ],
   ],
   [
-    '✨ Show',
+    '✨',
     [
-      ['fire', "🎆 Feux d'artifice", 'fw'],
+      ['fire', '🎆 Feux'],
       ['foam', '🫧 Mousse'],
     ],
   ],
