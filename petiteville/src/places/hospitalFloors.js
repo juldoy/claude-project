@@ -475,7 +475,9 @@ function buildFloor3(i) {
         -5.9,
         'Regarder la télé au lit',
         () => {
-          setPose('sit', ox + L.x, oz + L.z - 0.7, PI, 'tv', [ox + cx - 0.5, oz - 5.6], 0.78);
+          /* adossé à la tête du lit, face à la télé (+z), jambes allongées sur le matelas (dessus 0,73 + 0,13) */
+          setPose('sit', ox + L.x, oz + L.z - 1.45, 0, 'tv', [ox + cx - 0.5, oz - 5.6], 0.86);
+          PV.pose.legsOut = true;
           PV.tvOn = TV;
         },
         0.9,
