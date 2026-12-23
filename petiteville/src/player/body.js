@@ -884,16 +884,10 @@ export function dressBody(p, L, lite = false) {
         /* calibrage initial — ajuste si trop haut / bas / écarté */
         gN.position.set(sx * 0.075 * k, 0.05 * k, 0.095 * k);
 
-        const areola = new THREE.Mesh(
-          new THREE.SphereGeometry(0.022 * k, 12, 10),
-          areolaMat,
-        );
+        const areola = new THREE.Mesh(new THREE.SphereGeometry(0.022 * k, 12, 10), areolaMat);
         areola.scale.set(1.25, 0.9, 0.55);
 
-        const tip = new THREE.Mesh(
-          new THREE.SphereGeometry(0.01 * k, 10, 8),
-          tipMat,
-        );
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.01 * k, 10, 8), tipMat);
         tip.position.z = 0.012 * k;
 
         gN.add(areola, tip);
