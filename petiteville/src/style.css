@@ -116,56 +116,46 @@ body {
   background: #76ff03;
   border-radius: 50%;
 }
+/* console DJ : compacte et discrète (on doit voir la foule), tous les boutons pareils ; seul le style joué est surligné */
 #djbar {
   position: fixed;
-  left: 8px;
+  left: 6px;
   top: calc(env(safe-area-inset-top) + 104px);
   z-index: 6;
   display: none;
   flex-direction: column;
-  gap: 5px;
-  background: rgba(14, 6, 30, 0.72);
-  border: 1px solid rgba(255, 0, 230, 0.5);
-  border-radius: 14px;
-  padding: 6px 7px;
-  max-width: calc(100vw - 110px);
+  gap: 3px;
+  background: rgba(10, 6, 20, 0.42);
+  border-radius: 10px;
+  padding: 4px 5px;
+  max-width: calc(100vw - 120px);
 }
 #djbar .dr {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   flex-wrap: wrap;
 }
 #djbar .dl {
-  font:
-    11px 'Lilita One',
-    sans-serif;
-  color: #ff9cf3;
-  width: 66px;
-  white-space: nowrap;
+  font-size: 12px;
+  width: 18px;
+  text-align: center;
   flex: none;
-  letter-spacing: 0.3px;
 }
 #djbar button {
-  border: 0;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
   color: #fff;
   font:
-    13px 'Lilita One',
+    12px 'Lilita One',
     sans-serif;
-  padding: 6px 8px;
-  min-width: 44px;
+  padding: 5px 7px;
+  min-width: 40px;
 }
 #djbar button.on {
-  background: #d500f9;
-  box-shadow: 0 0 8px #ff00e6;
-}
-#djbar button.big {
-  background: #ff1744;
-}
-#djbar button.fw {
-  background: #ff9100;
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.3);
 }
 #bpm {
   position: fixed;
