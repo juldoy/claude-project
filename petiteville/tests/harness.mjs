@@ -185,23 +185,44 @@ export async function run(
   const log = [];
   await frames(60);
   log.push(await snap('départ'));
-  // personnages/animaux oubliés à l'origine (0,0,0) : ils apparaissent au milieu de la rue principale
-  errors.push(
-    ...(await page.evaluate(() => {
+  // objets oubliés à l'origine (0,0,0) : ils apparaissent au milieu de la rue principale (déjà arrivé : personnages,
+  // spots des mascottes, fantômes/chauves-souris/livres du manoir). Cause commune : `scene.add(obj)` sans position,
+  // en comptant sur une animation (qui ne tourne que près du lieu) pour le placer. Vérifié au départ et à la fin.
+  const origin = tag =>
+    page.evaluate(tag => {
       const g = window.__g,
         out = [];
       g.scene.updateMatrixWorld(true);
-      g.scene.traverse(o => {
-        if (o === g.player || !o.isGroup || !o.visible) return;
+      for (const o of g.scene.children) {
+        if (o === g.player || !o.visible) continue;
         const e = o.matrixWorld.elements;
-        let who = !!o.userData.arms;
-        if (!who && o.parent === g.scene) o.traverse(c => (who = who || !!c.userData.arms));
-        if (Math.abs(e[12]) < 0.01 && Math.abs(e[13]) < 0.01 && Math.abs(e[14]) < 0.01 && who)
-          out.push("personnage à l'origine (0,0,0) : le positionner dès sa création");
-      });
+        if (Math.abs(e[12]) > 0.01 || Math.abs(e[13]) > 0.01 || Math.abs(e[14]) > 0.01) continue;
+        // boîte englobante réelle (les lots fusionnés ont leur géométrie en coordonnées monde : grands, ignorés)
+        let bb = null,
+          what = '';
+        o.traverse(c => {
+          if (!c.isMesh || c.isInstancedMesh || !c.geometry) return;
+          for (let p = c; p && p !== g.scene; p = p.parent) if (!p.visible) return;
+          if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+          const w = c.geometry.boundingBox.clone().applyMatrix4(c.matrixWorld);
+          if (bb) bb.union(w);
+          else bb = w;
+          what ||= c.geometry.type + ' #' + (c.material?.color?.getHexString?.() || '?');
+        });
+        if (o.userData.arms) what = 'personnage';
+        if (!bb) continue;
+        const sx = bb.max.x - bb.min.x,
+          sz = bb.max.z - bb.min.z,
+          cx = (bb.max.x + bb.min.x) / 2,
+          cz = (bb.max.z + bb.min.z) / 2;
+        if (Math.max(sx, sz) < 6 && Math.hypot(cx, cz) < 4)
+          out.push(
+            `${tag} : objet visible à l'origine (0,0,0) (${what}, ${o.children.length} enfants) : le positionner dès sa création`,
+          );
+      }
       return out;
-    })),
-  );
+    }, tag);
+  errors.push(...(await origin('départ')));
   if (intro) {
     const key = (code, down) =>
       page.evaluate(
@@ -304,6 +325,7 @@ export async function run(
   lap('actions');
   await frames(30);
   log.push(await snap('fin'));
+  errors.push(...(await origin('fin')));
   lap('fin');
   errors.push(...(await page.evaluate(() => window.__errs || [])));
   return { log, errors, page, timings };

@@ -300,7 +300,10 @@ Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la
   (ex. `updateKids(0,true)`, `insideAnims` exécutés une fois au build). Sinon ils apparaissent **au milieu de la rue
   principale** (bug signalé plusieurs fois en ajoutant des personnages/animaux ; ex. vendeurs du stade, déc. 2026).
   Attention aux `updateXxx` qui sortent tôt quand le joueur est loin : appeler le placement au build.
-  Le smoke échoue si un personnage reste à l'origine.
+  Ex. fantômes, chauves-souris et livres du manoir hanté (`scene.add` sans position, placés seulement par l'`anim`
+  de l'intérieur → « tête » de fantôme dans la rue, PR #104). Règle : tout `scene.add(obj)` reçoit sa position avant.
+  Le smoke (`origin()` dans `tests/harness.mjs`) échoue si **tout objet visible** de petite taille (personnage, décor,
+  groupe < 6 m) reste à l'origine, au départ et à la fin de la tournée des actions.
 - **Limites de la carte** : murs invisibles en dur dans `buildCity` (`places/city.js`, `colliders.push` des bords).
   Un nouveau lieu au-delà doit **repousser ces murs**, sinon le joueur est bloqué avant d'y arriver (bug du stade).
 - Ne jamais accumuler une position dans la variable de base (bug des enfants au soccer qui dérivaient dans la rue).

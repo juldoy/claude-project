@@ -1123,6 +1123,8 @@ function buildManor() {
   const books = [];
   for (let k = 0; k < 6; k++) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.42), M([0x8e24aa, 0x2e7d32, 0xc62828][k % 3], 0.7));
+    /* placé dès la création : sinon il reste à l'origine (rue principale) tant qu'on n'entre pas */
+    b.position.set(X(-7.5) + Math.cos((k / 6) * PI * 2) * 1.6, 1.6, Zp(7) + Math.sin((k / 6) * PI * 2) * 1.2);
     scene.add(b);
     books.push(b);
   }
@@ -1306,6 +1308,8 @@ function buildManor() {
     { g: ghost(), a: [3.5, 1], b: [11, 1], s: 0.7 },
     { g: ghost(), a: [4, 6], b: [11, 6], s: 0.4 },
   ];
+  /* placés dès la création : sinon une tête de fantôme flotte à l'origine (rue principale) */
+  for (const g of ghosts) g.g.position.set(X(g.a[0]), 1.5, Zp(g.a[1]));
   const bats = [];
   for (let k = 0; k < 5; k++) {
     const bt = new THREE.Group();
@@ -1316,6 +1320,7 @@ function buildManor() {
       wgm.position.x = s * 0.2;
       bt.add(wgm);
     }
+    bt.position.set(X(7), 3.1, Zp(-10));
     scene.add(bt);
     bats.push(bt);
   }
