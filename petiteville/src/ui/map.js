@@ -5,6 +5,7 @@ import { PEOPLE } from '../characters.js';
 import { B } from '../places/city.js';
 import { mapLabels } from '../places/zoo.js';
 import { PAR } from '../places/paradise.js';
+import { renderNear } from '../core/perf.js';
 
 /* ---------- carte ---------- */
 export const mapS = { z: 1, px: 0, py: 0, W: 0, H: 0, b: null, sc: 1 };
@@ -16,6 +17,40 @@ export function mapWorldPos() {
 /* rendu de la ville vue du ciel, fait une seule fois puis gardé (avant : ~15 s à chaque ouverture, image
    2600 px qui faisait planter Safari sur iPhone). Sans ombres ni personnages, au plus MAP_PX pixels de côté. */
 const MAP_PX = 2048;
+/* objets plus petits que ce rayon (m) non dessinés sur la carte : à ~1,5 px/m ils ne font que quelques pixels.
+   Sans ça, la 1re ouverture envoyait au GPU toute la ville d'un coup (+8 000 géométries, +370 textures, +30 shaders
+   jamais vus de loin) : pic de mémoire qui faisait recharger la page par Safari sur iPhone (« le jeu redémarre »). */
+const MAP_MIN_R = 2;
+/* ressources déjà sur le GPU : three ajoute un écouteur « dispose » à chaque géométrie/texture envoyée */
+const onGpu = o => !!(o._listeners && o._listeners.dispose && o._listeners.dispose.length);
+function gpuRes(fn) {
+  const seen = new Set();
+  scene.traverse(o => {
+    if (o.geometry && !seen.has(o.geometry)) {
+      seen.add(o.geometry);
+      fn(o.geometry);
+    }
+    if (o.material)
+      for (const m of [].concat(o.material))
+        for (const k in m) {
+          const t = m[k];
+          if (t && t.isTexture && !seen.has(t)) {
+            seen.add(t);
+            fn(t);
+          }
+        }
+  });
+}
+/* enseignes (`label`, toile 512×128, verticales donc invisibles vues du ciel) pas encore envoyées au GPU :
+   ~270 textures (~70 Mo) chargées pour rien à la 1re ouverture */
+function farSigns() {
+  const out = [];
+  scene.traverseVisible(o => {
+    const t = o.isMesh && !Array.isArray(o.material) && o.material.map;
+    if (t && !onGpu(t) && t.image && t.image.height <= 128 && t.image.width >= 4 * t.image.height) out.push(o);
+  });
+  return out;
+}
 /* île Paradis = île secrète : tout ce qui est posé dessus ou autour est caché pendant le rendu de la carte
    (sauf les très grandes surfaces comme la mer) */
 function secretObjs() {
@@ -38,25 +73,29 @@ function renderMapBase(x0, x1, z0, z1, W, H) {
   const rt = new THREE.WebGLRenderTarget(W, H),
     fog = scene.fog,
     sh = renderer.shadowMap.autoUpdate,
-    hid = PEOPLE.filter(p => p.visible).concat(secretObjs());
+    hid = PEOPLE.filter(p => p.visible).concat(secretObjs()),
+    before = new Set();
+  gpuRes(r => onGpu(r) && before.add(r));
+  hid.push(...farSigns());
   scene.fog = null;
   renderer.shadowMap.autoUpdate = false; /* garder l'ombre déjà calculée : pas de passe d'ombres sur toute la carte */
   hid.forEach(p => (p.visible = false));
   renderer.setRenderTarget(rt);
-  renderer.render(scene, cam);
+  renderNear(cam, Infinity, 900, MAP_MIN_R);
   renderer.setRenderTarget(null);
   hid.forEach(p => (p.visible = true));
   renderer.shadowMap.autoUpdate = sh;
   scene.fog = fog;
-  const px = new Uint8Array(W * H * 4);
-  renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
-  rt.dispose();
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
   const g = cv.getContext('2d'),
     id = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) id.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+  /* pixels lus directement dans l'image (une copie de 16 Mo de moins) ; image à l'envers, retournée au dessin */
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, new Uint8Array(id.data.buffer));
+  rt.dispose();
+  /* libère ce qui n'a été envoyé au GPU que pour la carte (renvoyé automatiquement si on s'en approche) */
+  gpuRes(r => onGpu(r) && !before.has(r) && r.dispose());
   g.putImageData(id, 0, 0);
   return cv;
 }
@@ -93,7 +132,9 @@ export function openMap() {
   if (cv.width !== W) cv.width = W;
   if (cv.height !== H) cv.height = H;
   const g = cv.getContext('2d');
+  g.setTransform(1, 0, 0, -1, 0, H);
   g.drawImage(mapS.base, 0, 0);
+  g.setTransform(1, 0, 0, 1, 0, 0);
   const P = (x, z) => [(x - x0) * sc, (z - z0) * sc];
   g.textAlign = 'center';
   g.textBaseline = 'middle';
