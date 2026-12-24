@@ -36,12 +36,13 @@ export function hud() {
                     : 'Petiteville'
         : B[PV.inside].n;
 }
-export function toast(s) {
+/* durée d'affichage selon la longueur du texte (2,2 s pour un mot, jusqu'à 7 s pour une longue phrase), ou `ms` */
+export function toast(s, ms) {
   const e = $('toast');
   e.textContent = s;
   e.classList.add('on');
   clearTimeout(toastT);
-  toastT = setTimeout(() => e.classList.remove('on'), 2200);
+  toastT = setTimeout(() => e.classList.remove('on'), ms || Math.max(2200, Math.min(7000, String(s).length * 60)));
 }
 export function buy(c, msg, item) {
   if (PV.money < c) return toast("Pas assez d'argent. Ramasse des liasses d'argent!");
