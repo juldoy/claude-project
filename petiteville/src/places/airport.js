@@ -106,7 +106,9 @@ export function airportRoad() {
     parkCar(c, x, -337, h);
   }
   /* arbres le long de la route */
-  for (let z = -175; z > -320; z -= 16) for (const s of [-1, 1]) zTree(s * 9, z + (s > 0 ? 8 : 0), false);
+  /* côté ouest : pas d'arbres devant le concessionnaire Cassy Auto (z > -215) */
+  for (let z = -175; z > -320; z -= 16)
+    for (const s of [-1, 1]) if (s > 0 || z < -215) zTree(s * 9, z + (s > 0 ? 8 : 0), false);
   /* panneau d'entrée (revole quand un véhicule le frappe) */
   const p1 = box(0.25, 2.2, 0.25, 0x546e7a, 9 - 2.2, 0, -190);
   const p2 = box(0.25, 2.2, 0.25, 0x546e7a, 9 + 2.2, 0, -190);

@@ -39,6 +39,7 @@ import { updateAquapark } from './places/aquapark.js';
 import { updateAirport } from './places/airport.js';
 import { updateQuarry } from './places/quarry.js';
 import { updateHospital } from './places/hospital.js';
+import { updateCassy } from './places/dealer.js';
 import { FLY, updatePlanes } from './vehicles/plane.js';
 import { updatePlaces } from './places/park.js';
 import { updateZoo } from './places/zoo.js';
@@ -372,6 +373,7 @@ export function update(dt) {
   updateAirport();
   updateQuarry(dt);
   updateHospital(dt);
+  updateCassy(dt);
   updatePlanes(dt);
   updateRide();
   updatePartyIsland(dt);
