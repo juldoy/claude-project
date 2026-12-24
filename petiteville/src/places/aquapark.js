@@ -886,6 +886,7 @@ export function buildWaterPlay() {
     n.position.set(X0 - 0.05, 1.1, z);
     n.rotation.y = PI / 2;
     scene.add(n);
+    colliders.push({ x0: X0 - 0.15, x1: X0 + 0.05, z0: z - 1.5, z1: z + 1.5, h: 99, yMax: 1.6 });
   }
   /* ---- grand seau géant sur sa tour (côté est) ---- */
   {
@@ -1027,6 +1028,7 @@ export function buildWaterPlay() {
     [-328.5, 0, -84.5, -1],
   ]) {
     box(0.5, 0.9, 0.5, 0x1e88e5, x, y, z, { col: y === 0 });
+    if (y) colliders.push({ x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3, h: 99, yMin: y - 0.8 });
     const cn = new THREE.Mesh(
       gc('aqcannon', () => new THREE.CylinderGeometry(0.12, 0.18, 0.9, 10)),
       M(0xff7043, 0.4),
@@ -1237,6 +1239,12 @@ export function buildWaterPlay() {
       ar.position.set(x, 0, z);
       ar.rotation.y = -a + PI / 2;
       scene.add(ar);
+      /* pieds de l'arche solides (on passe dessous, pas au travers des montants) */
+      for (const e of [-1, 1]) {
+        const lx = x + e * 1.6 * Math.cos(-a + PI / 2),
+          lz = z - e * 1.6 * Math.sin(-a + PI / 2);
+        colliders.push({ x0: lx - 0.2, x1: lx + 0.2, z0: lz - 0.2, z1: lz + 0.2, h: 99 });
+      }
       for (let k = 1; k < 6; k++) {
         const b = (k / 6) * PI;
         ms.push([
