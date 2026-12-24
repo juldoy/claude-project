@@ -51,7 +51,7 @@ function measure(o) {
   bounds.set(o, { lx: tmpV.x, ly: tmpV.y, lz: tmpV.z, r: r / s, s });
 }
 
-function hideFar(cam, dist, xMax) {
+function hideFar(cam, dist, xMax, minR) {
   if (!tmpBox) {
     tmpBox = new THREE.Box3();
     tmpV = new THREE.Vector3();
@@ -86,7 +86,7 @@ function hideFar(cam, dist, xMax) {
       d = tmpV.distanceTo(cp) - r;
     /* petits objets (r < 2 m) : quelques pixels à plus de 60 % de la distance du brouillard */
     /* intérieurs (construits à x ≥ 1000) : jamais dessinés quand on est dehors (visibles d'avion sinon) */
-    if (d > dist || (r < 2 && d > dist * 0.6) || tmpV.x - r > xMax) {
+    if (d > dist || (r < 2 && d > dist * 0.6) || tmpV.x - r > xMax || r < minR) {
       o.visible = false;
       hidden.push(o);
     }
@@ -112,10 +112,11 @@ function updateVisibleMatrices(force) {
 
 /* rendu de la scène depuis `cam` sans ce qui est au-delà de `dist` (par défaut : fin du brouillard).
    Rendu secondaire (écran en direct, `renderer.getRenderTarget()` non nul) : la carte d'ombres de l'image principale
-   est réutilisée (avant : toutes les ombres redessinées à chaque rafraîchissement d'un écran = saccade). */
-export function renderNear(cam, dist, xMax = Infinity) {
+   est réutilisée (avant : toutes les ombres redessinées à chaque rafraîchissement d'un écran = saccade).
+   `minR` : masque aussi les objets plus petits que ce rayon (carte vue du ciel : invisibles à cette échelle). */
+export function renderNear(cam, dist, xMax = Infinity, minR = 0) {
   const D = dist ?? (scene.fog ? scene.fog.far : cam.far) + 4;
-  hideFar(cam, D, xMax);
+  hideFar(cam, D, xMax, minR);
   const upd = scene.updateMatrixWorld,
     sm = renderer.shadowMap,
     au = sm.autoUpdate;
