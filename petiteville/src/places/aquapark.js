@@ -260,8 +260,14 @@ export function aqWater(p) {
 /* gens dans l'eau du parc (baigneurs, bouées de la rivière, enfants) : on ne les traverse pas (appelé par loop.js) */
 export function aqPeopleAt(x, z) {
   if (!PV.player || x < AQ.X0 || x > AQ.X1 || z < AQ.Z0 || z > AQ.Z1) return null;
+  /* à la nage, le corps est allongé vers l'avant (tête à ~1,7 m des pieds) : on teste aussi le haut du corps */
   const py = PV.player.position.y,
-    hit = (q, r) => Math.abs(q.y - py) < 1.4 && (q.x - x) ** 2 + (q.z - z) ** 2 < r * r;
+    sw = PV.swimming,
+    hx = x + Math.sin(PV.face) * 0.95,
+    hz = z + Math.cos(PV.face) * 0.95,
+    hit = (q, r) =>
+      Math.abs(q.y - py) < 1.4 &&
+      ((q.x - x) ** 2 + (q.z - z) ** 2 < r * r || (sw && (q.x - hx) ** 2 + (q.z - hz) ** 2 < (r + 0.1) ** 2));
   for (const S of AQ.swimmers)
     if (hit(S.g.position, 0.75)) return { crowd: true, x: S.g.position.x, z: S.g.position.z };
   for (const F of AQ.floaters)
@@ -1656,23 +1662,20 @@ export function updateAquapark(dt, force) {
   for (const S of AQ.swimmers) {
     const inWave = S.x > WAVE.x0 && S.x < WAVE.x1 && S.z > WAVE.z0 && S.z < WAVE.z1,
       y = inWave ? waveH(S.x, S.z) : 0.12;
-    S.g.position.set(
-      S.x + Math.sin(t * 0.3 + S.ph) * 0.6,
-      y - (S.tube ? 0.62 : 1.2),
-      S.z + Math.cos(t * 0.25 + S.ph) * 0.6,
-    );
-    /* le baigneur s'écarte du joueur au lieu de passer au travers */
+    /* le baigneur dérive en rond, mais s'arrête quand le joueur est tout près (il ne passe plus au travers) */
     {
       const q = S.g.position,
-        dx = q.x - P.x,
-        dz = q.z - P.z,
-        d = Math.hypot(dx, dz);
-      if (d < 0.8 && P.y < 0.3) {
-        const k = d > 0.01 ? 0.8 / d : 0;
-        q.x = P.x + (k ? dx * k : 0.8);
-        q.z = P.z + dz * k;
-      }
+        bx = P.x + (PV.swimming ? Math.sin(PV.face) * 0.95 : 0),
+        bz = P.z + (PV.swimming ? Math.cos(PV.face) * 0.95 : 0),
+        near = P.y < 0.3 && Math.min(Math.hypot(q.x - P.x, q.z - P.z), Math.hypot(q.x - bx, q.z - bz)) < 1.6;
+      if (!near) S.tt = (S.tt ?? t) + dt;
     }
+    const st = S.tt ?? t;
+    S.g.position.set(
+      S.x + Math.sin(st * 0.3 + S.ph) * 0.6,
+      y - (S.tube ? 0.62 : 1.2),
+      S.z + Math.cos(st * 0.25 + S.ph) * 0.6,
+    );
     if (!S.tube)
       S.g.userData.arms.forEach((a, j) => (a.rotation.z = (j ? 1 : -1) * (0.9 + Math.sin(t * 2 + S.ph) * 0.3)));
   }
