@@ -128,6 +128,8 @@ export function buildSupports(list, c = 0xeceff1) {
   list.forEach(([x, z, h], k) => {
     mt.compose(v.set(x, h / 2, z), q, s.set(1, h, 1));
     im.setMatrixAt(k, mt);
+    /* poteau solide (sous la glissade, on ne passe pas au travers) */
+    colliders.push({ x0: x - 0.22, x1: x + 0.22, z0: z - 0.22, z1: z + 0.22, h: 99 });
   });
   im.castShadow = true;
   scene.add(im);
@@ -157,6 +159,20 @@ export function drawSlide(sl, supList) {
       scene.add(new THREE.Mesh(fg, mats.film));
     }
     if (o.sup !== false) slideSupports(F, sl.r, supList, i0, Math.min(F.N, i1));
+  }
+  slideColliders(sl);
+}
+/* une glissade est solide là où elle passe à hauteur d'une personne au sol (sous 2 m) : on ne la traverse pas à pied
+   ni à la nage. Pas sur la fin (sortie du glisseur) ni sur le plat au ras de l'eau. `yMax` : qui est sur un plancher
+   surélevé ou un pont au-dessus n'est pas bloqué. */
+export function slideColliders(sl) {
+  const F = sl.F,
+    r = sl.r + 0.05,
+    iEnd = F.N - Math.round(1.6 / SLIDE_DS);
+  for (let i = 0; i < iEnd; i += 3) {
+    const P = F.P[i];
+    if (P.y > 2 || P.y < 0.25) continue;
+    colliders.push({ x0: P.x - r, x1: P.x + r, z0: P.z - r, z1: P.z + r, h: 99, yMax: 2 });
   }
 }
 /* ---------- physique ---------- */
