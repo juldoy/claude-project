@@ -505,8 +505,8 @@ export function buildFantasia() {
     scene.add(s);
   };
   for (let k = 1; k < R.length; k++) seg(R[k - 1][0], R[k - 1][1], R[k][0], R[k][1]);
-  seg(-104, -95, -104, -128);
-  seg(-104, -128, -118, -128);
+  /* allée nord-est : s'arrête au carrefour du bateau pirate et de la grande roue (avant : finissait dans les pattes de la roue) */
+  seg(-104, -95, -104, -120);
   seg(-162, -95, -185, -95);
   seg(-185, -95, -185, -102);
   seg(-162, -60, -180, -60);
@@ -521,7 +521,9 @@ export function buildFantasia() {
   ]) {
     const lp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), emit(0xfff3c4));
     lp.position.set(0, 4.6, 0);
-    propPole(x + 2.8, z, 4.5, 0x37474f, lp);
+    /* au bord de l'allée (allées est-ouest : décalé en z, sinon le lampadaire était au milieu du chemin) */
+    const ew = x === -130;
+    propPole(ew ? x : x + 2.8, ew ? z + (z < -50 ? 2.8 : -2.8) : z, 4.5, 0x37474f, lp);
   }
   for (const [x, z] of [
     [-90, -30],
@@ -1052,9 +1054,9 @@ export function buildFantasia() {
     const bt = [];
     for (let k = 0; k < 5; k++)
       bt.push(
-        box(0.25, 0.5, 0.25, [0x43a047, 0x1e88e5, 0xe53935][k % 3], -158.8 + k * 0.7, 1.1, -30, { shadow: false }),
+        box(0.25, 0.5, 0.25, [0x43a047, 0x1e88e5, 0xe53935][k % 3], -156.8 + k * 0.7, 1.1, -30, { shadow: false }),
       );
-    booth(-158, -28, "LANCER D'ANNEAUX", 0xe53935, () => {
+    booth(-156, -28, "LANCER D'ANNEAUX", 0xe53935, () => {
       const r = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 14), M(0xffeb3b, 0.4));
       r.rotation.x = PI / 2;
       scene.add(r);

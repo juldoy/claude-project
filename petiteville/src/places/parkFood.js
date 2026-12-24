@@ -501,9 +501,8 @@ export function buildParkFood() {
     N2Z = [0, PI],
     N3 = [PI / 2, PI, -PI / 2];
   stand({
-    x: -112,
-    z: -17,
-    rot: PI / 2 /* face au chemin de l'entrée */,
+    x: -140,
+    z: -100.6 /* au nord du parc, face à l'allée nord (demande de Jul) */,
     name: 'BARBE À PAPA',
     col: '#ec407a',
     c2: '#ffffff',
@@ -518,9 +517,9 @@ export function buildParkFood() {
     fem: true,
   });
   stand({
-    x: -88,
-    z: -17,
-    rot: -PI / 2,
+    x: -167.4,
+    z: -40 /* côté ouest (vers la ferme), face à l'allée ouest */,
+    rot: PI / 2,
     name: 'POPCORN & SLUSH',
     col: '#ffa000',
     c2: '#d32f2f',
@@ -551,17 +550,11 @@ export function buildParkFood() {
     skin: SKINS[1],
     fem: true,
   });
-  /* petites allées entre le chemin de l'entrée et les comptoirs */
-  for (const [x0, x1] of [
-    [-109.6, -102.4],
-    [-97.6, -90.4],
-  ])
-    box(x1 - x0, 0.05, 2.4, 0, (x0 + x1) / 2, -0.004, -17, { mat: M(0xffe0b2, 0.95), shadow: false });
   /* terrasses */
-  patio(-117, -15, '#ec407a', N3);
-  patio(-106.8, -13.9, '#ab47bc', N3, [[0x26a69a, 0x37474f, SKINS[4], 0x111111, true]]);
-  patio(-93.2, -13.9, '#ffa000', N3);
-  patio(-83.6, -15.4, '#29b6f6', N2Z, [null, [0xffca28, 0x5b7fa6, SKINS[0], 0x8a5a2b, false]]);
+  patio(-131.2, -90.6, '#ec407a', N3);
+  patio(-136.4, -90.6, '#ab47bc', N3, [[0x26a69a, 0x37474f, SKINS[4], 0x111111, true]]);
+  patio(-171.6, -44.8, '#ffa000', N3);
+  patio(-175.4, -40.6, '#29b6f6', N2Z, [null, [0xffca28, 0x5b7fa6, SKINS[0], 0x8a5a2b, false]]);
   patio(-125.8, -91.2, '#c62828', N4, [null, [0x5c6bc0, 0x2c3e50, SKINS[2], 0x3b2a1a, false]]);
   patio(-114.2, -91.2, '#ffd600', N4);
   patio(-120, -85.4, '#43a047', N4, [
