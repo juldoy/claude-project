@@ -308,6 +308,31 @@ function shapeGeo(g0, src, shape) {
       );
     /* athlétique : taille légèrement affinée (torse en V) */
     if (shape === 'athletic') sculpt([[0.6, 0.035, -0.04, -0.05, -0.02]]);
+  } else if (shape === 'girl') {
+    /* enfant (fillette) : le modèle féminin a une poitrine → devant du thorax ramené à un plan légèrement bombé entre
+       le ventre (sous les seins) et le haut du thorax. Règle de Jul : jamais de poitrine aux enfants */
+    const w = weights(['spine_03', 'spine_02', 'spine_01']),
+      LO = 0.63,
+      HI = 0.82;
+    let zLo = -1e9,
+      zHi = -1e9;
+    for (let i = 0; i < P.count; i++) {
+      const h = hy(i);
+      if (Math.abs(P.getX(i)) > 0.1 * H) continue;
+      if (h > LO - 0.05 && h < LO + 0.01) zLo = Math.max(zLo, P.getZ(i));
+      if (h > HI - 0.01 && h < HI + 0.04) zHi = Math.max(zHi, P.getZ(i));
+    }
+    if (zLo > -1e8 && zHi > -1e8)
+      for (let i = 0; i < P.count; i++) {
+        const a = w(i),
+          h = hy(i),
+          x = P.getX(i) / H;
+        if (!a || h < LO - 0.02 || h > HI + 0.03) continue;
+        const t = Math.max(0, Math.min(1, (h - LO) / (HI - LO))),
+          ref = zLo + (zHi - zLo) * t + (0.006 * Math.sin(t * Math.PI) - 0.8 * x * x) * H,
+          ex = P.getZ(i) - ref;
+        if (ex > 0) P.setZ(i, ref + ex * (1 - Math.min(1, a * 1.5)));
+      }
   } else {
     /* sablier : taille fine, hanches et fessiers arrondis, haut des cuisses un peu plus plein */
     sculpt([
