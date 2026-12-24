@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { noise, tone } from '../audio.js';
 import { person } from '../characters.js';
-import { PI, scene } from '../core/engine.js';
+import { PI, camera, scene } from '../core/engine.js';
 import { M, box, colliders, label } from '../core/textures.js';
 import { propSign } from '../world/props.js';
 import { spots } from './city.js';
@@ -18,7 +18,7 @@ import { toast } from '../ui/hud.js';
    U = « haut » de la surface, S = côté). Physique simple le long de la courbe (gravité, frottement, traînée,
    jets d'eau qui font remonter la « montagne russe aquatique »). Le joueur glisse avec la pose 'aqslide'. */
 export const SLIDES = [];
-export const AQS = { ride: null, tube: null, ghosts: [], mats: null };
+export const AQS = { ride: null, tube: null, ghosts: [], mats: null, cam: null };
 export const SLIDE_DS = 0.25;
 
 export function slideMats() {
@@ -241,6 +241,8 @@ export function slideStart(sl) {
       PV.player.add(AQS.tube);
     }
     riderLimbs(PV.player, sl.kind !== 'body');
+    /* allongé : bras le long du corps (en vue passager, ils ne cachent pas la glissade) */
+    if (sl.kind === 'body') PV.player.userData.arms.forEach((a, j) => a.rotation.set(0.1, 0, j ? 0.12 : -0.12));
     if (sl.trap) {
       PV.player.rotation.set(0, 0, 0);
       PV.face = 0;
@@ -251,9 +253,12 @@ export function slideStart(sl) {
       noise(0.4, 1200, 0.1);
       toast(sl.name + ' : c’est parti!');
     }
-    PV.CAMFN = () => slideCam();
+    slideCam.look = true;
+    PV.CAMFN = slideCam;
   });
 }
+/* caméra du glisseur : vue passager, à la hauteur des yeux (on voit ses pieds / sa bouée devant), qui penche avec
+   la paroi dans les virages ; glisser le doigt tourne le regard (comme les manèges, voir loop.js `CAMFN.look`). */
 export function slideCam() {
   const R = AQS.ride;
   if (!R) return { p: PV.player.position.clone().add(new THREE.Vector3(0, 3, -5)), l: PV.player.position.clone() };
@@ -263,18 +268,42 @@ export function slideCam() {
     return { p: new THREE.Vector3(p0.x, p0.y + 1.9, p0.z + 2.9), l: new THREE.Vector3(p0.x, p0.y + 1.1, p0.z) };
   }
   const me = PV.player.position;
-  if (R.fall) return { p: new THREE.Vector3(me.x, me.y + 4.5, me.z - 2.5), l: me.clone() };
+  if (R.fall || !R.fr) {
+    camera.up.set(0, 1, 0);
+    return { p: new THREE.Vector3(me.x, me.y + 4.5, me.z - 2.5), l: me.clone() };
+  }
+  /* entonnoir de la Tornade, Le Bol : vue d'ensemble propre à la glissade (de l'intérieur, on ne voit que la paroi) */
   const cc = R.sl.camFn && R.sl.camFn(me);
-  if (cc) return cc;
-  const sb = Math.max(0, R.s - (R.sl.camBack || 3.2)),
-    ib = Math.round(sb / SLIDE_DS),
-    ia = Math.min(F.N, Math.round((R.s + 4) / SLIDE_DS)),
-    up = R.sl.kind === 'body' ? 1.1 : 1.5,
-    extra = R.s < (R.sl.camBack || 3.2) ? 1.2 : 0;
-  return {
-    p: F.P[ib].clone().addScaledVector(F.U[ib], up + extra),
-    l: F.P[ia].clone().addScaledVector(F.U[ia], 0.5),
-  };
+  if (cc) {
+    camera.up.set(0, 1, 0);
+    return cc;
+  }
+  PV.snap = true;
+  const C = AQS.cam || (AQS.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), t: new THREE.Vector3() }),
+    slP = C.p,
+    slL = C.l,
+    slT = C.t,
+    fr = R.fr,
+    body = R.sl.kind === 'body';
+  /* allongé (pieds devant, dos sur la glissade) : tête derrière le point de contact ; assis dans une bouée : au-dessus */
+  /* la tête est sur la glissade elle-même (pas en ligne droite derrière : on sortirait du tube dans les virages),
+     décalée comme le corps qui monte sur la paroi */
+  const i0 = Math.min(F.N, Math.round(R.s / SLIDE_DS)),
+    ib = Math.max(0, Math.round((R.s - (body ? 1.1 : 0)) / SLIDE_DS));
+  slP
+    .copy(fr.P)
+    .sub(F.P[i0])
+    .add(F.P[ib])
+    .addScaledVector(fr.N, body ? 0.8 : 1.05)
+    .addScaledVector(fr.T, body ? 0 : 0.15);
+  /* regarde dans l'axe de la glissade, un peu en avance pour anticiper les courbes */
+  const ia = Math.min(F.N, Math.round((R.s + 5) / SLIDE_DS));
+  slT.copy(F.P[ia]).addScaledVector(F.U[ia], 0.7);
+  /* au bout de la glissade : on continue tout droit (dans le bassin) */
+  if (R.s + 5 > F.N * SLIDE_DS) slT.addScaledVector(F.T[F.N], R.s + 5 - F.N * SLIDE_DS);
+  slL.copy(slT);
+  camera.up.set(0, 1, 0).lerp(fr.N, 0.4).normalize();
+  return C;
 }
 export function slideEnd(fin) {
   const R = AQS.ride;
@@ -286,6 +315,7 @@ export function slideEnd(fin) {
   if (!R) return;
   if (PV.pose && PV.pose.extra === 'aqslide') standUp();
   PV.CAMFN = null;
+  camera.up.set(0, 1, 0);
   const pl = PV.player;
   pl.rotation.set(0, PV.face, 0);
   pl.userData.arms.forEach((a, j) => a.rotation.set(0, 0, j ? 0.08 : -0.08));
@@ -321,6 +351,7 @@ export function updateSlideRide(dt) {
       noise(0.3, 400, 0.4);
       scream();
       riderLimbs(PV.player, false);
+      PV.player.userData.arms.forEach((a, j) => a.rotation.set(0.1, 0, j ? 0.12 : -0.12));
     }
     return;
   }
@@ -338,6 +369,7 @@ export function updateSlideRide(dt) {
   }
   const done = slideStep(R, sl, dt);
   const fr = slidePlace(sl, R.s, R.v, PV.player, R.cf);
+  R.fr = fr;
   PV.face = Math.atan2(fr.T.x, fr.T.z);
   if (PV.t - (R.wT || 0) > 0.5) {
     R.wT = PV.t;

@@ -19,6 +19,9 @@ export function blocked(x, z, r, skip, py) {
     if ((c.tower && PV.roof) || (c.roofOnly && !PV.roof)) continue;
     if (c.fl !== undefined && c.fl !== PV.inside) continue; /* collisions d'un seul intérieur (ponts du navire) */
     if (py !== undefined && c.h !== undefined && py >= c.h - 0.08) continue;
+    /* garde-fous en hauteur (ponts, plateformes) : seulement pour le joueur à cette hauteur (on passe dessous à la nage) */
+    if (c.yMin !== undefined && py !== undefined && PV.player.position.y < c.yMin) continue;
+    if (c.yMax !== undefined && py !== undefined && PV.player.position.y > c.yMax) continue;
     const cx = Math.max(c.x0, Math.min(x, c.x1)),
       cz = Math.max(c.z0, Math.min(z, c.z1)),
       dx = x - cx,

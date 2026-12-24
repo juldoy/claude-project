@@ -35,7 +35,7 @@ import { PIS, bpThrow, updateBeach, updatePartyIsland } from './places/islands.j
 import { updateParadise } from './places/paradise.js';
 import { CAS, golf, golfShoot, updateGolf } from './places/minigolf.js';
 import { updateOuest } from './places/ouest.js';
-import { updateAquapark } from './places/aquapark.js';
+import { AQ, aqPeopleAt, updateAquapark } from './places/aquapark.js';
 import { updateAirport } from './places/airport.js';
 import { updateQuarry } from './places/quarry.js';
 import { updateHospital } from './places/hospital.js';
@@ -153,7 +153,7 @@ export function update(dt) {
           if (Math.abs(g.position.y - p.y) > 1.2) continue;
           if (Math.hypot(g.position.x - x, g.position.z - z) < 0.7) return n;
         }
-        return crowdAt(x, z);
+        return crowdAt(x, z) || aqPeopleAt(x, z);
       };
       const bumpN = n => {
         if (n && n.indoor) {
@@ -1055,7 +1055,7 @@ export function update(dt) {
       want.copy(r.p);
       PV.CAMLOOK = r.l;
       /* manège : glisser le doigt tourne la tête à gauche/droite autour de la caméra, puis le regard revient */
-      if (RIDE && RIDE.camFn) {
+      if ((RIDE && RIDE.camFn) || cf.look) {
         if (PV.t - PV.lastDrag > 2.5) PV.rideLook *= Math.max(0, 1 - dt * 2);
         PV.rideLook = Math.max(-2.6, Math.min(2.6, PV.rideLook));
         if (Math.abs(PV.rideLook) > 0.001) {
@@ -1247,6 +1247,7 @@ export function start(d) {
         return RIDE;
       },
       PARK,
+      AQ,
       get CAMFN() {
         return PV.CAMFN;
       },
