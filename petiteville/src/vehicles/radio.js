@@ -62,10 +62,22 @@ export function radioPanel() {
   );
 }
 export let cmotor = null;
+function stopMotor() {
+  const m = cmotor;
+  cmotor = null;
+  try {
+    m.g.gain.setTargetAtTime(0, m.a.currentTime, 0.08);
+    m.o.stop(m.a.currentTime + 0.4);
+    m.o2.stop(m.a.currentTime + 0.4);
+  } catch (e) {}
+}
 export function updateEngine() {
   const on = PV.driving && !wk && PV.car && !PV.car.userData.bike && !PV.car.userData.sink;
   // contexte audio recréé (iOS) : l'ancien moteur est muet, on le rebâtit sur le nouveau
   if (cmotor && cmotor.a !== AC) cmotor = null;
+  /* électrique (Hyundai IONIQ, Kona électrique, NEXO) : sifflement doux au lieu du moteur ; rebâti en changeant d'auto */
+  const ev = !!(on && PV.car.userData.ev) || !!(on && PV.car.userData.h2);
+  if (cmotor && on && cmotor.ev !== ev) stopMotor();
   if (on && !cmotor) {
     try {
       const a = ac();
@@ -74,8 +86,8 @@ export function updateEngine() {
           o2 = a.createOscillator(),
           f = a.createBiquadFilter(),
           g = a.createGain();
-        o.type = 'sawtooth';
-        o2.type = 'triangle';
+        o.type = ev ? 'sine' : 'sawtooth';
+        o2.type = ev ? 'sine' : 'triangle';
         o.frequency.value = 36;
         o2.frequency.value = 72;
         f.type = 'lowpass';
@@ -88,27 +100,20 @@ export function updateEngine() {
         o.start();
         o2.start();
         g.gain.setTargetAtTime(0.022, a.currentTime, 0.3);
-        cmotor = { o, o2, f, g, a };
+        cmotor = { o, o2, f, g, a, ev };
       }
     } catch (e) {}
-  } else if (!on && cmotor) {
-    const m = cmotor;
-    cmotor = null;
-    try {
-      m.g.gain.setTargetAtTime(0, m.a.currentTime, 0.08);
-      m.o.stop(m.a.currentTime + 0.4);
-      m.o2.stop(m.a.currentTime + 0.4);
-    } catch (e) {}
-  }
+  } else if (!on && cmotor) stopMotor();
   if (cmotor) {
     const u = PV.car.userData,
       sp = Math.min(1, Math.hypot(u.vx || 0, u.vz || 0) / (u.max || 15)),
       r = cmotor.a.currentTime,
       lv = radio.st ? 0.6 : 1;
-    cmotor.o.frequency.setTargetAtTime(34 + sp * 62, r, 0.15);
-    cmotor.o2.frequency.setTargetAtTime(68 + sp * 124, r, 0.15);
-    cmotor.f.frequency.setTargetAtTime(200 + sp * 420, r, 0.2);
-    cmotor.g.gain.setTargetAtTime((0.018 + sp * 0.022) * lv, r, 0.2);
+    const e = cmotor.ev;
+    cmotor.o.frequency.setTargetAtTime(e ? 220 + sp * 900 : 34 + sp * 62, r, 0.15);
+    cmotor.o2.frequency.setTargetAtTime(e ? 330 + sp * 1350 : 68 + sp * 124, r, 0.15);
+    cmotor.f.frequency.setTargetAtTime(e ? 2400 : 200 + sp * 420, r, 0.2);
+    cmotor.g.gain.setTargetAtTime((e ? 0.004 + sp * 0.008 : 0.018 + sp * 0.022) * lv, r, 0.2);
   }
 }
 export function updateRadio() {
