@@ -312,6 +312,17 @@ function addDash(car) {
   wh.rotation.x = -0.5;
   car.add(wh);
 }
+let clearM = null;
+function clearGlass() {
+  return (clearM ||= new THREE.MeshStandardMaterial({
+    color: 0xcfe8f5,
+    roughness: 0.05,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+  }));
+}
 function displayCar(grp, k, col, y) {
   const car = makeCar(HY_COLORS[col][1], k);
   car.userData.show = 1;
@@ -319,6 +330,10 @@ function displayCar(grp, k, col, y) {
   car.position.set(0, y, 0);
   car.rotation.set(0, 0, 0);
   addDash(car);
+  /* vitres claires : on voit l'habitacle et le joueur assis au volant (les vitres teintées le cachaient) */
+  car.traverse(o => {
+    if (o.isMesh && o.material === glassMat) o.material = clearGlass();
+  });
   return car;
 }
 function drawScreen() {
@@ -692,11 +707,11 @@ function sitIn(tt) {
     bz = tt.grp.position.z + lz * 3.1;
   CASSY.seatTT = tt;
   setPose('sit', px, pz, a, 'chair', [bx, bz], tt.y + 0.5);
-  /* vue de trois quarts arrière, à travers les vitres (de l'intérieur, on ne voyait que sa propre tête) */
-  const ey = tt.y + u.cab[0][1] + 0.5;
+  /* vue de trois quarts avant, côté conducteur, à travers le pare-brise clair : on voit son personnage au volant */
+  const ey = tt.y + u.cab[0][1] + 0.35;
   crLookCam(
-    new THREE.Vector3(px - fx * 5.5 + lx * 2.6, ey + 1.6, pz - fz * 5.5 + lz * 2.6),
-    new THREE.Vector3(px + fx * 1.5, ey - 0.2, pz + fz * 1.5),
+    new THREE.Vector3(px + fx * 3.4 + lx * 2.2, ey + 0.7, pz + fz * 3.4 + lz * 2.2),
+    new THREE.Vector3(px, ey - 0.1, pz),
   );
   toast('Bien assis dans la ' + HY_MODELS[tt.mi].n + '! Tourne la tête pour regarder.');
 }
