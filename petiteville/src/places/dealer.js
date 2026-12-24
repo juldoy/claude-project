@@ -932,6 +932,7 @@ function endTest(ok) {
       ' s! Cassy : « Pis, la ' +
       m.n +
       ', elle te plaît? Viens me voir, je t’offre 5 % de rabais. »',
+    9000,
   );
 }
 function testTick(dt) {
