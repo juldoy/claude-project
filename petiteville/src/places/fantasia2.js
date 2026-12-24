@@ -120,7 +120,7 @@ export function buildFantasia2() {
   /* montagne russe : file le long du quai de la station (entrée à l'est, près de l'allée) */
   queueLine(-179.4, -101.2, PI / 2, '', null, -1);
   /* grande roue : file au sud du quai d'embarquement, entrée sur l'allée du bateau pirate */
-  queueLine(-116.1, -125.2, 0, '', null);
+  queueLine(-116.1, -125.6, 0, '', null);
   seg(-112.8, -118, -104, -118, 3);
   queueLine(-118, -34, 0, '', sp('Monter sur un cheval du carrousel'));
   queueLine(-186, -57.4, 0, '', sp('Embarquer : LA CHUTE LIBRE'));
@@ -258,8 +258,8 @@ export function buildFantasia2() {
     });
     {
       const l = label('LE BATEAU PIRATE', '#4e342e', '#ffd54f', 5, 0.8);
-      l.position.set(C.x + 6.5, 3, C.z + 5.2);
-      const p = box(0.12, 2.6, 0.12, 0x5d4037, C.x + 6.5, 0, C.z + 5.1);
+      l.position.set(C.x + 6.5, 3, C.z - 5.2);
+      const p = box(0.12, 2.6, 0.12, 0x5d4037, C.x + 6.5, 0, C.z - 5.3);
       propSign([l, p], [p]);
     }
     box(2, 0.35, 8, 0x8d6e63, C.x + 2.6, 0, C.z, { shadow: false, step: true });
@@ -289,8 +289,9 @@ export function buildFantasia2() {
     };
     const s0 = { x: C.x + 3.6, z: C.z, r: 2.2, where: -1, label: 'Monter dans le bateau pirate', act };
     spots.push(s0);
-    queueLine(C.x + 3.9, C.z, PI / 2, '', s0);
-    seg(-104, -118, -84, -118, 3);
+    /* file vers le sud, hors des pattes du bateau ; allée au sud des pattes */
+    queueLine(C.x + 4.4, C.z + 1, 0, '', null);
+    seg(-104, -109.1, -84.5, -109.1, 3);
   }
   /* ===== TASSES TOURNANTES ===== */
   {
@@ -377,7 +378,7 @@ export function buildFantasia2() {
     const s0 = { x: C.x, z: C.z + 7.2, r: 2.2, where: -1, label: 'Monter dans une tasse', act };
     spots.push(s0);
     queueLine(C.x, C.z + 7.5, 0, '', s0);
-    seg(-104, -40, -92, -40, 3);
+    seg(-104, -34.6, -89.7, -34.6, 3);
   }
   /* ===== AUTOS TAMPONNEUSES ===== */
   {
@@ -472,7 +473,8 @@ export function buildFantasia2() {
     };
     const s0 = { x: C.x, z: C.z + AD / 2 + 1.4, r: 2, where: -1, label: 'Conduire une auto tamponneuse', act };
     spots.push(s0);
-    queueLine(C.x, C.z + AD / 2 + 1.5, 0, '', s0);
+    /* file couchée le long de la piste (avant : elle débordait sur l'allée nord) */
+    queueLine(C.x - 0.6, C.z + AD / 2 + 1.7, PI / 2, '', null, -1);
   }
   /* ===== MANÈGE INTÉRIEUR : MISSION GALACTIQUE ===== */
   {

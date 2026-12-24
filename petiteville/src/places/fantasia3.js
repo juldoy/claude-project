@@ -255,7 +255,7 @@ function buildPieuvre() {
   mapLabels.push({ n: 'La Pieuvre', door: { x: C.x + 10.5, z: C.z } });
   /* file d'attente le long de la clôture, entrée à l'est sur la petite allée */
   queueLine(C.x + 9.2, C.z + 0.4, PI / 2, '', null, -1);
-  path(-177.8, C.z + 2.7, -164, C.z + 2.7, 2.6);
+  path(-177, C.z + 2.7, -164, C.z + 2.7, 2.6);
   const s0 = {
     x: C.x + 10.4,
     z: C.z + 0.4,
@@ -1690,7 +1690,7 @@ export function buildFantasia3() {
   for (const [x, z, r] of [
     [-182.5, -70, PI / 2],
     [-166.5, -46, -PI / 2],
-    [-166.5, -58, -PI / 2],
+    [-166.5, -55.6, -PI / 2],
     [-140, -90, PI],
     [-109.5, -66, -PI / 2],
     [-109.5, -76, -PI / 2],
