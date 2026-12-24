@@ -1,12 +1,21 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { kaching, noise, tone } from '../audio.js';
-import { gc, person } from '../characters.js';
+import { gc, person, walkAnim } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, box, colliders, label } from '../core/textures.js';
 import { buildAquaBuildings } from './aquaBuildings.js';
 import { buildAquaRides } from './aquaRides.js';
-import { addSlide, drawSlide, riderLimbs, slideSpot, tubeMesh, updateGhosts, updateSlideRide } from './aquaSlides.js';
+import {
+  addSlide,
+  buildSupports,
+  drawSlide,
+  riderLimbs,
+  slideSpot,
+  tubeMesh,
+  updateGhosts,
+  updateSlideRide,
+} from './aquaSlides.js';
 import { panel } from './casino.js';
 import { npcs, spots } from './city.js';
 import { mergeGeos } from './farm.js';
@@ -15,7 +24,7 @@ import { mapLabels } from './zoo.js';
 import { hold } from '../player/eat.js';
 import { startEmote } from '../player/emotes.js';
 import { angDiff, setPose, standUp } from '../player/player.js';
-import { docks, splash, waterZones } from '../player/swim.js';
+import { splash, waterZones } from '../player/swim.js';
 import { hud, toast } from '../ui/hud.js';
 import { closeMenu } from '../ui/menus.js';
 
@@ -36,10 +45,16 @@ export const AQ = {
   big: null,
   bigFoam: null,
   floaters: [],
+  decks: [],
   swimmers: [],
+  kids: [],
+  riverMe: null,
   bucket: null,
   tipAt: 0,
-  jets: [],
+  jm: null,
+  mini: null,
+  jetIM: null,
+  pad: null,
   rr: null,
   fall: null,
   arc: null,
@@ -230,6 +245,8 @@ export function riverNear(x, z) {
 export function aqWater(p) {
   if (p.x < AQ.X0 || p.x > AQ.X1 || p.z < AQ.Z0 || p.z > AQ.Z1) return null;
   if (PV.pose && (PV.pose.extra === 'aqslide' || PV.pose.extra === 'aqriver')) return null;
+  const dk = aqDeckTop(p.x, p.z, p.y);
+  if (dk !== null) return { dock: true, depth: 0, top: dk };
   for (const P of AQ.pools)
     if (p.x > P.x0 && p.x < P.x1 && p.z > P.z0 && p.z < P.z1)
       return { depth: P.depth(p.x, p.z), surf: P.surf(p.x, p.z) };
@@ -239,6 +256,36 @@ export function aqWater(p) {
     if (n.d < R.hw) return { depth: 1.25, surf: 0.12 + 0.02 * Math.sin(PV.t * 2 + n.i) };
   }
   return null;
+}
+/* gens dans l'eau du parc (baigneurs, bouées de la rivière, enfants) : on ne les traverse pas (appelé par loop.js) */
+export function aqPeopleAt(x, z) {
+  if (!PV.player || x < AQ.X0 || x > AQ.X1 || z < AQ.Z0 || z > AQ.Z1) return null;
+  const py = PV.player.position.y,
+    hit = (q, r) => Math.abs(q.y - py) < 1.4 && (q.x - x) ** 2 + (q.z - z) ** 2 < r * r;
+  for (const S of AQ.swimmers)
+    if (hit(S.g.position, 0.75)) return { crowd: true, x: S.g.position.x, z: S.g.position.z };
+  for (const F of AQ.floaters)
+    if (hit(F.g.position, 0.95)) return { crowd: true, x: F.g.position.x, z: F.g.position.z };
+  for (const K of AQ.kids)
+    if (K.g.visible && hit(K.g.position, 0.5)) return { crowd: true, x: K.g.position.x, z: K.g.position.z };
+  return null;
+}
+/* bouée devant soi sur la rivière : distance libre (m) devant la position (s, l), en ignorant `me` */
+function riverAhead(s, l, me) {
+  const r = AQ.river;
+  let free = 99,
+    side = 0;
+  const test = (os, ol) => {
+    const ds = (os - s + r.n) % r.n,
+      dl = l - ol;
+    if (ds > 0.01 && ds < 3 && Math.abs(dl) < 1.15 && ds < free) {
+      free = ds;
+      side = dl > 0.05 ? 1 : dl < -0.05 ? -1 : l > 0 ? -1 : 1;
+    }
+  };
+  for (const F of AQ.floaters) if (F !== me) test(F.s, F.l);
+  if (me && AQ.riverMe) test(AQ.riverMe.s, AQ.riverMe.l);
+  return { free, side };
 }
 /* ---------- construction ---------- */
 export function buildAquapark() {
@@ -428,6 +475,92 @@ export function buildAquapark() {
   PV.curWhere = cw;
 }
 /* ---------- rivière lente ---------- */
+/* planchers surélevés (ponts, fort des jeux d'eau) : {x0,x1,z0,z1,y} plat, ou {…, y0, y1, ax:'x'|'z'} en pente
+   (y0 du côté x0/z0). On est dessus seulement si on arrive à leur hauteur : à la nage ou à pied, on passe dessous. */
+export function aqDeckTop(x, z, py) {
+  let best = null;
+  for (const d of AQ.decks) {
+    if (x <= d.x0 || x >= d.x1 || z <= d.z0 || z >= d.z1) continue;
+    const top = d.ax
+      ? d.y0 + (d.y1 - d.y0) * (d.ax === 'x' ? (x - d.x0) / (d.x1 - d.x0) : (z - d.z0) / (d.z1 - d.z0))
+      : d.y;
+    if (py > top - 0.6 && (best === null || top > best)) best = top;
+  }
+  return best;
+}
+/* dalle droite de (x0,y0) à (x1,y1) le long de x (ou de z si ax === 'z'), largeur w, centrée sur c */
+function aqSlab(ax, a0, a1, y0, y1, c, w, col, th = 0.22) {
+  const L = Math.hypot(a1 - a0, y1 - y0),
+    m = new THREE.Mesh(new THREE.BoxGeometry(ax === 'x' ? L : w, th, ax === 'x' ? w : L), M(col, 0.85));
+  const am = (a0 + a1) / 2,
+    ym = (y0 + y1) / 2 - th / 2,
+    ang = Math.atan2(y1 - y0, a1 - a0);
+  if (ax === 'x') {
+    m.position.set(am, ym, c);
+    m.rotation.z = ang;
+  } else {
+    m.position.set(c, ym, am);
+    m.rotation.x = -ang;
+  }
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+/* pont en dos d'âne au-dessus de la rivière (axe est-ouest), centré sur (cx, cz) : tablier à 2,2 m sur 6,4 m,
+   rampes de 6 m de chaque côté. Garde-fous solides sur la terre ferme, et seulement en hauteur au-dessus de l'eau. */
+export function aqBridge(cx, cz) {
+  const H = 2.2,
+    F = 3.2,
+    E = 9.2,
+    hw = 1.2;
+  const prof = [
+    [cx - E, 0],
+    [cx - F, H],
+    [cx + F, H],
+    [cx + E, 0],
+  ];
+  for (let k = 0; k < 3; k++) {
+    const [a0, y0] = prof[k],
+      [a1, y1] = prof[k + 1];
+    aqSlab('x', a0, a1, y0, y1, cz, hw * 2 + 0.2, 0xa1887f);
+    AQ.decks.push(
+      y0 === y1
+        ? { x0: a0, x1: a1, z0: cz - hw, z1: cz + hw, y: y0 }
+        : { x0: a0, x1: a1, z0: cz - hw, z1: cz + hw, y0, y1, ax: 'x' },
+    );
+    /* main courante (suit la pente) et poteaux */
+    for (const s of [-1, 1]) {
+      aqSlab('x', a0, a1, y0 + 1, y1 + 1, cz + s * (hw + 0.1), 0.1, 0xffffff, 0.1);
+      const n = Math.round(Math.abs(a1 - a0) / 1.6);
+      for (let i = 0; i < n; i++) {
+        const a = a0 + ((i + 0.5) / n) * (a1 - a0),
+          y = y0 + ((a - a0) / (a1 - a0)) * (y1 - y0);
+        box(0.08, 0.92, 0.08, 0xffffff, a, y, cz + s * (hw + 0.1), { shadow: false });
+      }
+    }
+  }
+  for (const s of [-1, 1]) {
+    const z0 = cz + s * (hw + 0.1) - 0.08,
+      z1 = cz + s * (hw + 0.1) + 0.08;
+    /* sur la terre ferme : on ne passe pas sous les rampes, et on ne tombe pas du pont */
+    colliders.push({ x0: cx - E, x1: cx - 3, z0, z1, h: 99 }, { x0: cx + 3, x1: cx + E, z0, z1, h: 99 });
+    /* au-dessus de l'eau : garde-fou pour qui marche sur le pont seulement */
+    colliders.push({ x0: cx - 3, x1: cx + 3, z0, z1, h: 99, yMin: 1.2 });
+    /* culées de pierre sous les rampes (on ne sort pas de l'eau pour se cogner la tête sous le pont) */
+    const xa = cx + s * 3,
+      xb = cx + s * 4.6;
+    colliders.push({ x0: Math.min(xa, xb), x1: Math.max(xa, xb), z0: cz - hw, z1: cz + hw, h: 99, yMax: 1 });
+    box(1.6, H - 0.65, hw * 2 + 0.3, 0x9e9e9e, cx + s * 3.8, 0, cz);
+    /* arches de chaque côté du tablier */
+    const ar = new THREE.Mesh(
+      gc('aqarch', () => new THREE.TorusGeometry(3.35, 0.16, 6, 20, PI)),
+      M(0xffffff, 0.6),
+    );
+    ar.position.set(cx, -1.25, cz + s * (hw + 0.12));
+    scene.add(ar);
+  }
+}
 export function buildRiver() {
   const r = riverPath(),
     R = RIVER;
@@ -471,16 +604,8 @@ export function buildRiver() {
     g.receiveShadow = true;
     scene.add(g);
   }
-  /* ponts vers l'île (côté est) */
-  for (const z of [-70, -122]) {
-    box(8.6, 0.15, 2.6, 0xa1887f, R.x1, 0.42, z);
-    for (const s of [-1, 1]) {
-      box(8.6, 0.08, 0.08, 0xffffff, R.x1, 1.4, z + s * 1.25, { shadow: false });
-      for (let k = -2; k <= 2; k++)
-        box(0.08, 0.85, 0.08, 0xffffff, R.x1 + k * 2, 0.57, z + s * 1.25, { shadow: false });
-    }
-    docks.push({ x0: R.x1 - 4.3, x1: R.x1 + 4.3, z0: z - 1.3, z1: z + 1.3, top: 0.57 });
-  }
+  /* ponts vers l'île (côté est) : surélevés en dos d'âne, la rivière (et les bouées) passe dessous */
+  for (const z of [-70, -122]) aqBridge(R.x1, z);
   /* grotte + cascade (côté ouest) */
   {
     const x = R.x0,
@@ -589,7 +714,13 @@ export function updateRiverRide(dt) {
   if (!R) return;
   if (!PV.pose || PV.pose.extra !== 'aqriver') return riverClear();
   const r = AQ.river;
-  R.s = (R.s + (1.5 + Math.max(-1, -(PV.JOYY || 0)) * 1.4) * dt) % r.n;
+  let v = 1.5 + Math.max(-1, -(PV.JOYY || 0)) * 1.4;
+  const A = riverAhead(R.s, R.l, null);
+  if (A.free < 3) {
+    v = Math.min(v, Math.max(0, (A.free - 1.2) * 1.2));
+    R.l += A.side * 0.6 * dt;
+  }
+  R.s = (R.s + v * dt) % r.n;
   R.l = Math.max(-1.7, Math.min(1.7, R.l + (PV.JOYX || 0) * 1.6 * dt));
   const i = Math.floor(R.s),
     j = (i + 1) % r.n,
@@ -613,111 +744,309 @@ export function updateRiverRide(dt) {
 }
 /* ---------- île : fort des jeux d'eau ---------- */
 export function buildWaterPlay() {
-  const cx = -334,
-    cz = -100;
-  const cols = [0xe53935, 0xfdd835, 0x1e88e5, 0x43a047];
-  /* plateforme sur pilotis */
-  box(10, 0.3, 8, 0x29b6f6, cx, 2.3, cz);
-  for (const [dx, dz] of [
-    [-4.8, -3.8],
-    [4.8, -3.8],
-    [-4.8, 3.8],
-    [4.8, 3.8],
-    [0, -3.8],
-    [0, 3.8],
-  ]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 5.2, 10), M(cols[((dx + dz + 10) % 4) | 0], 0.4));
-    p.position.set(cx + dx, 2.6, cz + dz);
+  /* ---------- FORT SPLASH : grande structure de jeux d'eau sur l'île de la rivière lente ----------
+     Plancher 1 à 2,4 m (x -341..-331, z -113..-88), tour nord à 4,8 m, grand seau géant sur sa tour (est),
+     petits seaux qui basculent, pluie sous les planchers, rideaux d'eau, 4 glissades, canons à eau.
+     Au sud : aire de jets d'eau (anneaux qui se poursuivent, geysers, champignon, fleurs, arches de brume).
+     Léger pour l'iPhone : objets fixes regroupés (M), eau en InstancedMesh (1 appel de dessin par type). */
+  const X0 = -341,
+    X1 = -331,
+    Z0 = -113,
+    Z1 = -88,
+    Y1 = 2.4,
+    Y2 = 4.8,
+    D2 = { x0: -340, x1: -334.2, z0: -112, z1: -105 };
+  const cols = [0xe53935, 0xfdd835, 0x1e88e5, 0x43a047, 0xab47bc, 0xff7043];
+  const jm = new THREE.MeshStandardMaterial({ color: 0xe1f8ff, transparent: true, opacity: 0.6, depthWrite: false });
+  AQ.jm = jm;
+  const mt = new THREE.Matrix4(),
+    q = new THREE.Quaternion(),
+    v = new THREE.Vector3(),
+    sc = new THREE.Vector3(1, 1, 1);
+  /* poteaux pleine hauteur (sol → toit), solides */
+  const post = (x, z, h, c) => {
+    const p = new THREE.Mesh(
+      gc('aqpost' + h, () => new THREE.CylinderGeometry(0.2, 0.2, h, 10)),
+      M(c, 0.4),
+    );
+    p.position.set(x, h / 2, z);
     p.castShadow = true;
     scene.add(p);
-    colliders.push({ x0: cx + dx - 0.25, x1: cx + dx + 0.25, z0: cz + dz - 0.25, z1: cz + dz + 0.25, h: 99 });
+    colliders.push({ x0: x - 0.25, x1: x + 0.25, z0: z - 0.25, z1: z + 0.25, h: 99 });
+  };
+  /* garde-fou droit (main courante + barreaux), solide seulement pour qui est à cette hauteur */
+  const rail = (ax, a0, a1, c, y, col = 0xffffff) => {
+    const L = a1 - a0,
+      am = (a0 + a1) / 2;
+    if (ax === 'x') box(L, 0.1, 0.1, col, am, y + 0.95, c, { shadow: false });
+    else box(0.1, 0.1, L, col, c, y + 0.95, am, { shadow: false });
+    const n = Math.max(1, Math.round(L / 0.9));
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + (i / n) * L;
+      if (ax === 'x') box(0.07, 0.95, 0.07, col, a, y, c, { shadow: false });
+      else box(0.07, 0.95, 0.07, col, c, y, a, { shadow: false });
+    }
+    colliders.push(
+      ax === 'x'
+        ? { x0: a0, x1: a1, z0: c - 0.08, z1: c + 0.08, h: 99, yMin: y - 0.8 }
+        : { x0: c - 0.08, x1: c + 0.08, z0: a0, z1: a1, h: 99, yMin: y - 0.8 },
+    );
+  };
+  /* plancher 1 */
+  box(X1 - X0, 0.25, Z1 - Z0, 0x29b6f6, (X0 + X1) / 2, Y1 - 0.25, (Z0 + Z1) / 2);
+  AQ.decks.push({ x0: X0, x1: X1, z0: Z0, z1: Z1, y: Y1 });
+  for (const [x, z] of [
+    [X0, Z0],
+    [X1, Z0],
+    [X0, Z1],
+    [X1, Z1],
+    [X0, -100.5],
+    [X1, -100.5],
+    [-336, Z1],
+  ])
+    post(x, z, Y1 + 1.2, cols[Math.abs(Math.round(x + z)) % 6]);
+  /* tour nord : plancher 2 + toit */
+  box(D2.x1 - D2.x0, 0.25, D2.z1 - D2.z0, 0xffca28, (D2.x0 + D2.x1) / 2, Y2 - 0.25, (D2.z0 + D2.z1) / 2);
+  AQ.decks.push({ x0: D2.x0, x1: D2.x1, z0: D2.z0, z1: D2.z1, y: Y2 });
+  for (const [x, z] of [
+    [D2.x0, D2.z0],
+    [D2.x1, D2.z0],
+    [D2.x0, D2.z1],
+    [D2.x1, D2.z1],
+  ])
+    post(x, z, 8.2, 0xe53935);
+  {
+    const rf = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 4), M(0xe53935, 0.5));
+    rf.position.set((D2.x0 + D2.x1) / 2, 9.5, (D2.z0 + D2.z1) / 2);
+    rf.rotation.y = PI / 4;
+    rf.castShadow = true;
+    scene.add(rf);
+    box(0.08, 1.6, 0.08, 0xffffff, (D2.x0 + D2.x1) / 2, 10.6, (D2.z0 + D2.z1) / 2, { shadow: false });
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.7), M(0xfdd835, 0.6));
+    fl.material.side = THREE.DoubleSide;
+    fl.position.set((D2.x0 + D2.x1) / 2 + 0.62, 11.8, (D2.z0 + D2.z1) / 2);
+    scene.add(fl);
   }
-  for (const [dx, dz, c] of [
-    [-2.6, -2, 0xe53935],
-    [2.6, -2, 0xfdd835],
-    [-2.6, 2, 0x43a047],
-    [2.6, 2, 0xab47bc],
+  /* petits toits colorés sur le plancher 1 */
+  for (const [x, z, c] of [
+    [-336, -95, 0x43a047],
+    [-336, -89.8, 0xab47bc],
   ]) {
-    const rf = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.5, 4), M(c, 0.5));
-    rf.position.set(cx + dx, 5.9, cz + dz);
+    const rf = new THREE.Mesh(
+      gc('aqroof', () => new THREE.ConeGeometry(3.2, 1.6, 4)),
+      M(c, 0.5),
+    );
+    rf.position.set(x, 6.2, z);
     rf.rotation.y = PI / 4;
     scene.add(rf);
   }
-  for (const s of [-1, 1]) box(10, 0.08, 0.08, 0xffffff, cx, 3.5, cz + s * 3.9, { shadow: false });
-  /* rampe d'accès */
-  {
-    const rp = box(1.6, 0.15, 6, 0xffca28, cx - 6.2, 1.15, cz + 1, { shadow: false });
-    rp.rotation.x = 0.4;
+  for (const [x, z] of [
+    [-338.2, -97.2],
+    [-333.8, -97.2],
+    [-338.2, -92.8],
+    [-333.8, -92.8],
+  ])
+    post(x, z, 5.4, 0xfdd835);
+  /* rampe sol → plancher 1 (au sud, débouche sur l'aire de jets) */
+  aqSlab('z', Z1 + 6.5, Z1, 0, Y1, -332, 2, 0xffca28);
+  AQ.decks.push({ x0: -333, x1: -331, z0: Z1, z1: Z1 + 6.5, y0: Y1, y1: 0, ax: 'z' });
+  for (const s of [-333.05, -330.95]) {
+    colliders.push({ x0: s - 0.06, x1: s + 0.06, z0: Z1, z1: Z1 + 6.5, h: 99 });
+    aqSlab('z', Z1 + 6.5, Z1, 0.95, Y1 + 0.95, s, 0.1, 0xffffff, 0.1);
   }
-  /* grand seau qui bascule */
+  /* rampe plancher 1 → plancher 2 (sur le plancher 1, côté est de la tour) */
+  aqSlab('z', -103.5, -110, Y1, Y2, -332.8, 2, 0xff7043);
+  AQ.decks.push(
+    { x0: -333.8, x1: -331.8, z0: -110, z1: -103.5, y0: Y2, y1: Y1, ax: 'z' },
+    { x0: -334.3, x1: -331.8, z0: -111.6, z1: -110, y: Y2 },
+  );
+  box(2.4, 0.25, 1.6, 0xff7043, -333, Y2 - 0.25, -110.8);
+  colliders.push(
+    { x0: -333.91, x1: -333.79, z0: -109.4, z1: -103.5, h: 99, yMin: 1.6 },
+    { x0: -331.81, x1: -331.69, z0: -111.6, z1: -103.5, h: 99, yMin: 1.6 },
+    { x0: -334.2, x1: -331.7, z0: -111.7, z1: -111.55, h: 99, yMin: 1.6 },
+  );
+  for (const s of [-333.85, -331.75]) aqSlab('z', -103.5, -110, Y1 + 0.95, Y2 + 0.95, s, 0.1, 0xffffff, 0.1);
+  /* garde-fous (ouvertures : départs des glissades, rampes) */
+  rail('z', Z0, Z1, X0, Y1);
+  rail('z', Z0, -97.1, X1, Y1);
+  rail('z', -95.9, Z1, X1, Y1);
+  rail('x', X0, X1, Z0, Y1);
+  rail('x', X0, -339.9, Z1, Y1);
+  rail('x', -336.5, -333.1, Z1, Y1);
+  rail('x', D2.x0, -337.7, D2.z0, Y2);
+  rail('x', -336.3, D2.x1, D2.z0, Y2);
+  rail('z', D2.z0, D2.z1, D2.x0, Y2);
+  rail('x', D2.x0, D2.x1, D2.z1, Y2);
+  rail('z', -109.4, D2.z1, D2.x1, Y2);
+  /* filets d'escalade colorés sur les côtés (décor) */
+  for (const z of [-106, -94]) {
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.2, 6, 4), M(0xfdd835, 0.7));
+    n.material.wireframe = true;
+    n.position.set(X0 - 0.05, 1.1, z);
+    n.rotation.y = PI / 2;
+    scene.add(n);
+  }
+  /* ---- grand seau géant sur sa tour (côté est) ---- */
   {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 5, 10), M(0xeceff1, 0.4, 0.3));
-    pole.position.set(cx, 5, cz - 1.5);
-    scene.add(pole);
+    const bx = -328.5,
+      bz = -101;
+    for (const [dx, dz] of [
+      [-2, -2],
+      [2, -2],
+      [-2, 2],
+      [2, 2],
+    ])
+      post(bx + dx, bz + dz, 10.6, 0x1e88e5);
+    box(4.6, 0.35, 0.35, 0x1e88e5, bx, 10.6, bz - 2);
+    box(4.6, 0.35, 0.35, 0x1e88e5, bx, 10.6, bz + 2);
+    box(0.35, 0.35, 4.6, 0x1e88e5, bx - 2, 10.6, bz);
+    box(0.35, 0.35, 4.6, 0x1e88e5, bx + 2, 10.6, bz);
     const piv = new THREE.Group();
-    piv.position.set(cx, 7.6, cz - 0.4);
-    const bk = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.95, 1.6, 20, 1, true), M(0xffeb3b, 0.4));
-    bk.material = new THREE.MeshStandardMaterial({ color: 0xffeb3b, roughness: 0.4, side: THREE.DoubleSide });
-    bk.position.set(0, 0.6, 0.6);
+    piv.position.set(bx, 10.4, bz - 0.9);
+    const bm = new THREE.MeshStandardMaterial({ color: 0xffeb3b, roughness: 0.4, side: THREE.DoubleSide });
+    const bk = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.35, 2.2, 20, 1, true), bm);
+    bk.position.set(0, -0.3, 0.9);
     piv.add(bk);
-    const bot = new THREE.Mesh(new THREE.CircleGeometry(0.95, 20), M(0xffeb3b, 0.4));
+    const bot = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20), bm);
     bot.rotation.x = -PI / 2;
-    bot.position.set(0, -0.2, 0.6);
+    bot.position.set(0, -1.4, 0.9);
     piv.add(bot);
-    const wt = new THREE.Mesh(new THREE.CircleGeometry(1.2, 20), aqWaterMat());
+    const wt = new THREE.Mesh(new THREE.CircleGeometry(1.8, 20), aqWaterMat());
     wt.rotation.x = -PI / 2;
-    wt.position.set(0, 1.2, 0.6);
+    wt.position.set(0, 0.55, 0.9);
     piv.add(wt);
     scene.add(piv);
-    const col = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.1, 1.6, 7, 16, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0xc6f1ff, transparent: true, opacity: 0.55, depthWrite: false }),
-    );
-    col.position.set(cx, 3.6, cz + 1.4);
+    /* tuyau qui remplit le seau */
+    box(0.25, 0.25, 2.6, 0xeceff1, bx, 12.1, bz - 0.2, { shadow: false });
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 10.5, 18, 1, true), jm);
+    col.position.set(bx, 5.25, bz + 1.1);
     col.visible = false;
     scene.add(col);
-    AQ.bucket = { piv, col, x: cx, z: cz + 1.4 };
+    /* flaque d'éclaboussure au sol */
+    const sp = new THREE.Mesh(new THREE.CircleGeometry(3.4, 24), jm);
+    sp.rotation.x = -PI / 2;
+    sp.position.set(bx, 0.03, bz + 1.1);
+    sp.visible = false;
+    scene.add(sp);
+    AQ.bucket = { piv, col, sp, x: bx, z: bz + 1.1 };
     AQ.tipAt = 12;
-    const l = label('FORT SPLASH', '#1565c0', '#ffeb3b', 3.6, 0.6);
-    l.position.set(cx, 3.2, cz + 4.05);
+    const l = label('FORT SPLASH', '#1565c0', '#ffeb3b', 4.4, 0.75);
+    l.position.set(-336, Y1 + 1.6, Z1 - 0.15);
+    l.rotation.y = 0;
     spots.push({
-      x: cx,
-      z: cz + 1.4,
-      r: 1.4,
+      x: bx,
+      z: bz + 1.1,
+      r: 1.6,
       where: -1,
-      label: 'Attendre sous le grand seau',
+      label: 'Attendre sous le seau géant',
       act: () => {
         standUp();
-        PV.player.position.set(cx, 0, cz + 1.4);
-        PV.face = 0;
-        AQ.tipAt = Math.min(AQ.tipAt, PV.t + 2.5);
-        toast('Le seau se remplit… prépare-toi!');
+        PV.player.position.set(bx, 0, bz + 1.1);
+        PV.face = PI;
+        AQ.tipAt = Math.min(AQ.tipAt, PV.t + 3);
+        toast('Le seau géant se remplit… prépare-toi!');
       },
     });
-    mapLabels.push({ n: "Jeux d'eau", door: { x: cx, z: cz + 5 } });
+    mapLabels.push({ n: 'Fort Splash (jeux d’eau)', door: { x: -332, z: Z1 + 7 } });
   }
-  /* canons à eau */
-  for (const [x, z, ry] of [
-    [cx - 3.5, cz + 4.6, 0],
-    [cx + 3.5, cz + 4.6, 0],
+  /* ---- petits seaux qui basculent au bord du plancher 1 (InstancedMesh) ---- */
+  {
+    const L = [
+      [X0 - 0.9, -109, -1],
+      [X0 - 0.9, -102, -1],
+      [X0 - 0.9, -95, -1],
+      [X1 + 0.9, -110, 1],
+      [X1 + 0.9, -91.5, 1],
+      [-336, Z0 - 0.9, 0],
+    ];
+    const bkG = gc('aqminib', () => new THREE.CylinderGeometry(0.45, 0.32, 0.6, 12, 1, true).translate(0, -0.15, 0)),
+      bkM = new THREE.MeshStandardMaterial({ color: 0xff7043, roughness: 0.45, side: THREE.DoubleSide }),
+      bim = new THREE.InstancedMesh(bkG, bkM, L.length),
+      cim = new THREE.InstancedMesh(
+        gc('aqminic', () => new THREE.CylinderGeometry(0.3, 0.55, 1, 10, 1, true).translate(0, -0.5, 0)),
+        jm,
+        L.length,
+      );
+    L.forEach(([x, z, s], k) => {
+      const ax = s === 0 ? 'z' : 'x';
+      if (ax === 'x') box(1.2, 0.12, 0.12, 0xeceff1, x - s * 0.5, Y1 + 1.5, z, { shadow: false });
+      else box(0.12, 0.12, 1.2, 0xeceff1, x, Y1 + 1.5, z + 0.5, { shadow: false });
+      bim.setColorAt(k, new THREE.Color(cols[k % 6]));
+      bim.setMatrixAt(k, mt.compose(v.set(x, Y1 + 1.3, z), q.identity(), sc.set(1, 1, 1)));
+      cim.setMatrixAt(k, mt.compose(v.set(x, Y1 + 1, z), q.identity(), sc.set(1, 0.001, 1)));
+    });
+    bim.castShadow = true;
+    scene.add(bim, cim);
+    AQ.mini = { L, bim, cim };
+  }
+  /* ---- pluie sous le plancher 1 et rideaux d'eau ---- */
+  {
+    const R = [];
+    for (const x of [-339.5, -336.5, -333.5]) for (let z = -111; z <= -90; z += 3.5) R.push([x, z]);
+    const im = new THREE.InstancedMesh(
+      gc('aqrain', () => new THREE.CylinderGeometry(0.05, 0.12, 1, 6, 1, true).translate(0, -0.5, 0)),
+      jm,
+      R.length,
+    );
+    R.forEach(([x, z], k) =>
+      im.setMatrixAt(k, mt.compose(v.set(x, Y1 - 0.26, z), q.identity(), sc.set(1, Y1 - 0.26, 1))),
+    );
+    scene.add(im);
+    /* buses sous le plancher */
+    const nz = new THREE.InstancedMesh(
+      gc('aqnoz', () => new THREE.CylinderGeometry(0.12, 0.06, 0.2, 8)),
+      M(0xeceff1, 0.4, 0.4),
+      R.length,
+    );
+    R.forEach(([x, z], k) => nz.setMatrixAt(k, mt.compose(v.set(x, Y1 - 0.36, z), q.identity(), sc.set(1, 1, 1))));
+    scene.add(nz);
+    if (AQ.fall) {
+      const cm = new THREE.MeshBasicMaterial({
+        map: AQ.fall,
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      for (const [x, z, w, ry] of [
+        [X0 + 0.02, -98, 3.2, PI / 2],
+        [-336, Z0 + 0.02, 3, 0],
+      ]) {
+        const c = new THREE.Mesh(new THREE.PlaneGeometry(w, Y1 - 0.25), cm);
+        c.position.set(x, (Y1 - 0.25) / 2, z);
+        c.rotation.y = ry;
+        scene.add(c);
+      }
+    }
+  }
+  /* ---- canons à eau (2 sur le plancher 1 vers les jets, 2 au sol vers le fort) ---- */
+  for (const [x, y, z, dz] of [
+    [-341.6 + 2, Y1, Z1 - 0.7, 1],
+    [-334.8, Y1, Z1 - 0.7, 1],
+    [-342, 0, -81.5, -1],
+    [-328.5, 0, -84.5, -1],
   ]) {
-    box(0.5, 0.9, 0.5, 0x1e88e5, x, 0, z, { col: true });
-    const cn = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.9, 10), M(0xff7043, 0.4));
-    cn.rotation.x = PI / 2 - 0.4;
-    cn.rotation.y = ry;
-    cn.position.set(x, 1.1, z + 0.3);
+    box(0.5, 0.9, 0.5, 0x1e88e5, x, y, z, { col: y === 0 });
+    const cn = new THREE.Mesh(
+      gc('aqcannon', () => new THREE.CylinderGeometry(0.12, 0.18, 0.9, 10)),
+      M(0xff7043, 0.4),
+    );
+    cn.rotation.x = dz * (PI / 2 - (y ? 0.25 : 0.7));
+    cn.position.set(x, y + 1.1, z + dz * 0.3);
     scene.add(cn);
     spots.push({
       x,
-      z: z - 0.8,
+      z: z - dz * 0.8,
       r: 1.1,
       where: -1,
       label: 'Arroser avec le canon à eau',
       act: () => {
-        const pts = [];
+        const pts = [],
+          len = y ? 9 : 7,
+          up = y ? 1.8 : 3.4;
         for (let k = 0; k <= 12; k++) {
           const f = k / 12;
-          pts.push(new THREE.Vector3(x, 1.2 + Math.sin(f * PI) * 2.2 - f * 1.1, z + 0.6 + f * 8));
+          pts.push(new THREE.Vector3(x, y + 1.2 + Math.sin(f * PI) * up - f * (y + 1.1), z + dz * (0.6 + f * len)));
         }
         if (AQ.arc) scene.remove(AQ.arc.m);
         const m = new THREE.Mesh(
@@ -726,65 +1055,207 @@ export function buildWaterPlay() {
         );
         scene.add(m);
         AQ.arc = { m, t0: PV.t };
-        splash(new THREE.Vector3(x, 0, z + 8.6), false, 0.05);
+        splash(new THREE.Vector3(x, 0, z + dz * (len + 0.6)), false, 0.05);
         noise(1, 2200, 0.08);
         toast('Pschhhht! Tu arroses tout le monde!');
       },
     });
   }
-  /* petite glissade du fort */
+  /* ---- glissades du fort ---- */
   {
-    const sl = addSlide({
+    const sup = [];
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    /* la Spirale : de la tour nord (4,8 m), un tour et demi */
+    const sp = [V(-337, Y2 + 0.25, D2.z0 + 0.2), V(-337, Y2 + 0.05, D2.z0 - 2.5), V(-337, Y2 - 0.25, -117)];
+    for (let k = 1; k <= 20; k++) {
+      const f = k / 20,
+        a = PI + f * 2.5 * PI;
+      sp.push(V(-334 + Math.cos(a) * 2.7, Y2 - 0.3 - f * (Y2 - 0.9), -117 + Math.sin(a) * 2.7));
+    }
+    sp.push(V(-331.6, 0.3, -119.7), V(-330, 0.08, -119.7), V(-328.6, 0.05, -119.7));
+    const s1 = addSlide({
+      name: 'La Spirale',
+      color: 0x8e24aa,
+      r: 0.55,
+      mu: 0.05,
+      pts: sp,
+      endMsg: 'Wiii! Quelle spirale!',
+    });
+    drawSlide(s1, sup);
+    slideSpot(s1, -337, D2.z0 + 1, null);
+    /* les Jumelles : deux glissades à bosses côte à côte, du plancher 1 vers l'aire de jets */
+    [
+      [-339, 0x1e88e5, 'Jumelle bleue'],
+      [-337.4, 0xfdd835, 'Jumelle jaune'],
+    ].forEach(([x, c, n]) => {
+      const sl = addSlide({
+        name: n,
+        color: c,
+        r: 0.5,
+        mu: 0.05,
+        cf: false,
+        pts: [
+          V(x, Y1 + 0.25, Z1 - 0.2),
+          V(x, Y1 - 0.1, Z1 + 1),
+          V(x, 1.5, Z1 + 2.6),
+          V(x, 1.35, Z1 + 3.5),
+          V(x, 0.75, Z1 + 5),
+          V(x, 0.6, Z1 + 5.8),
+          V(x, 0.15, Z1 + 7),
+          V(x, 0.05, Z1 + 8),
+        ],
+        endMsg: 'Splash! On fait la course?',
+      });
+      drawSlide(sl, sup);
+      slideSpot(sl, x, Z1 - 0.9, null);
+    });
+    /* glissade du fort : côté est, tourne vers le sud */
+    const s3 = addSlide({
       name: 'Glissade du fort',
       color: 0xff7043,
       r: 0.5,
       mu: 0.06,
       pts: [
-        new THREE.Vector3(cx + 4.8, 2.6, cz - 1),
-        new THREE.Vector3(cx + 6.5, 1.9, cz - 1),
-        new THREE.Vector3(cx + 8.2, 0.9, cz - 0.2),
-        new THREE.Vector3(cx + 9.2, 0.15, cz + 1.2),
-        new THREE.Vector3(cx + 9.5, 0.05, cz + 2.6),
+        V(X1 - 0.2, Y1 + 0.25, -96.5),
+        V(X1 + 1.6, Y1 - 0.4, -96.5),
+        V(X1 + 3.6, 1.2, -95.8),
+        V(X1 + 5, 0.4, -94.2),
+        V(X1 + 5.4, 0.1, -92.4),
+        V(X1 + 5.4, 0.05, -91),
       ],
       endMsg: 'Wiii! Encore!',
     });
-    drawSlide(sl, []);
-    slideSpot(sl, cx + 3.6, cz + 4.6, null);
+    drawSlide(s3, sup);
+    slideSpot(s3, X1 - 0.9, -96.5, null);
+    buildSupports(sup, 0xfdd835);
   }
-  /* jets d'eau au sol (aire de jeux d'eau) */
+  /* ---- aire de jets d'eau (au sud du fort) ---- */
   {
-    const jx = -334,
-      jz = -62;
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(7, 40), M(0x4fc3f7, 0.6));
-    pad.rotation.x = -PI / 2;
-    pad.position.set(jx, 0.015, jz);
-    scene.add(pad);
-    const jm = new THREE.MeshStandardMaterial({ color: 0xe1f8ff, transparent: true, opacity: 0.65, depthWrite: false });
-    for (let k = 0; k < 18; k++) {
-      const a = (k / 18) * 2 * PI * 2,
-        rr = 1.5 + (k % 3) * 1.8,
-        m = new THREE.Mesh(
-          gc('aqjet', () => new THREE.CylinderGeometry(0.05, 0.09, 1, 6).translate(0, 0.5, 0)),
-          jm,
-        );
-      m.position.set(jx + Math.cos(a) * rr, 0, jz + Math.sin(a) * rr);
-      scene.add(m);
-      AQ.jets.push({ m, ph: k * 0.7, h: 1.2 + (k % 4) * 0.5 });
-    }
-    /* champignon fontaine */
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 2.4, 10), M(0xffffff, 0.5));
-    st.position.set(jx, 1.2, jz);
+    const jx = -336,
+      jz = -73;
+    AQ.pad = { x: jx, z: jz };
+    [
+      [0, 2.2, 0xfdd835],
+      [2.2, 4.2, 0x29b6f6],
+      [4.2, 6.2, 0x4fc3f7],
+      [6.2, 7.5, 0x0288d1],
+    ].forEach(([a, b, c]) => {
+      const r = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), M(c, 0.6));
+      r.rotation.x = -PI / 2;
+      r.position.set(jx, 0.015, jz);
+      r.receiveShadow = true;
+      scene.add(r);
+    });
+    /* jets : anneau extérieur qui « court », anneau intérieur qui pulse, geysers surprises */
+    const J = [];
+    for (let k = 0; k < 14; k++) J.push({ a: (k / 14) * 2 * PI, r: 5.2, kind: 0, ph: k, h: 2.2 });
+    for (let k = 0; k < 9; k++) J.push({ a: (k / 9) * 2 * PI + 0.3, r: 3.2, kind: 1, ph: k, h: 1.6 });
+    for (let k = 0; k < 6; k++) J.push({ a: k * 2.4, r: 6.8, kind: 2, ph: k * 1.7, h: 4.5 });
+    const im = new THREE.InstancedMesh(
+      gc('aqjet', () => new THREE.CylinderGeometry(0.06, 0.11, 1, 6).translate(0, 0.5, 0)),
+      jm,
+      J.length,
+    );
+    J.forEach((j, k) => {
+      j.x = jx + Math.cos(j.a) * j.r;
+      j.z = jz + Math.sin(j.a) * j.r;
+      im.setMatrixAt(k, mt.compose(v.set(j.x, 0, j.z), q.identity(), sc.set(1, 0.01, 1)));
+    });
+    im.frustumCulled = false;
+    scene.add(im);
+    AQ.jetIM = { im, J };
+    /* champignon géant */
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 3.2, 10), M(0xffffff, 0.5));
+    st.position.set(jx, 1.6, jz);
     scene.add(st);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.6, 20, 8, 0, PI * 2, 0, PI / 2), M(0xe53935, 0.5));
-    cap.position.set(jx, 2.3, jz);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 8, 0, PI * 2, 0, PI / 2), M(0xe53935, 0.5));
+    cap.position.set(jx, 3.1, jz);
+    cap.castShadow = true;
     scene.add(cap);
-    const sk = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.4, 2.3, 24, 1, true), jm);
-    sk.position.set(jx, 1.15, jz);
+    const dots = new THREE.InstancedMesh(
+      gc('aqdot', () => new THREE.SphereGeometry(0.28, 8, 6)),
+      M(0xffffff, 0.5),
+      7,
+    );
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9,
+        e = k ? 0.75 : 1.45;
+      dots.setMatrixAt(
+        k,
+        mt.compose(
+          v.set(jx + Math.cos(a) * 2.2 * Math.cos(e), 3.1 + 2.2 * Math.sin(e), jz + Math.sin(a) * 2.2 * Math.cos(e)),
+          q.identity(),
+          sc.set(1, 0.5, 1),
+        ),
+      );
+    }
+    scene.add(dots);
+    const sk = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.2, 3.1, 24, 1, true), jm);
+    sk.position.set(jx, 1.55, jz);
     scene.add(sk);
-    colliders.push({ x0: jx - 0.25, x1: jx + 0.25, z0: jz - 0.25, z1: jz + 0.25, h: 99 });
+    colliders.push({ x0: jx - 0.3, x1: jx + 0.3, z0: jz - 0.3, z1: jz + 0.3, h: 99 });
+    /* deux fleurs fontaines */
+    for (const [x, z, c] of [
+      [jx - 4.6, jz + 4.2, 0xec407a],
+      [jx + 4.4, jz + 4.6, 0xffca28],
+    ]) {
+      const s = new THREE.Mesh(
+        gc('aqfst', () => new THREE.CylinderGeometry(0.12, 0.15, 2.2, 8)),
+        M(0x43a047, 0.6),
+      );
+      s.position.set(x, 1.1, z);
+      scene.add(s);
+      const cup = new THREE.Mesh(
+        gc('aqfcup', () => new THREE.ConeGeometry(0.9, 0.9, 8, 1, true).rotateX(PI)),
+        M(c, 0.5),
+      );
+      cup.material = cup.material.clone();
+      cup.material.side = THREE.DoubleSide;
+      cup.position.set(x, 2.5, z);
+      scene.add(cup);
+      const w = new THREE.Mesh(
+        gc('aqfw', () => new THREE.CylinderGeometry(0.9, 1.6, 2.9, 14, 1, true)),
+        jm,
+      );
+      w.position.set(x, 1.45, z);
+      scene.add(w);
+      colliders.push({ x0: x - 0.2, x1: x + 0.2, z0: z - 0.2, z1: z + 0.2, h: 99 });
+    }
+    /* arches de brume */
+    const ms = [];
+    for (const [a, c] of [
+      [0.5, 0xff7043],
+      [PI - 0.5, 0x43a047],
+      [PI + 1.3, 0xab47bc],
+    ]) {
+      const x = jx + Math.cos(a) * 7,
+        z = jz + Math.sin(a) * 7;
+      const ar = new THREE.Mesh(
+        gc('aqhoop', () => new THREE.TorusGeometry(1.6, 0.13, 6, 18, PI)),
+        M(c, 0.5),
+      );
+      ar.position.set(x, 0, z);
+      ar.rotation.y = -a + PI / 2;
+      scene.add(ar);
+      for (let k = 1; k < 6; k++) {
+        const b = (k / 6) * PI;
+        ms.push([
+          x + Math.cos(b) * 1.6 * Math.cos(-a + PI / 2),
+          Math.sin(b) * 1.6 - 0.12,
+          z - Math.cos(b) * 1.6 * Math.sin(-a + PI / 2),
+        ]);
+      }
+    }
+    const mim = new THREE.InstancedMesh(
+      gc('aqrain', () => new THREE.CylinderGeometry(0.05, 0.12, 1, 6, 1, true).translate(0, -0.5, 0)),
+      jm,
+      ms.length,
+    );
+    ms.forEach(([x, y, z], k) => mim.setMatrixAt(k, mt.compose(v.set(x, y, z), q.identity(), sc.set(1.4, y, 1.4))));
+    scene.add(mim);
     spots.push({
-      x: jx + 3,
-      z: jz + 2,
+      x: jx + 2.6,
+      z: jz - 2.4,
       r: 1.6,
       where: -1,
       label: "Courir dans les jets d'eau",
@@ -796,8 +1267,52 @@ export function buildWaterPlay() {
       },
     });
   }
-  /* pataugeoire */
+  /* ---- enfants qui jouent (positionnés dès la construction) ---- */
+  {
+    const SK = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xffdbac, 0xc68642];
+    const L = [
+      { kind: 'run', cx: -336, cz: -73, r: 4.3, a: 0, sp: 2.6 },
+      { kind: 'run', cx: -336, cz: -73, r: 4.3, a: 1.2, sp: 2.6 },
+      { kind: 'run', cx: -336, cz: -73, r: 6, a: 3, sp: -2.3 },
+      { kind: 'run', cx: -337, cz: -100, r: 2.6, a: 0.5, sp: 2 },
+      { kind: 'run', cx: -337, cz: -100, r: 2.6, a: 3.6, sp: 2 },
+      { kind: 'jump', x: -334.5, y: 0, z: -79, ry: PI },
+      { kind: 'jump', x: -338.5, y: Y1, z: -101, ry: PI / 2 },
+      { kind: 'jump', x: -335, y: Y1, z: -90, ry: 0 },
+      { kind: 'jump', x: -337.5, y: Y2, z: -107, ry: PI },
+      { kind: 'jump', x: -328.5, y: 0, z: -98.6, ry: 0 },
+    ];
+    L.forEach((K, k) => {
+      const fem = k % 2 === 1,
+        c = cols[k % 6];
+      K.g = person(c, c, SK[k % 5], [0x3b2a1a, 0x111111, 0xd4a24c][k % 3], fem, {
+        build: 'thin',
+        h: 0.55 + (k % 3) * 0.04,
+        swim: true,
+      });
+      K.ph = k * 1.3;
+      if (K.kind === 'run') K.g.position.set(K.cx + Math.cos(K.a) * K.r, 0, K.cz + Math.sin(K.a) * K.r);
+      else {
+        K.g.position.set(K.x, K.y, K.z);
+        K.g.rotation.y = K.ry;
+      }
+      AQ.kids.push(K);
+    });
+  }
+  /* pataugeoire + petit champignon */
   rectPool(-339, -329, -138, -128, 0.4);
+  {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 1.4, 8), M(0xffffff, 0.5));
+    st.position.set(-334, 0.7, -133);
+    scene.add(st);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 6, 0, PI * 2, 0, PI / 2), M(0x43a047, 0.5));
+    cap.position.set(-334, 1.35, -133);
+    scene.add(cap);
+    const sk = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.5, 1.4, 16, 1, true), jm);
+    sk.position.set(-334, 0.7, -133);
+    scene.add(sk);
+    colliders.push({ x0: -334.2, x1: -333.8, z0: -133.2, z1: -132.8, h: 99 });
+  }
   mapLabels.push({ n: 'Pataugeoire', door: { x: -334, z: -126 } });
 }
 /* ---------- chaises longues, parasols, palmiers ---------- */
@@ -975,6 +1490,109 @@ export function buildSwimmers() {
     npcs.push({ g, mode: 'idle', home: [x, z, ry, 0], ph: k });
   }
 }
+/* ---------- animation du Fort Splash (jets, seaux, enfants) ---------- */
+function updateWaterPlay(dt, t, P, force) {
+  const mt = AQ.m4 || (AQ.m4 = new THREE.Matrix4()),
+    q = AQ.q4 || (AQ.q4 = new THREE.Quaternion()),
+    v = AQ.v4 || (AQ.v4 = new THREE.Vector3()),
+    sc = AQ.s4 || (AQ.s4 = new THREE.Vector3()),
+    ax = AQ.a4 || (AQ.a4 = new THREE.Vector3());
+  /* jets au sol : l'anneau extérieur « court » en rond, l'intérieur pulse, les geysers jaillissent par surprise */
+  if (AQ.jetIM) {
+    const { im, J } = AQ.jetIM;
+    J.forEach((j, k) => {
+      let f;
+      if (j.kind === 0) f = Math.max(0, Math.sin(t * 2.6 - j.ph * 0.9)) ** 2;
+      else if (j.kind === 1) f = 0.35 + 0.65 * Math.max(0, Math.sin(t * 1.3 + (j.ph % 2) * PI));
+      else {
+        const c = (t + j.ph * 3.1) % 11;
+        f = c < 1.6 ? Math.sin((c / 1.6) * PI) : 0;
+      }
+      im.setMatrixAt(
+        k,
+        mt.compose(
+          v.set(j.x, 0, j.z),
+          q.identity(),
+          sc.set(1 + (j.kind === 2) * 1.5, Math.max(0.01, j.h * f), 1 + (j.kind === 2) * 1.5),
+        ),
+      );
+    });
+    im.instanceMatrix.needsUpdate = true;
+  }
+  /* petits seaux : se remplissent, basculent vers l'extérieur, déversent, reviennent (chacun à son rythme) */
+  if (AQ.mini) {
+    const { L, bim, cim } = AQ.mini;
+    L.forEach(([x, z, s], k) => {
+      const c = (t + k * 2.7) % 9;
+      let a = 0;
+      if (c < 6) a = 0.06 * Math.sin(t * 7 + k) * (c / 6);
+      else if (c < 6.5) a = ((c - 6) / 0.5) * 2;
+      else if (c < 7.8) a = 2;
+      else a = 2 * (1 - (c - 7.8) / 1.2);
+      if (s === 0) ax.set(-1, 0, 0);
+      else ax.set(0, 0, s);
+      q.setFromAxisAngle(ax, a);
+      bim.setMatrixAt(k, mt.compose(v.set(x, 3.7, z), q, sc.set(1, 1, 1)));
+      const pour = c > 6.3 && c < 7.9;
+      q.identity();
+      cim.setMatrixAt(
+        k,
+        mt.compose(v.set(x + (s ? s * 0.35 : 0), 3.5, z - (s ? 0 : 0.35)), q, sc.set(1, pour ? 3.5 : 0.001, 1)),
+      );
+    });
+    bim.instanceMatrix.needsUpdate = true;
+    cim.instanceMatrix.needsUpdate = true;
+  }
+  /* seau géant */
+  const B = AQ.bucket;
+  if (B) {
+    if (t > AQ.tipAt + 4.5) AQ.tipAt = t + 18;
+    const k = t - AQ.tipAt;
+    let a = 0;
+    if (k > 0 && k < 1.2) a = (k / 1.2) * 2.2;
+    else if (k >= 1.2 && k < 2.6) a = 2.2;
+    else if (k >= 2.6 && k < 4.5) a = 2.2 * (1 - (k - 2.6) / 1.9);
+    else if (k < 0) a = Math.max(0, 0.12 * (1 + k / 4)) * Math.sin(t * 8);
+    B.piv.rotation.x = a;
+    const pouring = k > 0.7 && k < 2.7;
+    B.col.visible = pouring;
+    B.sp.visible = k > 0.9 && k < 3.6;
+    if (B.sp.visible) B.sp.scale.setScalar(0.6 + Math.min(1, (k - 0.9) / 0.6) * 0.6);
+    if (pouring && !B.splashed) {
+      B.splashed = true;
+      if (!force && Math.hypot(P.x - B.x, P.z - B.z) < 40) {
+        noise(1.8, 600, 0.4);
+        if (Math.hypot(P.x - B.x, P.z - B.z) < 15) PV.shake = Math.max(PV.shake || 0, 0.12);
+      }
+      if (!force && Math.hypot(P.x - B.x, P.z - B.z) < 3 && PV.inside < 0 && P.y < 1) {
+        splash(new THREE.Vector3(P.x, 0.1, P.z), true, 0.05);
+        toast('SPLASH GÉANT! Tu es trempé de la tête aux pieds!');
+      }
+    }
+    if (!pouring) B.splashed = false;
+  }
+  /* enfants : courent en rond dans les jets ou sautillent */
+  for (const K of AQ.kids) {
+    const g = K.g;
+    if (K.kind === 'run') {
+      K.a += (K.sp / K.r) * dt;
+      let x = K.cx + Math.cos(K.a) * K.r,
+        z = K.cz + Math.sin(K.a) * K.r;
+      /* s'arrête si le joueur est dans le chemin (on ne se traverse pas) */
+      if (Math.hypot(x - P.x, z - P.z) < 0.75 && P.y < 1) {
+        K.a -= (K.sp / K.r) * dt;
+        x = g.position.x;
+        z = g.position.z;
+      } else walkAnim(g, t * 12 + K.ph, 1);
+      g.position.set(x, 0, z);
+      g.rotation.y = Math.atan2(-Math.sin(K.a) * Math.sign(K.sp), Math.cos(K.a) * Math.sign(K.sp));
+    } else {
+      const j = Math.abs(Math.sin(t * 4 + K.ph));
+      g.position.y = K.y + j * 0.35;
+      g.userData.arms.forEach((a, i) => a.rotation.set(0, 0, (i ? 1 : -1) * (2.4 - j * 0.6)));
+    }
+  }
+}
 /* ---------- animation ---------- */
 export function updateAquapark(dt, force) {
   updateSlideRide(dt);
@@ -1035,14 +1653,39 @@ export function updateAquapark(dt, force) {
       y - (S.tube ? 0.62 : 1.2),
       S.z + Math.cos(t * 0.25 + S.ph) * 0.6,
     );
+    /* le baigneur s'écarte du joueur au lieu de passer au travers */
+    {
+      const q = S.g.position,
+        dx = q.x - P.x,
+        dz = q.z - P.z,
+        d = Math.hypot(dx, dz);
+      if (d < 0.8 && P.y < 0.3) {
+        const k = d > 0.01 ? 0.8 / d : 0;
+        q.x = P.x + (k ? dx * k : 0.8);
+        q.z = P.z + dz * k;
+      }
+    }
     if (!S.tube)
       S.g.userData.arms.forEach((a, j) => (a.rotation.z = (j ? 1 : -1) * (0.9 + Math.sin(t * 2 + S.ph) * 0.3)));
   }
-  /* rivière lente */
+  /* rivière lente : les bouées ralentissent et se tassent sur le côté derrière une autre bouée ou le joueur */
   const r = AQ.river;
-  if (r)
+  if (r) {
+    AQ.riverMe = null;
+    if (AQ.rr) AQ.riverMe = { s: AQ.rr.s, l: AQ.rr.l };
+    else if (P.y < 0.3 && P.x > RIVER.x0 - 3 && P.x < RIVER.x1 + 3 && P.z > RIVER.z0 - 3 && P.z < RIVER.z1 + 3) {
+      const nn = riverNear(P.x, P.z),
+        i = nn.i;
+      if (nn.d < RIVER.hw + 0.4) AQ.riverMe = { s: i, l: (P.x - r.px[i]) * -r.tz[i] + (P.z - r.pz[i]) * r.tx[i] };
+    }
     for (const F of AQ.floaters) {
-      F.s = (F.s + F.sp * dt) % r.n;
+      const A = riverAhead(F.s, F.l, F);
+      let v = F.sp;
+      if (A.free < 3) {
+        v = Math.min(v, Math.max(0, (A.free - 1.2) * 0.9));
+        F.l = Math.max(-1.7, Math.min(1.7, F.l + A.side * 0.8 * dt));
+      }
+      F.s = (F.s + v * dt) % r.n;
       const i = Math.floor(F.s),
         j = (i + 1) % r.n,
         f = F.s - i,
@@ -1051,34 +1694,9 @@ export function updateAquapark(dt, force) {
       F.g.position.set(x - r.tz[i] * F.l, -0.6 + Math.sin(t * 1.8 + F.s) * 0.04, z + r.tx[i] * F.l);
       F.g.rotation.y = Math.atan2(r.tx[i], r.tz[i]) + Math.sin(t * 0.3 + F.l) * 0.5;
     }
-  /* jets d'eau */
-  for (const J of AQ.jets) {
-    const h = Math.max(0.01, J.h * (0.5 + 0.5 * Math.sin(t * 2.2 + J.ph)));
-    J.m.scale.set(1, h, 1);
   }
-  /* grand seau */
-  const B = AQ.bucket;
-  if (B) {
-    if (t > AQ.tipAt + 4) AQ.tipAt = t + 16;
-    const k = t - AQ.tipAt;
-    let a = 0;
-    if (k > 0 && k < 1) a = k * 2.1;
-    else if (k >= 1 && k < 2) a = 2.1;
-    else if (k >= 2 && k < 4) a = 2.1 * (1 - (k - 2) / 2);
-    else if (k < 0) a = Math.max(0, 0.15 * (1 + k / 3)) * Math.sin(t * 9);
-    B.piv.rotation.x = a;
-    const pouring = k > 0.5 && k < 2;
-    B.col.visible = pouring;
-    if (pouring && !B.splashed) {
-      B.splashed = true;
-      if (Math.hypot(P.x - B.x, P.z - B.z) < 30) noise(1.4, 700, 0.35);
-      if (Math.hypot(P.x - B.x, P.z - B.z) < 2.2 && PV.inside < 0) {
-        splash(new THREE.Vector3(P.x, 0.1, P.z), true, 0.05);
-        toast('SPLASH! Tu es trempé de la tête aux pieds!');
-      }
-    }
-    if (!pouring) B.splashed = false;
-  }
+  /* Fort Splash et aire de jets : seulement quand on est assez près de l'île */
+  if (force || Math.hypot(P.x + 336, P.z + 95) < 85) updateWaterPlay(dt, t, P, force);
   if (AQ.arc && t - AQ.arc.t0 > 1.4) {
     scene.remove(AQ.arc.m);
     AQ.arc.m.geometry.dispose();

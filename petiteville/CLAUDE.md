@@ -96,8 +96,15 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     route de campagne (x≈-570..-650) : tout est décalé de `FARM_DX` (`farm.js`) ; sol et murs de limite prolongés jusqu'à x=-660.
   - Parc aquatique Splash (`places/aquapark.js`, `AQ`) : à l'ouest de Fantasia (x -354..-218, z -162..-10, entrée au sud).
     Piscine à vagues (cycle 30 s / 20 s, `waveH`), rivière lente autour de l'île (`riverBoard`, pose `aqriver`, grotte et cascade),
-    fort des jeux d'eau avec grand seau, jets, pataugeoire. Baignade : `waterZones` dans `swim.js` (`aqWater`).
+    Fort Splash sur l'île (`buildWaterPlay`, `updateWaterPlay`) : 2 planchers, seau géant, petits seaux, 4 glissades,
+    aire de jets (eau en InstancedMesh), enfants (`AQ.kids`), pataugeoire. Baignade : `waterZones` dans `swim.js` (`aqWater`).
+    Planchers surélevés (`AQ.decks`, `aqDeckTop` : plat ou en pente ; on n'y monte que si on arrive à leur hauteur) : ponts
+    en dos d'âne (`aqBridge`, la rivière passe dessous), planchers du fort. Garde-fous : collider avec `yMin`/`yMax`
+    (physics.js `blocked` : ne bloque le joueur qu'à cette hauteur). Gens dans l'eau non traversables : `aqPeopleAt`
+    (loop.js `npcAt`) ; les bouées de la rivière ralentissent/se tassent derrière une autre bouée ou le joueur (`riverAhead`).
     Glissades (`aquaSlides.js` = moteur : trajectoire échantillonnée P/T/U/S, physique, pose `aqslide` + `CAMFN`, glisseurs PNJ ;
+    caméra = vue passager `slideCam` (tête sur la glissade, `camera.up` penché, remis dans `slideEnd`), `CAMFN.look` = glisser
+    le doigt tourne le regard comme `RIDE.camFn` ; `sl.camFn` garde une vue d'ensemble pour Le Bol et La Tornade ;
     `aquaRides.js` = Kamikaze, Tourbillon, Le Bol, Aqua-Coaster (jets qui remontent), La Trappe (capsule + boucle),
     La Tornade (entonnoir)). Vestiaires (maillot : `plook.swim`, douches, casiers), toilettes, 2 restos (`aquaBuildings.js`).
   - Zone industrielle : Boulangerie St-Méthode (usine de pain, chaîne de production), Chocolaterie Fantastique.
