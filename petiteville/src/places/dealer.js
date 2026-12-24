@@ -483,9 +483,9 @@ function cassyShowroom(i) {
     const cx = [z - 0.45, z + 0.45];
     const fem = who === 'cassy';
     const po = { top: 'jacket', skirt: false, hat: false, shades: false, chain: false, beard: false };
-    /* Cassy : blonde, cheveux longs détachés, peau légèrement bronzée (demandes de Jul) */
+    /* Cassy : châtain clair près du blond, cheveux longs détachés, peau légèrement bronzée (demandes de Jul) */
     const p = fem
-      ? person(0x002c5f, 0x222222, 0xdcaa80, 0xe8c872, true, { ...po, style: 'long' })
+      ? person(0x002c5f, 0x222222, 0xdcaa80, 0x9e7d55, true, { ...po, style: 'long' })
       : npc(-15.35, z, PI / 2, po, false, 0x37474f, 0x222222);
     if (fem) {
       p.position.set(ox - 15.35, 0, oz + z);
