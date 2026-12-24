@@ -47,13 +47,13 @@ export function buildOuest() {
   am.map = am.map.clone();
   am.map.repeat.set(100, 2);
   am.map.needsUpdate = true;
-  /* route de campagne jusqu'à la ferme (x -73.5 … -600) */
-  const rd = new THREE.Mesh(new THREE.PlaneGeometry(526.5, 7.5), am);
+  /* route de campagne jusqu'à l'arche de la ferme (x -73.5 … -571) : ni asphalte ni lignes dans la cour */
+  const rd = new THREE.Mesh(new THREE.PlaneGeometry(497.5, 7.5), am);
   rd.rotation.x = -PI / 2;
-  rd.position.set(-336.75, 0.02, 0);
+  rd.position.set(-322.25, 0.02, 0);
   rd.receiveShadow = true;
   scene.add(rd);
-  for (let x = -80; x > -596; x -= 8) box(2.6, 0.01, 0.2, 0xf2cc3a, x, 0.03, 0, { shadow: false });
+  for (let x = -80; x > -566; x -= 8) box(2.6, 0.01, 0.2, 0xf2cc3a, x, 0.03, 0, { shadow: false });
   {
     const l = label('FERME ← 2 km · ÉCOLE', '#2e7d32', '#ffffff', 5, 0.8);
     l.position.set(-74, 2.6, -6.5);
@@ -63,8 +63,9 @@ export function buildOuest() {
     propSign([l, p1, p2], [p1, p2]);
   }
   /* clôtures de bois retirées près du parc aquatique (demande de Jul) ; il en reste plus loin à l'ouest */
-  fenceLine(-372, -4.6, -560, -4.6, 0x8d6e4a);
-  fenceLine(-372, 4.6, -560, 4.6, 0x8d6e4a);
+  /* cassables en auto (addProp), solides à pied */
+  fenceProps(-372, -4.6, -560, -4.6, 0x8d6e4a);
+  fenceProps(-372, 4.6, -560, 4.6, 0x8d6e4a);
   for (let k = 0; k < 34; k++) {
     const x = -118 - k * 4.6 - Math.random() * 2,
       z = (k % 2 ? 1 : -1) * (10 + Math.random() * 30);
@@ -1124,8 +1125,8 @@ function farmGate(X) {
     l.rotation.y = (sx * PI) / 2;
   }
   /* clôture blanche côté route (le chemin de la carrière part au nord-est de l'arche) */
-  fenceLine(X - 1.6, -5.2, X - 1.6, -22.5);
-  fenceLine(X - 1.6, 5.2, X - 1.6, 22.5);
+  fenceProps(X - 1.6, -5.2, X - 1.6, -22.5);
+  fenceProps(X - 1.6, 5.2, X - 1.6, 22.5);
   /* tonneaux fleuris au pied de l'arche */
   for (const sz of [-1, 1]) {
     const b = new THREE.Mesh(
