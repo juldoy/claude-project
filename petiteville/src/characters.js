@@ -98,8 +98,9 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       ? pick(['fit', 'avg', 'fit'])
       : pick(['muscle', 'fit', 'fit', 'avg', 'avg', 'thin'])); /* hommes : du musclé au normal */
   const swim = !!o.swim,
-    bikini = swim && fem && !!o.bikini,
-    topless = swim && fem && !!o.topless;
+    kidF = fem && o.h > 0 && o.h < 0.8 /* fillette : jamais de poitrine (règle de Jul), donc ni bikini ni seins nus */,
+    bikini = swim && fem && !kidF && !!o.bikini,
+    topless = swim && fem && !kidF && !!o.topless;
   const top = o.greek
     ? 'dress'
     : swim
@@ -888,7 +889,11 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       party: !!o.party,
       /* silhouette du corps réaliste des adultes : sablier (femmes) ; hommes selon la carrure (musclé, athlétique, normal) */
       shape:
-        o.shape || (hs >= 0.8 ? (fem ? 'curvy' : { muscle: 'muscled', fit: 'athletic' }[build] || 'natural') : null),
+        hs >= 0.8
+          ? o.shape || (fem ? 'curvy' : { muscle: 'muscled', fit: 'athletic' }[build] || 'natural')
+          : fem
+            ? 'girl' /* enfant : torse plat (le modèle féminin de base a une poitrine) */
+            : null,
       build,
       skin,
       hair,
