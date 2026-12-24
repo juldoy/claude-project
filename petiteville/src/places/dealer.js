@@ -430,7 +430,27 @@ function cassyShowroom(i) {
     const T0 = { ...t, grp, y, mi: mIndex(t.k) };
     T0.car = displayCar(grp, t.k, t.col, y);
     CASSY.tts.push(T0);
-    colliders.push({ x0: ox + t.x - 2.6, x1: ox + t.x + 2.6, z0: oz + t.z - 2.6, z1: oz + t.z + 2.6 });
+    /* collisions qui suivent la forme : plateau rond = 3 boîtes en croix ; auto au sol = 4 carrés le long de l'auto
+       (avant : un grand carré de 5,2 m qui bloquait loin des coins, on circulait mal entre les autos) */
+    const cx = ox + t.x,
+      cz = oz + t.z;
+    if (t.spin)
+      for (const [a, b] of [
+        [2.7, 1.2],
+        [2.0, 2.0],
+        [1.2, 2.7],
+      ])
+        colliders.push({ x0: cx - a, x1: cx + a, z0: cz - b, z1: cz + b });
+    else {
+      const u = T0.car.userData,
+        a = grp.rotation.y,
+        hw = u.W / 2 - 0.05;
+      for (const k of [-0.375, -0.125, 0.125, 0.375]) {
+        const x = cx + Math.sin(a) * u.L * k,
+          z = cz + Math.cos(a) * u.L * k;
+        colliders.push({ x0: x - hw, x1: x + hw, z0: z - hw, z1: z + hw });
+      }
+    }
     const m = HY_MODELS[T0.mi];
     spot(
       t.x + (t.spin ? 0 : 2.6),
@@ -462,15 +482,15 @@ function cassyShowroom(i) {
     hpChair(S, -15.35, z, PI / 2, 0x30363c);
     const cx = [z - 0.45, z + 0.45];
     const fem = who === 'cassy';
-    const p = npc(
-      -15.35,
-      z,
-      PI / 2,
-      { top: 'jacket', skirt: false, hat: false, shades: false, chain: false, beard: false },
-      fem,
-      fem ? 0x002c5f : 0x37474f,
-      0x222222,
-    );
+    const po = { top: 'jacket', skirt: false, hat: false, shades: false, chain: false, beard: false };
+    /* Cassy : blonde, peau beige (demande de Jul) */
+    const p = fem
+      ? person(0x002c5f, 0x222222, SKINS[0], 0xe8c872, true, po)
+      : npc(-15.35, z, PI / 2, po, false, 0x37474f, 0x222222);
+    if (fem) {
+      p.position.set(ox - 15.35, 0, oz + z);
+      p.rotation.y = PI / 2;
+    }
     hpSitNpc(p, 0.49);
     anim(() => {
       const c = (PV.t * 0.6 + z) % 5;
