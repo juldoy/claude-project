@@ -186,7 +186,10 @@ export function fenceProps(x0, z0, x1, z1, c = 0xf4f1ea) {
       g.add(p);
     }
     for (const y of [0.45, 0.9]) {
-      const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, seg), m);
+      const r = new THREE.Mesh(
+        gc('frail' + seg.toFixed(2), () => new THREE.BoxGeometry(0.06, 0.1, seg)),
+        m,
+      );
       r.position.y = y;
       r.castShadow = true;
       g.add(r);

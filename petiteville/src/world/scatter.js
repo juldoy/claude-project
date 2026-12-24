@@ -98,7 +98,7 @@ function scatterIdle() {
     [-140, -392, 0, false], // devant le hangar
     [-30, -105, 0, false],
     [-298 + FARM_DX, 10, -PI / 2, false],
-    [-270 + FARM_DX, -14, PI, false],
+    [-278 + FARM_DX, -12, PI, false], // dans la cour (à -270, il était de l'autre côté de la clôture)
     [60, -40, PI / 2, false], // entrée du zoo
   ]) {
     const g = someone(k++);
