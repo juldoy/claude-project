@@ -410,10 +410,12 @@ export function updateBatches() {
     watchList[i] = watchList[watchList.length - 1];
     watchList.pop();
   }
-  /* objets : lots proches 1 image sur 2 (un objet frappé part au plus 1 image en retard, invisible à 60 i/s),
-     lots au-delà du brouillard 1 image sur 8 (invisibles de toute façon) */
+  /* objets : lots proches 1 image sur 2 (un objet frappé part au plus 1 image en retard, invisible à 60 i/s) */
+  /* (25 déc. 2026, ~1 ms gagnée) lots à plus de 60 m : 1 image sur 4 ; au-delà du brouillard : 1 sur 16 */
   for (const b of batchList) {
-    if ((frame + b.i) & 1 || ((frame + b.i) & 7 && cp.distanceTo(b.c) - b.r > near)) continue;
+    if ((frame + b.i) & 1) continue;
+    const d = cp.distanceTo(b.c) - b.r;
+    if (d > 60 && (frame + b.i) & (d > near ? 15 : 3)) continue;
     const its = b.items;
     for (let i = its.length - 1; i >= 0; i--) if (!same(its[i].o, its[i].st)) eject(its[i], dirty);
   }
