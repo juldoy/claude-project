@@ -31,10 +31,33 @@ export const mx = (x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) =>
 let SHARED = null;
 function sharedParts(parts) {
   if (!SHARED) SHARED = new Map();
-  const key = parts.map(p => p.g.uuid + ':' + p.m.elements.join(',')).join('|');
-  let sh = SHARED.get(key);
-  if (sh) return sh;
-  const qs = parts.map(p => p.g.clone().applyMatrix4(p.m));
+  /* clé numérique rapide (avant : 16 nombres par pièce convertis en texte, ~0,7 s au chargement), puis comparaison
+     exacte des géométries et matrices parmi les candidats de même clé */
+  let h = parts.length;
+  for (const p of parts) {
+    h = (Math.imul(h, 31) + p.g.id) | 0;
+    const e = p.m.elements;
+    for (let k = 0; k < 16; k++) h = (Math.imul(h, 31) + ((e[k] * 1e5) | 0)) | 0;
+  }
+  let list = SHARED.get(h);
+  if (list)
+    for (const c of list) {
+      if (c.parts.length !== parts.length) continue;
+      let ok = true;
+      for (let i = 0; ok && i < parts.length; i++) {
+        const a = parts[i],
+          b = c.parts[i];
+        if (a.g !== b.g) ok = false;
+        else for (let k = 0; ok && k < 16; k++) if (a.m.elements[k] !== b.m[k]) ok = false;
+      }
+      if (ok) return c.sh;
+    }
+  else SHARED.set(h, (list = []));
+  /* pièces transformées directement dans les tableaux (avant : clone() d'une SphereGeometry reconstruisait d'abord
+     une sphère par défaut, ~0,4 s au chargement) */
+  const qs = parts.map(p => p.g),
+    v = new THREE.Vector3(),
+    nm = new THREE.Matrix3();
   let nv = 0,
     ni = 0;
   for (const q of qs) {
@@ -47,20 +70,29 @@ function sharedParts(parts) {
     spans = [];
   let o = 0,
     oi = 0;
-  for (const q of qs) {
+  qs.forEach((q, qi) => {
     const P = q.attributes.position,
       N = q.attributes.normal,
-      I = q.index;
-    pos.set(P.array, o * 3);
-    nor.set(N.array, o * 3);
+      I = q.index,
+      m = parts[qi].m;
+    nm.getNormalMatrix(m);
+    for (let k = 0; k < P.count; k++) {
+      v.fromBufferAttribute(P, k).applyMatrix4(m);
+      pos[(o + k) * 3] = v.x;
+      pos[(o + k) * 3 + 1] = v.y;
+      pos[(o + k) * 3 + 2] = v.z;
+      v.fromBufferAttribute(N, k).applyMatrix3(nm).normalize();
+      nor[(o + k) * 3] = v.x;
+      nor[(o + k) * 3 + 1] = v.y;
+      nor[(o + k) * 3 + 2] = v.z;
+    }
     if (I) for (let k = 0; k < I.count; k++) idx[oi + k] = I.getX(k) + o;
     else for (let k = 0; k < P.count; k++) idx[oi + k] = k + o;
     oi += I ? I.count : P.count;
     spans.push([o, P.count]);
     o += P.count;
-    q.dispose();
-  }
-  sh = {
+  });
+  const sh = {
     pos: new THREE.BufferAttribute(pos, 3),
     nor: new THREE.BufferAttribute(nor, 3),
     idx: new THREE.BufferAttribute(idx, 1),
@@ -69,7 +101,7 @@ function sharedParts(parts) {
     box: null,
     sphere: null,
   };
-  SHARED.set(key, sh);
+  list.push({ parts: parts.map(p => ({ g: p.g, m: p.m.elements.slice() })), sh });
   return sh;
 }
 export function partsMesh(parts) {
@@ -82,7 +114,11 @@ export function partsMesh(parts) {
       r = Math.round(c.r * 255),
       gg = Math.round(c.g * 255),
       b = Math.round(c.b * 255);
-    for (let k = s; k < s + n; k++) col.set([r, gg, b], k * 3);
+    for (let k = s * 3, e = (s + n) * 3; k < e; k += 3) {
+      col[k] = r;
+      col[k + 1] = gg;
+      col[k + 2] = b;
+    }
     ranges.push({ role: p.role, s, n });
   });
   const g = new THREE.BufferGeometry();

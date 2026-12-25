@@ -17,10 +17,22 @@ export function tex(draw, S = 256) {
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return t;
 }
+/* grain : n petits carrés noirs (ou blancs) translucides. Même tirage qu'avant, mais regroupés par opacité
+   (sur 8 bits, comme la toile la stocke) : un seul fillStyle par groupe au lieu d'un par carré (~2× plus rapide au
+   chargement). Superposer des carrés de même couleur donne le même résultat dans n'importe quel ordre. */
 export function speck(g, S, n, a, light) {
+  const groups = new Map();
   for (let i = 0; i < n; i++) {
-    g.fillStyle = light ? `rgba(255,255,255,${Math.random() * a})` : `rgba(0,0,0,${Math.random() * a})`;
-    g.fillRect(Math.random() * S, Math.random() * S, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    const k = Math.round(Math.random() * a * 255);
+    let l = groups.get(k);
+    if (!l) groups.set(k, (l = []));
+    l.push(Math.random() * S, Math.random() * S, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+  const c = light ? '255,255,255,' : '0,0,0,';
+  for (const [k, l] of groups) {
+    if (!k) continue;
+    g.fillStyle = 'rgba(' + c + k / 255 + ')';
+    for (let j = 0; j < l.length; j += 4) g.fillRect(l[j], l[j + 1], l[j + 2], l[j + 3]);
   }
 }
 export const TX = {},
