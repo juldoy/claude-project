@@ -28,6 +28,7 @@ import { init as player_body_1, loadBodies } from './player/body.js';
 import { init as controls_1 } from './controls.js';
 import { init as loop_1 } from './loop.js';
 import { init as ui_map_1 } from './ui/map.js';
+import { init as ui_perfHud_1 } from './ui/perfHud.js';
 import { init as vehicles_plane_1 } from './vehicles/plane.js';
 
 const boot = () => {
@@ -62,6 +63,7 @@ player_body_1();
 controls_1();
 loop_1();
 ui_map_1();
+ui_perfHud_1();
 vehicles_plane_1();
 /* on attend la police et le corps réaliste du joueur (au plus 12 s) : rien n'apparaît avant qu'il soit prêt */
 Promise.all([

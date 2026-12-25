@@ -5,6 +5,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
+// budget des géométries en mémoire au départ (Mo) : à baisser quand on allège (25 déc. 2026 : 813 Mo)
+export const GEO_BUDGET_MB = 900;
+
 export const INIT = () => {
   window.__PV_TEST = 1;
   let seed = 12345;
@@ -185,6 +188,26 @@ export async function run(
   const log = [];
   await frames(60);
   log.push(await snap('départ'));
+  // budget mémoire : géométries de la scène (Mo, tampons comptés une fois). Sur iPhone/iPad, Safari recharge l'onglet
+  // quand la mémoire déborde ; ce seuil empêche une régression silencieuse (voir « Performance » dans CLAUDE.md).
+  timings.geoMB = await page.evaluate(() => {
+    const seen = new Set();
+    let n = 0;
+    window.__g.scene.traverse(o => {
+      const g = o.geometry;
+      if (!g || !g.attributes) return;
+      for (const a of [...Object.values(g.attributes), g.index])
+        if (a && a.array && !seen.has(a.array.buffer)) {
+          seen.add(a.array.buffer);
+          n += a.array.byteLength;
+        }
+    });
+    return Math.round(n / 1e6);
+  });
+  if (timings.geoMB > GEO_BUDGET_MB)
+    errors.push(
+      `géométries : ${timings.geoMB} Mo > budget ${GEO_BUDGET_MB} Mo (personnages ? voir perfHud / CLAUDE.md)`,
+    );
   // objets oubliés à l'origine (0,0,0) : ils apparaissent au milieu de la rue principale (déjà arrivé : personnages,
   // spots des mascottes, fantômes/chauves-souris/livres du manoir). Cause commune : `scene.add(obj)` sans position,
   // en comptant sur une animation (qui ne tourne que près du lieu) pour le placer. Vérifié au départ et à la fin.
