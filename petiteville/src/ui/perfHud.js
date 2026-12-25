@@ -4,6 +4,7 @@
    textures envoyées), résolution. Le bouton « Copier » met un rapport texte dans le presse-papiers (à coller à Claude).
    Sans `?perf`, rien n'est créé et `perfFrame` sort tout de suite. */
 import { renderer, scene } from '../core/engine.js';
+import { gpuStats } from '../core/perf.js';
 import { PV } from '../core/state.js';
 
 export let PERF = null;
@@ -42,7 +43,7 @@ function report() {
     `Écran : ${innerWidth}×${innerHeight} css, dpr ${devicePixelRatio}, rendu ×${renderer.getPixelRatio().toFixed(2)}`,
     `Images/s : ${P.fps} (pire seconde ${P.fpsMin}) · calcul ${P.ms} ms/image · saccades > 50 ms : ${P.hitches}`,
     `Dessins : ${P.calls} · triangles : ${Math.round(P.tris / 1000)} k`,
-    `GPU : ${i.memory.geometries} géométries, ${i.memory.textures} textures, ${i.programs.length} shaders`,
+    `GPU : ${i.memory.geometries} géométries, ${i.memory.textures} textures, ${i.programs.length} shaders (libérés : ${gpuStats.geos} géo, ${gpuStats.tex} tex)`,
     `Géométries en mémoire : ${P.geo} Mo · tas JS : ${mem}`,
     `Lieu : ${document.getElementById('place')?.textContent || '?'} (x ${Math.round(p.x)}, z ${Math.round(p.z)}) · intérieur ${PV.inside}`,
     `Partie : ${Math.round((performance.now() - P.t0) / 1000)} s`,

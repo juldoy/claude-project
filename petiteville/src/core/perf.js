@@ -4,13 +4,16 @@
    On masque, le temps d'un rendu, les enfants directs de la scène entièrement au-delà du brouillard
    (et on saute leurs matrices). Rien ne change pour la logique du jeu : `visible` est remis tout de suite. */
 import * as THREE from 'three';
-import { renderer, scene } from './engine.js';
+import { camera, renderer, scene } from './engine.js';
 import { BATCHED } from './batch.js';
 
 let tmpBox, tmpV, tmpQ;
 let bounds; /* WeakMap : objet → { lx, ly, lz (centre en repère local), r (rayon), s (échelle) } */
 let refreshI = 0;
 let hidden = [];
+let nowT = 0,
+  sweepD = 170,
+  sweepOn = false;
 
 let tmpM, tmpP;
 function expandInstances(c) {
@@ -48,7 +51,8 @@ function measure(o) {
   const r = tmpBox.getSize(tmpBox.min).length() / 2;
   const s = Math.max(o.scale.x, o.scale.y, o.scale.z) || 1;
   tmpV.sub(o.position).applyQuaternion(tmpQ.copy(o.quaternion).invert()).divideScalar(s);
-  bounds.set(o, { lx: tmpV.x, ly: tmpV.y, lz: tmpV.z, r: r / s, s });
+  const t = bounds.get(o)?.t; /* dernière fois vu proche (gpuSweep) : gardé d'une mesure à l'autre */
+  bounds.set(o, { lx: tmpV.x, ly: tmpV.y, lz: tmpV.z, r: r / s, s, t });
 }
 
 function hideFar(cam, dist, xMax, minR) {
@@ -84,6 +88,7 @@ function hideFar(cam, dist, xMax, minR) {
       .add(o.position);
     const r = b.r * s,
       d = tmpV.distanceTo(cp) - r;
+    if (sweepOn && d < dist + SWEEP_MARGIN && r >= minR) b.t = nowT;
     /* petits objets (r < 2 m) : quelques pixels à plus de 60 % de la distance du brouillard */
     /* intérieurs (construits à x ≥ 1000) : jamais dessinés quand on est dehors (visibles d'avion sinon) */
     if (d > dist || (r < 2 && d > dist * 0.6) || tmpV.x - r > xMax || r < minR) {
@@ -116,6 +121,12 @@ function updateVisibleMatrices(force) {
    `minR` : masque aussi les objets plus petits que ce rayon (carte vue du ciel : invisibles à cette échelle). */
 export function renderNear(cam, dist, xMax = Infinity, minR = 0) {
   const D = dist ?? (scene.fog ? scene.fog.far : cam.far) + 4;
+  /* seul le rendu principal (écran, caméra du joueur) compte pour la libération GPU (gpuSweep) */
+  sweepOn = cam === camera && !renderer.getRenderTarget();
+  if (sweepOn) {
+    nowT = performance.now();
+    sweepD = D;
+  }
   hideFar(cam, D, xMax, minR);
   const upd = scene.updateMatrixWorld,
     sm = renderer.shadowMap,
@@ -130,6 +141,95 @@ export function renderNear(cam, dist, xMax = Infinity, minR = 0) {
     for (const o of hidden) o.visible = true;
     hidden = [];
   }
+  if (sweepOn) gpuSweep(); /* après le rendu : les objets masqués par hideFar sont redevenus visibles */
+}
+
+/* ---------- Libération de la mémoire GPU ----------
+   three garde sur le GPU tout ce qui a été dessiné une fois (après un tour : ~8 900 géométries, ~1 570 textures) ;
+   sur iPad/iPhone, cette mémoire fait recharger la page par Safari (« le jeu redémarre »).
+   On libère (dispose) géométries et textures des enfants de la scène loin du joueur depuis SWEEP_MS (30 s),
+   sauf si un objet proche s'en sert (attributs partagés des personnages, textures communes).
+   three les renvoie tout seul au GPU quand ils redeviennent visibles (petit délai à l'arrivée, accepté par Jul).
+   Le tour de la scène est réparti sur plusieurs images (SWEEP_STEP enfants par image). */
+const SWEEP_MS = 30000,
+  SWEEP_MARGIN = 120 /* m au-delà du brouillard : encore « proche » */,
+  SWEEP_STEP = 150;
+let sw = null;
+export const gpuStats = { geos: 0, tex: 0 };
+const gpuHeld = o => !!(o._listeners && o._listeners.dispose && o._listeners.dispose.length);
+/* ressources d'un mesh : géométrie (avec ses attributs, parfois partagés) et textures de ses matériaux */
+function meshRes(c, fn) {
+  fn(c.geometry, true);
+  if (c.material && !c.material.isShaderMaterial)
+    for (const m of [].concat(c.material))
+      for (const k in m) {
+        const t = m[k];
+        if (t && t.isTexture) fn(t, false);
+      }
+}
+/* proche = sphère englobante (repère du monde, matrice de la dernière image dessinée) à moins de sweepD + marge */
+function meshNear(c, cp) {
+  if (c.isInstancedMesh) return true; /* étendue inconnue de three (voir expandInstances) */
+  const g = c.geometry;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const bs = g.boundingSphere,
+    e = c.matrixWorld.elements,
+    sc = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+  tmpV.copy(bs.center).applyMatrix4(c.matrixWorld);
+  return tmpV.distanceTo(cp) - bs.radius * sc < sweepD + SWEEP_MARGIN;
+}
+function gpuSweep() {
+  if (!sw) sw = { i: 0, keep: new Set(), cand: new Set(), t: new WeakMap() };
+  const ch = scene.children,
+    n = ch.length,
+    cp = camera.position;
+  const visit = c => {
+    if (!c.geometry || !c.isMesh) return;
+    let near = meshNear(c, cp);
+    if (near) sw.t.set(c, nowT);
+    else {
+      const t = sw.t.get(c);
+      if (t === undefined) sw.t.set(c, nowT); /* jamais vu proche : on attend quand même SWEEP_MS */
+      near = t === undefined || nowT - t < SWEEP_MS;
+    }
+    if (near)
+      meshRes(c, (r, isG) => {
+        sw.keep.add(r);
+        if (isG) {
+          if (r.index) sw.keep.add(r.index);
+          for (const a in r.attributes) sw.keep.add(r.attributes[a]);
+        }
+      });
+    else
+      meshRes(c, r => {
+        if (gpuHeld(r)) sw.cand.add(r);
+      });
+  };
+  for (let k = 0; k < SWEEP_STEP && sw.i < n; k++, sw.i++) {
+    const o = ch[sw.i];
+    if (o.layers.mask === BATCHED && !o.children.length) continue;
+    o.traverse(visit);
+  }
+  if (sw.i < n) return;
+  /* tour complet : on libère ce qui n'est utilisé par rien de proche */
+  for (const r of sw.cand) {
+    if (sw.keep.has(r)) continue;
+    if (r.isTexture) {
+      if (r.isRenderTargetTexture || r.isVideoTexture || r.isCubeTexture || !r.image || !r.version) continue;
+      r.dispose();
+      gpuStats.tex++;
+    } else {
+      if (r.index && sw.keep.has(r.index)) continue;
+      let shared = false;
+      for (const a in r.attributes) if (sw.keep.has(r.attributes[a])) shared = true;
+      if (shared) continue;
+      r.dispose();
+      gpuStats.geos++;
+    }
+  }
+  sw.i = 0;
+  sw.keep.clear();
+  sw.cand.clear();
 }
 
 /* ---------- Lampes d'intérieur ----------

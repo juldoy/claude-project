@@ -248,6 +248,10 @@ Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pix
   « Copier » donne un rapport à coller. Le smoke échoue si les géométries dépassent `GEO_BUDGET_MB` (tests/harness.mjs).
 - **Personnages** (`partsMesh`) : position/normale/index sont PARTAGÉS entre personnages aux mêmes pièces
   (25 déc. 2026 : 774 → 91 Mo). Ne jamais les modifier ; seule la couleur (Uint8, `recolor`) est propre à chacun.
+- **Libération GPU** (`gpuSweep` dans core/perf.js) : géométries et textures des meshes loin du joueur depuis 30 s sont
+  libérées (`dispose`), three les renvoie au GPU au retour. Ne pas garder de référence GPU ailleurs (WebGLRenderTarget,
+  ShaderMaterial : jamais libérés par le balayage). Objet retiré de la scène : libérer soi-même ce qui lui est propre
+  (ex. `skeleton.dispose()` dans `undressBody`).
 
 ## Standards de code (à respecter)
 
