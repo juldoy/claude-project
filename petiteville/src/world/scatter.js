@@ -61,22 +61,19 @@ function scatterCash() {
   }
 }
 
-/* passants qui marchent en ligne droite (aller-retour), au niveau du sol */
+/* passants qui marchent en ligne droite (aller-retour), au niveau du sol ; moins sur les longues routes (Jul, 25 déc. 2026) */
 function scatterWalkers() {
   let k = 0;
   for (const [alongX, fix, c, lim] of [
     [true, 5.5, -160, 70], // route de campagne, devant Fantasia
     [true, -6, -290, 50], // devant le parc aquatique
-    [true, 5.5, -470, 60], // vers la ferme
     [false, 6.5, -245, 80], // route de l'aéroport
-    [false, -6.5, -230, 60],
     [true, -347.5, 0, 28], // devant l'aérogare
     [true, -97.3, -27, 15], // zone industrielle
     [false, 10, -125, 25],
     [true, -55, 235, 35], // place de l'aréna
     [true, -64, 240, 45],
     [true, 7.5, 125, 30], // stationnement du centre commercial
-    [true, 5.5, 130, 40], // route de l'est
   ]) {
     const g = someone(k + 3),
       p = c + (((k * 37) % 100) / 100 - 0.5) * lim,
