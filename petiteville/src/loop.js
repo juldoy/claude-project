@@ -1,3 +1,4 @@
+import { perfFrame } from './ui/perfHud.js';
 import { BAK } from './places/bakery.js';
 import * as THREE from 'three';
 import { PV } from './core/state.js';
@@ -1146,6 +1147,7 @@ export function update(dt) {
 }
 export function loop() {
   requestAnimationFrame(loop);
+  const t0 = performance.now();
   let dt = Math.min(clock.getDelta(), 0.05);
   if (performance.now() < hitStop) dt *= 0.08;
   /* jeu d'arcade plein écran : la ville est en pause (et n'est pas redessinée) */
@@ -1158,6 +1160,7 @@ export function loop() {
   updateBody(PV.player);
   updateNpcBodies(PEOPLE, camera.position);
   renderNear(camera, undefined, PV.inside < 0 ? 900 : Infinity);
+  perfFrame(t0);
 }
 export function start(d) {
   buildCity();

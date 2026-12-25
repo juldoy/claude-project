@@ -1,0 +1,111 @@
+/* ---------- Compteur de performance (caché) ----------
+   Visible seulement avec `?perf` dans l'adresse (ex. https://juldoy.github.io/claude-project/petiteville/?perf).
+   Affiche images/s, temps de calcul par image, saccades, dessins, triangles, mémoire GPU (nombre de géométries et
+   textures envoyées), résolution. Le bouton « Copier » met un rapport texte dans le presse-papiers (à coller à Claude).
+   Sans `?perf`, rien n'est créé et `perfFrame` sort tout de suite. */
+import { renderer, scene } from '../core/engine.js';
+import { PV } from '../core/state.js';
+
+export let PERF = null;
+
+/* mémoire des géométries de la scène (Mo, tampons comptés une fois) : coûteux, calculé toutes les 5 s */
+function geoMB() {
+  const seen = new Set();
+  let n = 0;
+  scene.traverse(o => {
+    const g = o.geometry;
+    if (!g || !g.attributes) return;
+    for (const k in g.attributes) {
+      const a = g.attributes[k].array;
+      if (a && !seen.has(a.buffer)) {
+        seen.add(a.buffer);
+        n += a.byteLength;
+      }
+    }
+    const ix = g.index && g.index.array;
+    if (ix && !seen.has(ix.buffer)) {
+      seen.add(ix.buffer);
+      n += ix.byteLength;
+    }
+  });
+  return Math.round(n / 1e6);
+}
+
+function report() {
+  const P = PERF,
+    i = renderer.info,
+    p = PV.player ? PV.player.position : { x: 0, z: 0 },
+    mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) + ' Mo' : 'n/d';
+  return [
+    'Petiteville ?perf — ' + new Date().toLocaleString('fr-CA'),
+    'Appareil : ' + navigator.userAgent,
+    `Écran : ${innerWidth}×${innerHeight} css, dpr ${devicePixelRatio}, rendu ×${renderer.getPixelRatio().toFixed(2)}`,
+    `Images/s : ${P.fps} (pire seconde ${P.fpsMin}) · calcul ${P.ms} ms/image · saccades > 50 ms : ${P.hitches}`,
+    `Dessins : ${P.calls} · triangles : ${Math.round(P.tris / 1000)} k`,
+    `GPU : ${i.memory.geometries} géométries, ${i.memory.textures} textures, ${i.programs.length} shaders`,
+    `Géométries en mémoire : ${P.geo} Mo · tas JS : ${mem}`,
+    `Lieu : ${document.getElementById('place')?.textContent || '?'} (x ${Math.round(p.x)}, z ${Math.round(p.z)}) · intérieur ${PV.inside}`,
+    `Partie : ${Math.round((performance.now() - P.t0) / 1000)} s`,
+  ].join('\n');
+}
+
+/* appelé à la fin de chaque image de la boucle ; t0 = performance.now() au début de l'image */
+export function perfFrame(t0) {
+  const P = PERF;
+  if (!P) return;
+  const now = performance.now(),
+    work = now - t0,
+    gap = now - P.last;
+  P.last = now;
+  P.calls = renderer.info.render.calls;
+  P.tris = renderer.info.render.triangles;
+  P.n++;
+  P.work += work;
+  if (gap > 50 && gap < 2000) P.hitches++;
+  if (now - P.sec < 1000) return;
+  const fps = Math.round((P.n * 1000) / (now - P.sec));
+  P.hist.push(fps);
+  if (P.hist.length > 10) P.hist.shift();
+  P.fps = fps;
+  P.fpsMin = Math.min(...P.hist);
+  P.ms = (P.work / P.n).toFixed(1);
+  P.n = 0;
+  P.work = 0;
+  P.sec = now;
+  if (now - P.geoT > 5000) {
+    P.geoT = now;
+    P.geo = geoMB();
+  }
+  const i = renderer.info;
+  P.txt.textContent =
+    `${P.fps} i/s (min ${P.fpsMin}) · ${P.ms} ms\n` +
+    `${P.calls} dessins · ${Math.round(P.tris / 1000)} k tri\n` +
+    `GPU ${i.memory.geometries} géo · ${i.memory.textures} tex\n` +
+    `géo ${P.geo} Mo · ×${renderer.getPixelRatio().toFixed(2)} · sacc. ${P.hitches}`;
+}
+
+export function init() {
+  if (!/[?&]perf\b/.test(location.search)) return;
+  const box = document.createElement('div');
+  box.style.cssText =
+    'position:fixed;left:4px;top:calc(env(safe-area-inset-top) + 64px);z-index:99;background:rgba(0,0,0,.6);color:#9f9;' +
+    'font:11px/1.3 ui-monospace,monospace;padding:4px 6px;border-radius:6px;white-space:pre;pointer-events:auto';
+  const txt = document.createElement('div');
+  txt.textContent = 'perf…';
+  const btn = document.createElement('button');
+  btn.textContent = 'Copier';
+  btn.style.cssText = 'margin-top:3px;font:11px sans-serif;padding:2px 8px;border-radius:4px;border:0';
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const r = report();
+    const done = () => (btn.textContent = 'Copié!');
+    if (navigator.clipboard) navigator.clipboard.writeText(r).then(done, () => prompt('Rapport :', r));
+    else prompt('Rapport :', r);
+    setTimeout(() => (btn.textContent = 'Copier'), 1500);
+  });
+  box.append(txt, btn);
+  document.body.append(box);
+  const now = performance.now();
+  PERF = { txt, n: 0, work: 0, sec: now, last: now, t0: now, hist: [], fps: 0, fpsMin: 0, ms: 0 };
+  Object.assign(PERF, { calls: 0, tris: 0, hitches: 0, geo: 0, geoT: 0 });
+}
