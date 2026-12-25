@@ -88,7 +88,7 @@ export function init() {
   if (!/[?&]perf\b/.test(location.search)) return;
   const box = document.createElement('div');
   box.style.cssText =
-    'position:fixed;left:4px;top:calc(env(safe-area-inset-top) + 64px);z-index:99;background:rgba(0,0,0,.6);color:#9f9;' +
+    'position:fixed;left:4px;top:calc(env(safe-area-inset-top) + 100px);z-index:99;background:rgba(0,0,0,.6);color:#9f9;' +
     'font:11px/1.3 ui-monospace,monospace;padding:4px 6px;border-radius:6px;white-space:pre;pointer-events:auto';
   const txt = document.createElement('div');
   txt.textContent = 'perf…';
@@ -107,5 +107,5 @@ export function init() {
   document.body.append(box);
   const now = performance.now();
   PERF = { txt, n: 0, work: 0, sec: now, last: now, t0: now, hist: [], fps: 0, fpsMin: 0, ms: 0 };
-  Object.assign(PERF, { calls: 0, tris: 0, hitches: 0, geo: 0, geoT: 0 });
+  Object.assign(PERF, { calls: 0, tris: 0, hitches: 0, geo: 0, geoT: -1e9 });
 }

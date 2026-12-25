@@ -244,6 +244,10 @@ Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pix
   pas de `scene.traverse`, `getObjectByName` ni allocation (`new Vector3`) à chaque image.
 - **Mesurer** : scripts de profil headless (renderer.info, nombre d'appels principal/ombres, profil CPU CDP) ;
   comparer les captures avant/après (les regroupements doivent donner une image identique).
+- **Compteur `?perf`** (`ui/perfHud.js`) : ajouter `?perf` à l'adresse affiche fps, dessins, GPU, Mo de géométries ;
+  « Copier » donne un rapport à coller. Le smoke échoue si les géométries dépassent `GEO_BUDGET_MB` (tests/harness.mjs).
+- **Personnages** (`partsMesh`) : position/normale/index sont PARTAGÉS entre personnages aux mêmes pièces
+  (25 déc. 2026 : 774 → 91 Mo). Ne jamais les modifier ; seule la couleur (Uint8, `recolor`) est propre à chacun.
 
 ## Standards de code (à respecter)
 

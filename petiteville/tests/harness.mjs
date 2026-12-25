@@ -5,8 +5,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-// budget des géométries en mémoire au départ (Mo) : à baisser quand on allège (25 déc. 2026 : 813 Mo)
-export const GEO_BUDGET_MB = 900;
+// budget des géométries en mémoire au départ (Mo), vérifié par le smoke : à baisser quand on allège
+export const GEO_BUDGET_MB = 200; // 25 déc. 2026 : 91 Mo après le partage des pièces des personnages (813 Mo avant)
 
 export const INIT = () => {
   window.__PV_TEST = 1;
