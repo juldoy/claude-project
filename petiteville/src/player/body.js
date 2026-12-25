@@ -1057,6 +1057,10 @@ export function undressBody(p) {
     R.nipples = null;
   }
   p.remove(R.root);
+  /* texture des os (une par squelette) : jamais libérée avant (25 déc. 2026 : ~900 de plus sur le GPU en 3 min de jeu) */
+  const sks = new Set();
+  R.root.traverse(o => o.isSkinnedMesh && sks.add(o.skeleton));
+  sks.forEach(k => k.dispose());
   ud.legs.forEach(l => (l.children[0].visible = true));
   ud.arms.forEach((a, i) => {
     a.children[0].visible = true;
