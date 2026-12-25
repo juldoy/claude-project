@@ -252,6 +252,10 @@ Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pix
   libérées (`dispose`), three les renvoie au GPU au retour. Ne pas garder de référence GPU ailleurs (WebGLRenderTarget,
   ShaderMaterial : jamais libérés par le balayage). Objet retiré de la scène : libérer soi-même ce qui lui est propre
   (ex. `skeleton.dispose()` dans `undressBody`).
+- **Ombres** : recalculées 1 image sur 2 par `renderNear` (et dès que le soleil, recentré par pas de 2 m dans loop.js,
+  change de place). Ne pas remettre `shadowMap.autoUpdate`/`needsUpdate` ailleurs sans tenir compte de ça.
+- **InstancedMesh** : `measure` (perf.js) ne prend que l'étendue des instances ; garder les foules instanciées légères
+  (têtes de spectateurs : sphère 6×5 = 48 triangles).
 
 ## Standards de code (à respecter)
 

@@ -403,7 +403,11 @@ export function buildStadium() {
     );
     const n = fans.length;
     const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.62, 0.3), M(0xffffff, 0.8), n);
-    const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 8, 6), M(0xffffff, 0.7), n);
+    const head = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.15, 6, 5),
+      M(0xffffff, 0.7),
+      n,
+    ); /* 48 triangles (80 avant) : des milliers de têtes */
     const shirts = [0x0e6e74, 0xffffff, 0x0e6e74, 0xe53935, 0xfdd835, 0x1e88e5, 0x212121, 0x7b1e2b, 0x43a047, 0xff7043];
     const col = new THREE.Color(),
       data = new Float32Array(n * 5);

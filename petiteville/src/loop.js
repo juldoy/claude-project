@@ -1141,8 +1141,11 @@ export function update(dt) {
     camera.rotation.z += Math.sin(PV.t * 1.4) * 0.07 * k;
     camera.position.y += Math.sin(PV.t * 0.9) * 0.15 * k;
   }
-  sun.position.set(tx + 30, 50, tz + 20);
-  sun.target.position.set(tx, 0, tz);
+  /* soleil recentré par pas de 2 m (ombres stables, et perf.js ne recalcule les ombres qu'1 image sur 2 entre deux pas) */
+  const sx = Math.round(tx / 2) * 2,
+    sz = Math.round(tz / 2) * 2;
+  sun.position.set(sx + 30, 50, sz + 20);
+  sun.target.position.set(sx, 0, sz);
   sun.target.updateMatrixWorld();
 }
 export function loop() {
