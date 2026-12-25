@@ -633,7 +633,9 @@ export function buildCity() {
   ];
   cpos.forEach(([x, z]) => addCoin(x, z, -1));
   const shirts = [0x3b6ea5, 0x8e5aa8, 0x2f8f7a, 0xd2793a, 0xd9b43c, 0xb83b4a];
+  /* centre-ville un peu moins peuplé (Jul, 25 déc. 2026 : mémoire et fluidité) : 7 + 11 passants au lieu de 10 + 14 */
   for (let i = 0; i < 10; i++) {
+    if (i && i % 3 === 0) continue;
     const g = person(
       shirts[i % 6],
       [0x2c3e50, 0x5d4a3a, 0x8a2a4a, 0x2a4d7a][i % 4],
@@ -654,6 +656,7 @@ export function buildCity() {
     });
   }
   for (let i = 0; i < 14; i++) {
+    if (i % 4 === 3) continue;
     const fem = i % 2 === 1,
       g = person(
         [0xe53935, 0x43a047, 0xfdd835, 0x1e88e5, 0x8e24aa, 0xff7043, 0x00897b, 0xf06292][i % 8],
