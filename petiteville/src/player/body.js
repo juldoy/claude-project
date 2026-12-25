@@ -1099,7 +1099,13 @@ export function updateNpcBodies(people, cam) {
   if (!BODY.ml) return;
   const me = PV.player;
   if (++NPC.tick % 2 === 0) {
-    const d2 = g => g.getWorldPosition(TMPV).distanceToSquared(cam);
+    /* position du monde de l'image précédente (sans remonter les parents : getWorldPosition × ~1 000 personnages
+       coûtait ~1 ms/image) ; personnage enfant direct de la scène : sa position */
+    const d2 = g =>
+      (g.parent && g.parent.isScene
+        ? TMPV.copy(g.position)
+        : TMPV.setFromMatrixPosition(g.matrixWorld)
+      ).distanceToSquared(cam);
     /* sortants : loin, cachés ou retirés */
     for (const g of NPC.on)
       if (!shown(g) || d2(g) > (g.userData.npcFarOk ? NPC_FAR + 10 : NPC_OUT) ** 2) {

@@ -8,14 +8,17 @@ import { camera, renderer, scene } from './engine.js';
 import { BATCHED } from './batch.js';
 
 let tmpBox, tmpV, tmpQ;
-let bounds; /* WeakMap : objet → { lx, ly, lz (centre en repère local), r (rayon), s (échelle) } */
+/* bornes d'un enfant de la scène : o._pvB = { lx, ly, lz (centre en repère local), r (rayon), s (échelle), cache de hideFar }
+   (propriété directe : plus rapide qu'une WeakMap sur 12 600 enfants à chaque image) */
 let refreshI = 0;
 let hidden = [];
 let nowT = 0,
+  odo = 0 /* distance parcourue par la caméra principale (hideFar) */,
+  lastCam = null,
   sweepD = 170,
   sweepOn = false;
 
-let tmpM, tmpP;
+let tmpM, tmpP, tmpB2;
 function expandInstances(c) {
   if (!tmpM) {
     tmpM = new THREE.Matrix4();
@@ -37,22 +40,28 @@ function expandInstances(c) {
 
 /* boîte englobante d'un enfant de la scène, mémorisée en repère local (suit l'objet s'il bouge) */
 function measure(o) {
-  tmpBox.setFromObject(o);
-  /* three r149 ne connaît pas l'étendue d'un InstancedMesh (seulement sa géométrie, à l'origine) :
-     sans ça, les spectateurs instanciés de l'aréna et du stade étaient masqués (vus « à l'origine », loin) */
+  /* comme Box3.setFromObject, sauf pour les InstancedMesh : three r149 ne connaît que leur géométrie (à l'origine).
+     On prend l'étendue des instances SEULEMENT : avant, la boîte allait de l'origine aux spectateurs de l'aréna et
+     du stade (rayon ~150 m), donc ~3 700 spectateurs (437 k triangles) dessinés depuis le centre-ville. */
+  if (!tmpB2) tmpB2 = new THREE.Box3();
+  tmpBox.makeEmpty();
+  o.updateWorldMatrix(false, true);
   o.traverse(c => {
     if (c.isInstancedMesh) expandInstances(c);
+    else if (c.geometry) {
+      if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+      tmpBox.union(tmpB2.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld));
+    }
   });
   if (tmpBox.isEmpty()) {
-    bounds.delete(o); /* lumière, groupe vide : jamais masqué */
+    o._pvB = null; /* lumière, groupe vide : jamais masqué */
     return;
   }
   tmpBox.getCenter(tmpV);
   const r = tmpBox.getSize(tmpBox.min).length() / 2;
   const s = Math.max(o.scale.x, o.scale.y, o.scale.z) || 1;
   tmpV.sub(o.position).applyQuaternion(tmpQ.copy(o.quaternion).invert()).divideScalar(s);
-  const t = bounds.get(o)?.t; /* dernière fois vu proche (gpuSweep) : gardé d'une mesure à l'autre */
-  bounds.set(o, { lx: tmpV.x, ly: tmpV.y, lz: tmpV.z, r: r / s, s, t });
+  o._pvB = { lx: tmpV.x, ly: tmpV.y, lz: tmpV.z, r: r / s, s };
 }
 
 function hideFar(cam, dist, xMax, minR) {
@@ -60,7 +69,6 @@ function hideFar(cam, dist, xMax, minR) {
     tmpBox = new THREE.Box3();
     tmpV = new THREE.Vector3();
     tmpQ = new THREE.Quaternion();
-    bounds = new WeakMap();
   }
   const ch = scene.children,
     n = ch.length;
@@ -75,25 +83,62 @@ function hideFar(cam, dist, xMax, minR) {
     const o = ch[i];
     /* original regroupé (calque 31, sans enfants) : jamais dessiné, rien à mesurer */
     if (!o.visible || (o.layers.mask === BATCHED && !o.children.length)) continue;
-    let b = bounds.get(o);
+    let b = o._pvB;
     if (b === undefined) {
       measure(o);
-      b = bounds.get(o);
-      if (!b) continue;
+      b = o._pvB;
+    }
+    if (!b) continue;
+    const P = o.position;
+    /* rendu principal : décision de l'image précédente réutilisée tant que l'objet n'a pas bougé et que la caméra
+       n'a pas parcouru plus que la marge qui le séparait du seuil (12 600 enfants : ~1,5 ms/image gagnée) */
+    if (
+      sweepOn &&
+      b.odo !== undefined &&
+      odo - b.odo < b.slack &&
+      b.D === dist &&
+      b.xm === xMax &&
+      b.mr === minR &&
+      b.px === P.x &&
+      b.py === P.y &&
+      b.pz === P.z &&
+      b.qy === o.quaternion.y &&
+      b.qw === o.quaternion.w &&
+      b.sx === o.scale.x
+    ) {
+      if (b.hide) {
+        o.visible = false;
+        hidden.push(o);
+      }
+      continue;
     }
     const s = Math.max(o.scale.x, o.scale.y, o.scale.z) || 1;
     tmpV
       .set(b.lx * s, b.ly * s, b.lz * s)
       .applyQuaternion(o.quaternion)
-      .add(o.position);
+      .add(P);
     const r = b.r * s,
       d = tmpV.distanceTo(cp) - r;
-    if (sweepOn && d < dist + SWEEP_MARGIN && r >= minR) b.t = nowT;
     /* petits objets (r < 2 m) : quelques pixels à plus de 60 % de la distance du brouillard */
     /* intérieurs (construits à x ≥ 1000) : jamais dessinés quand on est dehors (visibles d'avion sinon) */
-    if (d > dist || (r < 2 && d > dist * 0.6) || tmpV.x - r > xMax || r < minR) {
+    const hide = d > dist || (r < 2 && d > dist * 0.6) || tmpV.x - r > xMax || r < minR;
+    if (hide) {
       o.visible = false;
       hidden.push(o);
+    }
+    if (sweepOn) {
+      b.odo = odo;
+      b.slack = Math.min(Math.abs(d - dist), r < 2 ? Math.abs(d - dist * 0.6) : Infinity) - 1;
+      b.hide = hide;
+      b.D = dist;
+      b.xm = xMax;
+      b.mr = minR;
+      b.px = P.x;
+      b.py = P.y;
+      b.pz = P.z;
+      b.qy = o.quaternion.y;
+      b.qw = o.quaternion.w;
+      b.sx = o.scale.x;
     }
   }
 }
@@ -126,6 +171,9 @@ export function renderNear(cam, dist, xMax = Infinity, minR = 0) {
   if (sweepOn) {
     nowT = performance.now();
     sweepD = D;
+    if (!lastCam) lastCam = cam.position.clone();
+    odo += lastCam.distanceTo(cam.position);
+    lastCam.copy(cam.position);
   }
   hideFar(cam, D, xMax, minR);
   const upd = scene.updateMatrixWorld,
@@ -150,10 +198,10 @@ export function renderNear(cam, dist, xMax = Infinity, minR = 0) {
    On libère (dispose) géométries et textures des enfants de la scène loin du joueur depuis SWEEP_MS (30 s),
    sauf si un objet proche s'en sert (attributs partagés des personnages, textures communes).
    three les renvoie tout seul au GPU quand ils redeviennent visibles (petit délai à l'arrivée, accepté par Jul).
-   Le tour de la scène est réparti sur plusieurs images (SWEEP_STEP enfants par image). */
+   Le tour de la scène est réparti sur plusieurs images (SWEEP_STEP enfants par image, tour complet en ~4 s). */
 const SWEEP_MS = 30000,
   SWEEP_MARGIN = 120 /* m au-delà du brouillard : encore « proche » */,
-  SWEEP_STEP = 150;
+  SWEEP_STEP = 60;
 let sw = null;
 export const gpuStats = { geos: 0, tex: 0 };
 const gpuHeld = o => !!(o._listeners && o._listeners.dispose && o._listeners.dispose.length);
