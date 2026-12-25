@@ -25,34 +25,80 @@ export const mx = (x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) =>
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
     new THREE.Vector3(sx, sy, sz),
   );
-export function partsMesh(parts) {
-  let n = 0;
-  const qs = parts.map(p => {
-    const q = (p.g.index ? p.g.toNonIndexed() : p.g.clone()).applyMatrix4(p.m);
-    n += q.attributes.position.count;
-    return q;
-  });
-  const pos = new Float32Array(n * 3),
-    nor = new Float32Array(n * 3),
-    col = new Float32Array(n * 3),
-    ranges = [];
-  let o = 0;
-  parts.forEach((p, i) => {
-    const q = qs[i],
-      P = q.attributes.position,
+/* Pièces d'un personnage fusionnées en un seul mesh. Mémoire (25 déc. 2026, 780 Mo pour ~970 personnages) :
+   géométrie indexée ; position/normale/index PARTAGÉS entre personnages aux mêmes pièces (même géométrie + même
+   matrice) → ne jamais modifier ces attributs ; seule la couleur (Uint8 normalisé, `recolor`) est propre à chacun. */
+let SHARED = null;
+function sharedParts(parts) {
+  if (!SHARED) SHARED = new Map();
+  const key = parts.map(p => p.g.uuid + ':' + p.m.elements.join(',')).join('|');
+  let sh = SHARED.get(key);
+  if (sh) return sh;
+  const qs = parts.map(p => p.g.clone().applyMatrix4(p.m));
+  let nv = 0,
+    ni = 0;
+  for (const q of qs) {
+    nv += q.attributes.position.count;
+    ni += q.index ? q.index.count : q.attributes.position.count;
+  }
+  const pos = new Float32Array(nv * 3),
+    nor = new Float32Array(nv * 3),
+    idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni),
+    spans = [];
+  let o = 0,
+    oi = 0;
+  for (const q of qs) {
+    const P = q.attributes.position,
       N = q.attributes.normal,
-      c = new THREE.Color(p.c);
+      I = q.index;
     pos.set(P.array, o * 3);
     nor.set(N.array, o * 3);
-    for (let k = 0; k < P.count; k++) col.set([c.r, c.g, c.b], (o + k) * 3);
-    ranges.push({ role: p.role, s: o, n: P.count });
+    if (I) for (let k = 0; k < I.count; k++) idx[oi + k] = I.getX(k) + o;
+    else for (let k = 0; k < P.count; k++) idx[oi + k] = k + o;
+    oi += I ? I.count : P.count;
+    spans.push([o, P.count]);
     o += P.count;
+    q.dispose();
+  }
+  sh = {
+    pos: new THREE.BufferAttribute(pos, 3),
+    nor: new THREE.BufferAttribute(nor, 3),
+    idx: new THREE.BufferAttribute(idx, 1),
+    spans,
+    nv,
+    box: null,
+    sphere: null,
+  };
+  SHARED.set(key, sh);
+  return sh;
+}
+export function partsMesh(parts) {
+  const sh = sharedParts(parts),
+    col = new Uint8Array(sh.nv * 3),
+    ranges = [];
+  parts.forEach((p, i) => {
+    const [s, n] = sh.spans[i],
+      c = new THREE.Color(p.c),
+      r = Math.round(c.r * 255),
+      gg = Math.round(c.g * 255),
+      b = Math.round(c.b * 255);
+    for (let k = s; k < s + n; k++) col.set([r, gg, b], k * 3);
+    ranges.push({ role: p.role, s, n });
   });
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(sh.idx);
+  g.setAttribute('position', sh.pos);
+  g.setAttribute('normal', sh.nor);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
   g.userData.ranges = ranges;
+  if (!sh.box) {
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    sh.box = g.boundingBox;
+    sh.sphere = g.boundingSphere;
+  }
+  g.boundingBox = sh.box.clone();
+  g.boundingSphere = sh.sphere.clone();
   const m = new THREE.Mesh(g, PM);
   m.castShadow = true;
   return m;
