@@ -434,7 +434,11 @@ export function buildArena() {
     );
     const n = fans.length;
     const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.6, 0.3), M(0xffffff, 0.8), n);
-    const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 8, 6), M(0xffffff, 0.7), n);
+    const head = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.15, 6, 5),
+      M(0xffffff, 0.7),
+      n,
+    ); /* 48 triangles (80 avant) : des milliers de têtes */
     const shirts = [0xec407a, 0xffffff, 0x7e57c2, 0x212121, 0x26c6da, 0xfdd835, 0xf48fb1, 0x1e88e5, 0xff7043, 0x43a047];
     const col = new THREE.Color(),
       data = new Float32Array(n * 5);
@@ -467,7 +471,11 @@ export function buildArena() {
     const n = pts.length,
       nr = pts.filter(p => p[2] < 0.4).length;
     const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.75, 0.28), M(0xffffff, 0.8), n);
-    const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 8, 6), M(0xffffff, 0.7), n);
+    const head = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.15, 6, 5),
+      M(0xffffff, 0.7),
+      n,
+    ); /* 48 triangles (80 avant) : des milliers de têtes */
     const arms = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.62, 0.09), M(0xffffff, 0.7), nr * 2);
     const sticks = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.05, 0.3, 0.05),

@@ -4,7 +4,7 @@
    On masque, le temps d'un rendu, les enfants directs de la scène entièrement au-delà du brouillard
    (et on saute leurs matrices). Rien ne change pour la logique du jeu : `visible` est remis tout de suite. */
 import * as THREE from 'three';
-import { camera, renderer, scene } from './engine.js';
+import { camera, renderer, scene, sun } from './engine.js';
 import { BATCHED } from './batch.js';
 
 let tmpBox, tmpV, tmpQ;
@@ -19,6 +19,9 @@ let nowT = 0,
   sweepOn = false;
 
 let tmpM, tmpP, tmpB2;
+let shF = 0,
+  shX,
+  shZ;
 function expandInstances(c) {
   if (!tmpM) {
     tmpM = new THREE.Matrix4();
@@ -180,10 +183,26 @@ export function renderNear(cam, dist, xMax = Infinity, minR = 0) {
     sm = renderer.shadowMap,
     au = sm.autoUpdate;
   scene.updateMatrixWorld = updateVisibleMatrices;
-  if (renderer.getRenderTarget()) sm.autoUpdate = false;
+  const nu = sm.needsUpdate;
+  if (renderer.getRenderTarget()) {
+    sm.autoUpdate = false;
+    sm.needsUpdate = false;
+  } else if (sweepOn && au) {
+    /* ombres recalculées 1 image sur 2 (passe d'ombres : ~270 dessins), et tout de suite quand le soleil se recentre
+       (il suit le joueur par pas de 2 m, voir loop.js) : un objet qui bouge a son ombre au plus 1 image en retard */
+    const tp = sun.target.position,
+      moved = tp.x !== shX || tp.z !== shZ;
+    sm.autoUpdate = false;
+    sm.needsUpdate = moved || (++shF & 1) === 0;
+    if (sm.needsUpdate) {
+      shX = tp.x;
+      shZ = tp.z;
+    }
+  }
   try {
     renderer.render(scene, cam);
   } finally {
+    if (renderer.getRenderTarget()) sm.needsUpdate = nu;
     sm.autoUpdate = au;
     scene.updateMatrixWorld = upd;
     for (const o of hidden) o.visible = true;
