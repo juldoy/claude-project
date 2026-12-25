@@ -18,7 +18,7 @@ let nowT = 0,
   sweepD = 170,
   sweepOn = false;
 
-let tmpM, tmpP;
+let tmpM, tmpP, tmpB2;
 function expandInstances(c) {
   if (!tmpM) {
     tmpM = new THREE.Matrix4();
@@ -40,11 +40,18 @@ function expandInstances(c) {
 
 /* boîte englobante d'un enfant de la scène, mémorisée en repère local (suit l'objet s'il bouge) */
 function measure(o) {
-  tmpBox.setFromObject(o);
-  /* three r149 ne connaît pas l'étendue d'un InstancedMesh (seulement sa géométrie, à l'origine) :
-     sans ça, les spectateurs instanciés de l'aréna et du stade étaient masqués (vus « à l'origine », loin) */
+  /* comme Box3.setFromObject, sauf pour les InstancedMesh : three r149 ne connaît que leur géométrie (à l'origine).
+     On prend l'étendue des instances SEULEMENT : avant, la boîte allait de l'origine aux spectateurs de l'aréna et
+     du stade (rayon ~150 m), donc ~3 700 spectateurs (437 k triangles) dessinés depuis le centre-ville. */
+  if (!tmpB2) tmpB2 = new THREE.Box3();
+  tmpBox.makeEmpty();
+  o.updateWorldMatrix(false, true);
   o.traverse(c => {
     if (c.isInstancedMesh) expandInstances(c);
+    else if (c.geometry) {
+      if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+      tmpBox.union(tmpB2.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld));
+    }
   });
   if (tmpBox.isEmpty()) {
     o._pvB = null; /* lumière, groupe vide : jamais masqué */
