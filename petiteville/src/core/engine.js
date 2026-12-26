@@ -42,7 +42,10 @@ export function init() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  /* tablette et téléphone (écran tactile ; l'iPad s'annonce « Macintosh », d'où maxTouchPoints) : ombres PCF simples,
+     moins de lectures par pixel que PCFSoft. iPad 9 à 29 images/s, moitié de l'image à attendre la carte graphique
+     (choix de Jul, 26 déc. 2026 : bords d'ombre un peu plus nets) */
+  renderer.shadowMap.type = navigator.maxTouchPoints > 1 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
   scene.fog = new THREE.Fog(SKY, 60, 170);
