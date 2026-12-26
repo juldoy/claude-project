@@ -1470,7 +1470,9 @@ export function updateArena(dt) {
   }
   ARENA.fanT -= dt;
   if (ARENA.fanT <= 0) {
-    ARENA.fanT = inA ? 0 : 0.1;
+    /* 30 fois/s dans l'aréna (avant : à chaque image) : ~10 000 matrices renvoyées au GPU à chaque fois,
+       coûteux sur iPhone (26 déc. 2026) ; mouvement en rythme toujours fluide à 30 i/s */
+    ARENA.fanT = inA ? 1 / 30 : 0.1;
     placeArenaFans(S.chorus ? 1 : 0, S.ph, S.pause);
   }
   if (!inA) return;

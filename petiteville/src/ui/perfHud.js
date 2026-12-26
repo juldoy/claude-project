@@ -42,6 +42,8 @@ function report() {
     'Appareil : ' + navigator.userAgent,
     `Écran : ${innerWidth}×${innerHeight} css, dpr ${devicePixelRatio}, rendu ×${renderer.getPixelRatio().toFixed(2)}`,
     `Images/s : ${P.fps} (pire seconde ${P.fpsMin}) · calcul ${P.ms} ms/image · saccades > 50 ms : ${P.hitches}`,
+    `Postes (ms/image, « rendu » = envoi des dessins + attente de la carte graphique) : ${P.parts}`,
+    `Image entière : ${P.fps ? (1000 / P.fps).toFixed(1) : '?'} ms · ombres ${renderer.shadowMap.enabled ? 'oui' : 'NON (test)'}`,
     `Dessins : ${P.calls} · triangles : ${Math.round(P.tris / 1000)} k`,
     `GPU : ${i.memory.geometries} géométries, ${i.memory.textures} textures, ${i.programs.length} shaders (libérés : ${gpuStats.geos} géo, ${gpuStats.tex} tex)`,
     `Géométries en mémoire : ${P.geo} Mo · tas JS : ${mem}`,
@@ -51,6 +53,17 @@ function report() {
 }
 
 /* appelé à la fin de chaque image de la boucle ; t0 = performance.now() au début de l'image */
+/* temps par poste (ms/image) : perfMark('nom') ajoute le temps écoulé depuis le repère précédent (loop.js) */
+export function perfMark(k) {
+  const P = PERF;
+  if (!P) return;
+  const now = performance.now();
+  P.mk[k] = (P.mk[k] || 0) + now - P.mt;
+  P.mt = now;
+}
+export function perfStart(t0) {
+  if (PERF) PERF.mt = t0;
+}
 export function perfFrame(t0) {
   const P = PERF;
   if (!P) return;
@@ -70,6 +83,10 @@ export function perfFrame(t0) {
   P.fps = fps;
   P.fpsMin = Math.min(...P.hist);
   P.ms = (P.work / P.n).toFixed(1);
+  P.parts = Object.entries(P.mk)
+    .map(([k, v]) => k + ' ' + (v / P.n).toFixed(1))
+    .join(' · ');
+  P.mk = {};
   P.n = 0;
   P.work = 0;
   P.sec = now;
@@ -82,7 +99,8 @@ export function perfFrame(t0) {
     `${P.fps} i/s (min ${P.fpsMin}) · ${P.ms} ms\n` +
     `${P.calls} dessins · ${Math.round(P.tris / 1000)} k tri\n` +
     `GPU ${i.memory.geometries} géo · ${i.memory.textures} tex\n` +
-    `géo ${P.geo} Mo · ×${renderer.getPixelRatio().toFixed(2)} · sacc. ${P.hitches}`;
+    `géo ${P.geo} Mo · ×${renderer.getPixelRatio().toFixed(2)} · sacc. ${P.hitches}\n` +
+    P.parts;
 }
 
 export function init() {
@@ -104,9 +122,21 @@ export function init() {
     else prompt('Rapport :', r);
     setTimeout(() => (btn.textContent = 'Copier'), 1500);
   });
-  box.append(txt, btn);
+  /* test : ombres coupées (pour voir si la carte graphique est le frein) ; recompile les matériaux (petite saccade) */
+  const sh = document.createElement('button');
+  sh.textContent = 'Ombres : oui';
+  sh.style.cssText = btn.style.cssText + ';margin-left:4px';
+  sh.addEventListener('click', e => {
+    e.stopPropagation();
+    renderer.shadowMap.enabled = !renderer.shadowMap.enabled;
+    scene.traverse(o => {
+      if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true;
+    });
+    sh.textContent = 'Ombres : ' + (renderer.shadowMap.enabled ? 'oui' : 'non');
+  });
+  box.append(txt, btn, sh);
   document.body.append(box);
   const now = performance.now();
   PERF = { txt, n: 0, work: 0, sec: now, last: now, t0: now, hist: [], fps: 0, fpsMin: 0, ms: 0 };
-  Object.assign(PERF, { calls: 0, tris: 0, hitches: 0, geo: 0, geoT: -1e9 });
+  Object.assign(PERF, { calls: 0, tris: 0, hitches: 0, geo: 0, geoT: -1e9, mk: {}, mt: now, parts: '' });
 }
