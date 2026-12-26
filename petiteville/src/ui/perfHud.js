@@ -3,7 +3,7 @@
    Affiche images/s, temps de calcul par image, saccades, dessins, triangles, mémoire GPU (nombre de géométries et
    textures envoyées), résolution. Le bouton « Copier » met un rapport texte dans le presse-papiers (à coller à Claude).
    Sans `?perf`, rien n'est créé et `perfFrame` sort tout de suite. */
-import { renderer, scene } from '../core/engine.js';
+import { renderer, scene, sun } from '../core/engine.js';
 import { gpuStats, testRes } from '../core/perf.js';
 import { PV } from '../core/state.js';
 
@@ -52,6 +52,53 @@ function report() {
   ].join('\n');
 }
 
+/* ---------- Test automatique (bouton « Test auto ») ----------
+   Le joueur reste immobile ~2 min : 4 réglages l'un après l'autre (normal, sans reflets, sans ombres, netteté ×0,75),
+   8 s pour se stabiliser puis 15 s de mesure chacun. Le rapport final compare les temps d'image. */
+let AUTO = null;
+const STEPS = [
+  ['normal', () => {}],
+  ['sans reflets', () => (scene.environment = null)],
+  ['sans ombres', () => (sun.castShadow = false)],
+  ['netteté ×0,75', () => testRes(0.75)],
+];
+function autoSet(k) {
+  const A = AUTO;
+  scene.environment = A.env;
+  sun.castShadow = true;
+  testRes(0);
+  STEPS[k][1]();
+  Object.assign(A, { k, t: performance.now(), n: 0, sum: 0, work: 0, worst: 0, calls: 0 });
+}
+function autoFrame(now, gap, work) {
+  const A = AUTO;
+  const el = now - A.t;
+  if (el < 8000) {
+    A.btn.textContent = `Test ${A.k + 1}/4…`;
+    return;
+  }
+  if (gap < 2000) {
+    A.n++;
+    A.sum += gap;
+    A.work += work;
+    A.worst = Math.max(A.worst, gap);
+    A.calls += renderer.info.render.calls;
+  }
+  if (el < 23000) return;
+  const ms = A.sum / A.n;
+  A.res.push(
+    `${STEPS[A.k][0]} : ${(1000 / ms).toFixed(0)} i/s · image ${ms.toFixed(1)} ms · calcul ${(A.work / A.n).toFixed(1)} ms · ` +
+      `pire ${A.worst.toFixed(0)} ms · ${Math.round(A.calls / A.n)} dessins`,
+  );
+  if (A.k + 1 < STEPS.length) return autoSet(A.k + 1);
+  autoSet(0);
+  const r = report() + '\nTest auto (8 s + 15 s par réglage, immobile) :\n' + A.res.join('\n');
+  A.btn.textContent = 'Copier le test';
+  A.btn.onclick = () =>
+    navigator.clipboard ? navigator.clipboard.writeText(r).catch(() => prompt('Rapport :', r)) : prompt('Rapport :', r);
+  AUTO = null;
+}
+
 /* appelé à la fin de chaque image de la boucle ; t0 = performance.now() au début de l'image */
 /* temps par poste (ms/image) : perfMark('nom') ajoute le temps écoulé depuis le repère précédent (loop.js) */
 export function perfMark(k) {
@@ -76,6 +123,7 @@ export function perfFrame(t0) {
   P.n++;
   P.work += work;
   if (gap > 50 && gap < 2000) P.hitches++;
+  if (AUTO) autoFrame(now, gap, work);
   if (now - P.sec < 1000) return;
   const fps = Math.round((P.n * 1000) / (now - P.sec));
   P.hist.push(fps);
@@ -154,7 +202,16 @@ export function init() {
     testRes(on ? 0.75 : 0);
     rs.textContent = 'Netteté : ' + (on ? '×0,75' : 'auto');
   });
-  box.append(txt, btn, sh, rf, rs);
+  const at = document.createElement('button');
+  at.textContent = 'Test auto';
+  at.style.cssText = sh.style.cssText;
+  at.addEventListener('click', e => {
+    e.stopPropagation();
+    if (AUTO || at.onclick) return;
+    AUTO = { btn: at, env: scene.environment, res: [] };
+    autoSet(0);
+  });
+  box.append(txt, btn, sh, rf, rs, document.createElement('br'), at);
   document.body.append(box);
   const now = performance.now();
   PERF = { txt, n: 0, work: 0, sec: now, last: now, t0: now, hist: [], fps: 0, fpsMin: 0, ms: 0 };
