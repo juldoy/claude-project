@@ -4,7 +4,7 @@
    textures envoyées), résolution. Le bouton « Copier » met un rapport texte dans le presse-papiers (à coller à Claude).
    Sans `?perf`, rien n'est créé et `perfFrame` sort tout de suite. */
 import { renderer, scene } from '../core/engine.js';
-import { gpuStats } from '../core/perf.js';
+import { gpuStats, testRes } from '../core/perf.js';
 import { PV } from '../core/state.js';
 
 export let PERF = null;
@@ -43,7 +43,7 @@ function report() {
     `Écran : ${innerWidth}×${innerHeight} css, dpr ${devicePixelRatio}, rendu ×${renderer.getPixelRatio().toFixed(2)}`,
     `Images/s : ${P.fps} (pire seconde ${P.fpsMin}) · calcul ${P.ms} ms/image · saccades > 50 ms : ${P.hitches}`,
     `Postes (ms/image, « rendu » = envoi des dessins + attente de la carte graphique) : ${P.parts}`,
-    `Image entière : ${P.fps ? (1000 / P.fps).toFixed(1) : '?'} ms · ombres ${renderer.shadowMap.enabled ? 'oui' : 'NON (test)'}`,
+    `Image entière : ${P.fps ? (1000 / P.fps).toFixed(1) : '?'} ms · ombres ${renderer.shadowMap.enabled ? 'oui' : 'NON (test)'} · reflets ${scene.environment ? 'oui' : 'NON (test)'}`,
     `Dessins : ${P.calls} · triangles : ${Math.round(P.tris / 1000)} k`,
     `GPU : ${i.memory.geometries} géométries, ${i.memory.textures} textures, ${i.programs.length} shaders (libérés : ${gpuStats.geos} géo, ${gpuStats.tex} tex)`,
     `Géométries en mémoire : ${P.geo} Mo · tas JS : ${mem}`,
@@ -134,7 +134,27 @@ export function init() {
     });
     sh.textContent = 'Ombres : ' + (renderer.shadowMap.enabled ? 'oui' : 'non');
   });
-  box.append(txt, btn, sh);
+  /* test : reflets du ciel coupés (scene.environment) ; three recompile seul, sans défaire les regroupements */
+  const rf = document.createElement('button');
+  let env = null;
+  rf.textContent = 'Reflets : oui';
+  rf.style.cssText = sh.style.cssText;
+  rf.addEventListener('click', e => {
+    e.stopPropagation();
+    [env, scene.environment] = [scene.environment, env];
+    rf.textContent = 'Reflets : ' + (scene.environment ? 'oui' : 'non');
+  });
+  /* test : netteté ×0,75 imposée (pour voir si le coût suit le nombre de pixels) */
+  const rs = document.createElement('button');
+  rs.textContent = 'Netteté : auto';
+  rs.style.cssText = sh.style.cssText;
+  rs.addEventListener('click', e => {
+    e.stopPropagation();
+    const on = rs.textContent.endsWith('auto');
+    testRes(on ? 0.75 : 0);
+    rs.textContent = 'Netteté : ' + (on ? '×0,75' : 'auto');
+  });
+  box.append(txt, btn, sh, rf, rs);
   document.body.append(box);
   const now = performance.now();
   PERF = { txt, n: 0, work: 0, sec: now, last: now, t0: now, hist: [], fps: 0, fpsMin: 0, ms: 0 };
