@@ -48,6 +48,12 @@ function report() {
     `GPU : ${i.memory.geometries} géométries, ${i.memory.textures} textures, ${i.programs.length} shaders (libérés : ${gpuStats.geos} géo, ${gpuStats.tex} tex)`,
     `Géométries en mémoire : ${P.geo} Mo · tas JS : ${mem}`,
     `Lieu : ${document.getElementById('place')?.textContent || '?'} (x ${Math.round(p.x)}, z ${Math.round(p.z)}) · intérieur ${PV.inside}`,
+    `Saccades, poste le plus long : ${
+      Object.entries(P.hc)
+        .map(([k, v]) => k + ' ' + v)
+        .join(' · ') || 'aucune'
+    }`,
+    `Pire saccade : ${P.worst.ms.toFixed(0)} ms (${P.worst.txt || '-'})`,
     `Partie : ${Math.round((performance.now() - P.t0) / 1000)} s`,
   ].join('\n');
 }
@@ -106,10 +112,14 @@ export function perfMark(k) {
   if (!P) return;
   const now = performance.now();
   P.mk[k] = (P.mk[k] || 0) + now - P.mt;
+  P.fk[k] = (P.fk[k] || 0) + now - P.mt;
   P.mt = now;
 }
 export function perfStart(t0) {
-  if (PERF) PERF.mt = t0;
+  if (PERF) {
+    PERF.mt = t0;
+    PERF.fk = {};
+  }
 }
 export function perfFrame(t0) {
   const P = PERF;
@@ -122,7 +132,16 @@ export function perfFrame(t0) {
   P.tris = renderer.info.render.triangles;
   P.n++;
   P.work += work;
-  if (gap > 50 && gap < 2000) P.hitches++;
+  if (gap > 50 && gap < 2000) {
+    P.hitches++;
+    /* saccade : où est passé le temps ? postes de cette image, et « hors boucle » = temps entre deux images
+       (attente de la carte graphique, ramasse-miettes, autre tâche du navigateur) */
+    const parts = Object.entries(P.fk);
+    parts.push(['hors boucle', Math.max(0, gap - work)]);
+    parts.sort((a, b) => b[1] - a[1]);
+    P.hc[parts[0][0]] = (P.hc[parts[0][0]] || 0) + 1;
+    if (gap > P.worst.ms) P.worst = { ms: gap, txt: parts.map(([k, v]) => k + ' ' + v.toFixed(0)).join(' · ') };
+  }
   if (AUTO) autoFrame(now, gap, work);
   if (now - P.sec < 1000) return;
   const fps = Math.round((P.n * 1000) / (now - P.sec));
@@ -215,5 +234,17 @@ export function init() {
   document.body.append(box);
   const now = performance.now();
   PERF = { txt, n: 0, work: 0, sec: now, last: now, t0: now, hist: [], fps: 0, fpsMin: 0, ms: 0 };
-  Object.assign(PERF, { calls: 0, tris: 0, hitches: 0, geo: 0, geoT: -1e9, mk: {}, mt: now, parts: '' });
+  Object.assign(PERF, {
+    calls: 0,
+    tris: 0,
+    hitches: 0,
+    geo: 0,
+    geoT: -1e9,
+    mk: {},
+    mt: now,
+    parts: '',
+    fk: {},
+    hc: {},
+    worst: { ms: 0, txt: '' },
+  });
 }
