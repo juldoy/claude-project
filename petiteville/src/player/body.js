@@ -1123,6 +1123,15 @@ export function updateNpcBodies(people, cam) {
       if (g === me || NPC.on.has(g) || g.userData.rig || !g.userData.look) continue;
       const d = d2(g),
         far = g.userData.npcFarOk;
+      /* corps procédural (PNJ non habillé) : ombre seulement à moins de 25 m. Au centre-ville, leurs pièces faisaient
+         ~220 dessins de la passe d'ombres (26 déc. 2026) pour des ombres de quelques pixels */
+      const sh = d < 625;
+      if (g.userData.psh !== sh) {
+        g.userData.psh = sh;
+        g.traverse(o => {
+          if (o.isMesh && o.geometry.userData.ranges) o.castShadow = sh;
+        });
+      }
       if (d < (far ? NPC_FAR : NPC_IN) ** 2 && shown(g)) cand.push([far ? d * 0.01 : d, g]); /* prioritaires */
     }
     cand.sort((a, b) => a[0] - b[0]);
@@ -1149,9 +1158,9 @@ export function updateNpcBodies(people, cam) {
       });
     }
     NPC.first = true;
-    for (const g of NPC.on) g.userData.npcFar = d2(g) > 400;
+    for (const g of NPC.on) g.userData.npcFar = d2(g) > 144;
   }
-  /* au-delà de 20 m : pose recopiée une image sur deux (moitié moins de calcul, invisible à cette distance) */
+  /* au-delà de 12 m (20 m avant le 26 déc. 2026) : pose recopiée une image sur deux (moitié moins de calcul) */
   for (const g of NPC.on) if (!g.userData.npcFar || NPC.tick & 1) updateBody(g);
 }
 
