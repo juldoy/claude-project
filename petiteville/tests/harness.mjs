@@ -7,6 +7,26 @@ const { chromium } = require('playwright');
 
 // budget des géométries en mémoire au départ (Mo), vérifié par le smoke : à baisser quand on allège
 export const GEO_BUDGET_MB = 200; // 25 déc. 2026 : 91 Mo après le partage des pièces des personnages (813 Mo avant)
+/* ---------- Budgets de performance (garde-fous contre les régressions, demandés par Jul le 26 déc. 2026) ----------
+   Vérifiés par le smoke (horloge virtuelle et hasard fixés : valeurs stables d'une exécution à l'autre) : vues des lieux
+   dans une page à part au départ du jeu (perfViews), mémoire GPU à la fin de la tournée des actions (run).
+   Dessins et triangles = passe principale + ombres, en vue du joueur à chaque lieu (max de 2 images : les ombres
+   sont recalculées 1 image sur 2). Marge ~25 % au-dessus des mesures du 26 déc. 2026 (entre parenthèses).
+   Dépasser un budget = la PR alourdit le jeu : alléger (voir « Performance » dans CLAUDE.md) ; ne relever un budget
+   que pour un ajout voulu, en le disant dans la PR. Après un allègement, baisser le budget. */
+export const PERF_VIEWS = {
+  'centre-ville': [-4, 1, 530, 600], // (422, 475 k)
+  zoo: [120, -85, 545, 875], // (435, 699 k)
+  plage: [-26, 52, 690, 680], // (549, 546 k)
+  aréna: [252, -100, 285, 640], // (225, 513 k)
+  stade: [250, -20, 365, 710], // (290, 566 k)
+}; // [x, z, budget dessins, budget triangles (k)]
+export const PERF_BUDGET = {
+  shaders: 70, // (58) programmes compilés au départ : une nouvelle lampe permanente ou un matériau exotique en ajoute
+  lamps: 0, // PointLight/SpotLight visibles au départ (chaque lampe coûte sur chaque pixel de la ville)
+  gpuGeos: 2150, // (1 716) géométries gardées au GPU après la tournée de toutes les actions (fuite si ça grimpe)
+  gpuTex: 330, // (264) textures gardées au GPU après la tournée
+};
 
 export const INIT = () => {
   window.__PV_TEST = 1;
@@ -350,6 +370,75 @@ export async function run(
   log.push(await snap('fin'));
   errors.push(...(await origin('fin')));
   lap('fin');
+  // budget mémoire GPU après la tournée complète de toutes les actions (fuite si ça grimpe ; gpuSweep libère au loin)
+  if (part[1] === 1 && !grep && spots) {
+    timings.gpu = await page.evaluate(() => {
+      const m = window.__g.renderer.info.memory;
+      return [m.geometries, m.textures];
+    });
+    errors.push(...perfOver('géométries au GPU après la tournée', timings.gpu[0], PERF_BUDGET.gpuGeos));
+    errors.push(...perfOver('textures au GPU après la tournée', timings.gpu[1], PERF_BUDGET.gpuTex));
+  }
   errors.push(...(await page.evaluate(() => window.__errs || [])));
   return { log, errors, page, timings };
+}
+
+const perfOver = (what, v, max) =>
+  v > max ? [`performance : ${what} = ${v} > budget ${max} (budgets dans tests/harness.mjs, voir CLAUDE.md)`] : [];
+
+/* Budgets de performance en vue du joueur : page à part (le journal du smoke reste inchangé), au départ du jeu */
+export async function perfViews(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 420 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e.stack || e)));
+  await page.addInitScript(INIT);
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await page.goto(url, { waitUntil: 'load' });
+  for (let i = 0; i < 400 && !(await page.evaluate(() => !!window.__g)); i++)
+    await page.evaluate(() => window.__adv(50));
+  const perf = await page.evaluate(views => {
+    const g = window.__g,
+      r = g.renderer,
+      P = g.player.position,
+      render = r.render;
+    let draw = false;
+    r.render = function (...a) {
+      if (draw) return render.apply(this, a);
+    };
+    const frames = (n, last) => {
+      for (let i = 0; i < n; i++) {
+        draw = last && i === n - 1;
+        window.__frame();
+      }
+      draw = false;
+    };
+    frames(150);
+    const out = { vues: {}, lamps: 0 };
+    g.scene.traverse(o => {
+      if ((o.isPointLight || o.isSpotLight) && o.visible && o.intensity > 0) out.lamps++;
+    });
+    for (const [k, [x, z]] of Object.entries(views)) {
+      P.set(x, 0, z);
+      frames(60);
+      let calls = 0,
+        tris = 0;
+      for (let i = 0; i < 2; i++) {
+        frames(1, true);
+        calls = Math.max(calls, r.info.render.calls);
+        tris = Math.max(tris, r.info.render.triangles);
+      }
+      out.vues[k] = [calls, Math.round(tris / 1000)];
+    }
+    out.shaders = r.info.programs.length;
+    return out;
+  }, PERF_VIEWS);
+  for (const [k, [calls, tris]] of Object.entries(perf.vues)) {
+    errors.push(...perfOver(`dessins (${k})`, calls, PERF_VIEWS[k][2]));
+    errors.push(...perfOver(`triangles k (${k})`, tris, PERF_VIEWS[k][3]));
+  }
+  errors.push(...perfOver('shaders', perf.shaders, PERF_BUDGET.shaders));
+  errors.push(...perfOver('lampes permanentes visibles', perf.lamps, PERF_BUDGET.lamps));
+  errors.push(...(await page.evaluate(() => window.__errs || [])));
+  await page.close();
+  return { perf, errors };
 }
