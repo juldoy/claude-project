@@ -10,7 +10,7 @@
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
-import { launch, run } from './harness.mjs';
+import { launch, perfViews, run } from './harness.mjs';
 
 const arg = k => {
   const i = process.argv.indexOf(k);
@@ -37,18 +37,21 @@ if (!url) {
 const b = await launch();
 try {
   // tranche 0 : démarrage, marche, capture, carte + 1re tranche des actions ; les autres en parallèle
-  const rs = await Promise.all(
-    Array.from({ length: shards }, (_, k) =>
+  // budgets de performance (dessins, triangles, shaders, lampes) dans une page à part, sauf avec --grep (vérif rapide)
+  const [pv, ...rs] = await Promise.all([
+    grep ? null : perfViews(b, url),
+    ...Array.from({ length: shards }, (_, k) =>
       run(b, url, { shot: k ? null : '/tmp/pv_smoke.png', part: [k, shards], intro: !k, grep, full: !!arg('--json') }),
     ),
-  );
+  ]);
   const log = rs.flatMap(r => r.log),
-    errors = rs.flatMap(r => r.errors);
+    errors = rs.flatMap(r => r.errors).concat(pv ? pv.errors : []);
   if (arg('--json')) fs.writeFileSync(arg('--json'), JSON.stringify({ log, errors }, null, 1));
   console.log(`Étapes testées : ${log.length} (démarrage, marche, carte, actions${grep ? ` « ${grep} »` : ''})`);
   console.log(`Pages en parallèle : ${shards}`);
   console.log('Capture : /tmp/pv_smoke.png');
   rs.forEach((r, k) => console.log(`Durées tranche ${k} (ms) :`, JSON.stringify(r.timings)));
+  if (pv) console.log('Performance (dessins, triangles k par lieu) :', JSON.stringify(pv.perf));
   console.log('Erreurs JS :', errors.length ? '\n' + errors.join('\n---\n') : 'aucune');
   process.exitCode = errors.length || !log.length ? 1 : 0;
 } finally {

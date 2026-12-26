@@ -257,6 +257,28 @@ Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pix
 - **InstancedMesh** : `measure` (perf.js) ne prend que l'étendue des instances ; garder les foules instanciées légères
   (têtes de spectateurs : sphère 6×5 = 48 triangles).
 
+### Garde-fous automatiques et leçons (iPad 9, 26 déc. 2026)
+
+- **Budgets du smoke** (`PERF_VIEWS`, `PERF_BUDGET`, `GEO_BUDGET_MB` dans `tests/harness.mjs`) : dessins et triangles en vue
+  du joueur à 5 lieux (centre-ville, zoo, plage, aréna, stade), shaders compilés, lampes permanentes (0), géométries et
+  textures gardées au GPU après la tournée, Mo de géométries. La CI échoue si un budget est dépassé. Ne relever un budget
+  que pour un ajout voulu (le dire dans la PR) ; après un allègement, le baisser. `--grep` saute les vues (la CI les fait).
+  Nouveau gros lieu : ajouter sa vue à `PERF_VIEWS` (mesure + ~25 %).
+- **Ce que les budgets ne couvrent pas** : la vitesse réelle de la carte graphique (le headless dessine en logiciel :
+  ses temps ne veulent rien dire, et il fait des pics de rendu de plusieurs secondes toutes les ~85 images en vidant sa
+  file de commandes, ce ne sont pas de vraies saccades), la chaleur des appareils, le coût par pixel (matériaux,
+  transparence, reflets). Pour ça : `?perf` sur l'appareil, bouton **Test auto** (normal / sans reflets / sans ombres /
+  netteté ×0,75, ~1 min 30) et lignes « saccades, poste le plus long » du rapport.
+- **Sur iPad 9, c'est le coût par pixel qui limite** (vitesse quasi identique avec 337 ou 1 230 dessins) : éviter les
+  nouveaux matériaux transparents ou `MeshPhysicalMaterial` sur de grandes surfaces, les textures pleine taille, les lampes.
+- **Réglages tablette/téléphone** (écran tactile, détecté par `navigator.maxTouchPoints > 1` : l'iPad s'annonce
+  « Macintosh ») : ombres `PCFShadowMap` 1024, brouillard `FOG` 45-130 m (engine.js ; la distance de dessin le suit),
+  netteté au plus ×1,5 sur téléphone, **cadence fixe 30** (`skipFrame`/`PR.half`, perf.js) quand l'appareil est à la
+  netteté minimum et sous ~45 images/s. Ne pas les retirer sans mesure `?perf` sur l'appareil. En test headless,
+  Playwright `hasTouch` donne `maxTouchPoints = 1` : le simuler à 5 pour tester ces chemins.
+- Un rapport `?perf` se compare au même endroit, iPad reposé (la chaleur double tous les temps après quelques minutes) ;
+  un test qui enchaîne des réglages doit tenir compte de la stabilisation du jeu (le 1er réglage paraît toujours plus lent).
+
 ## Standards de code (à respecter)
 
 Vérifiés automatiquement par `npm run check` (local, workflow Pages) et par la CI des PR (`petiteville-ci.yml`, + smoke) :
