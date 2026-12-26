@@ -324,7 +324,10 @@ export function adaptRes() {
   if (!PR.cur) {
     /* grand écran (ordinateur) : au plus ~2,4 M pixels dessinés ; un MacBook Retina plein écran en faisait 5 M */
     const area = innerWidth * innerHeight;
-    PR.max = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(2.4e6 / area));
+    /* téléphone (écran tactile, petit côté < 500 px css) : au plus ×1,5. À ×1,75, l'iPhone Air chauffait et se bridait
+       après ~3 min (tous les postes ×2, retour à ×1 et ~48 images/s) — choix de Jul, 26 déc. 2026 */
+    const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 500;
+    PR.max = Math.min(devicePixelRatio || 1, phone ? 1.5 : 1.75, Math.sqrt(2.4e6 / area));
     PR.min = Math.min(1, Math.sqrt(1.3e6 / area));
     PR.cur = PR.max;
     renderer.setPixelRatio(PR.cur);
