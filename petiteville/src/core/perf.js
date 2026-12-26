@@ -318,7 +318,33 @@ export function updateRoomLights(p) {
 /* ---------- Résolution adaptative ----------
    Si le jeu tourne sous ~45 images/s pendant 2 s, on baisse la résolution du rendu par paliers (jusqu'à 1×, moins sur grand écran) ;
    on la remonte quand il redevient fluide. Sur iPhone (écran 3×), le coût du rendu suit le nombre de pixels. */
-const PR = { fixed: 0, max: 1.75, min: 1, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0, ups: 0, upAt: -1e9 };
+const PR = {
+  half: false,
+  halfAt: 0,
+  touch: false,
+  fixed: 0,
+  max: 1.75,
+  min: 1,
+  cur: 0,
+  acc: 0,
+  n: 0,
+  last: 0,
+  t0: 0,
+  good: 0,
+  ups: 0,
+  upAt: -1e9,
+};
+/* cadence fixe de 30 images/s (voir adaptRes) : vrai = sauter cette image (loop.js) */
+let lastDraw = 0;
+export function skipFrame(now) {
+  if (!PR.half) return false;
+  if (now - lastDraw < 25) return true;
+  lastDraw = now;
+  return false;
+}
+export function halfRate() {
+  return PR.half;
+}
 /* test ?perf : impose une netteté (0 = retour à l'automatique) */
 export function testRes(v) {
   PR.fixed = v;
@@ -335,6 +361,7 @@ export function adaptRes() {
     PR.max = Math.min(devicePixelRatio || 1, phone ? 1.5 : 1.75, Math.sqrt(2.4e6 / area));
     PR.min = Math.min(1, Math.sqrt(1.3e6 / area));
     PR.cur = PR.max;
+    PR.touch = navigator.maxTouchPoints > 1;
     renderer.setPixelRatio(PR.cur);
     PR.t0 = now + 3000; /* on ignore le démarrage (compilation des shaders) */
     PR.last = now;
@@ -350,6 +377,15 @@ export function adaptRes() {
   const avg = PR.acc / PR.n;
   PR.acc = PR.n = 0;
   let next = PR.cur;
+  /* tablette/téléphone déjà à la netteté minimum et encore sous ~45 images/s : cadence fixe de 30 images/s (une image
+     sur deux). La carte graphique de l'iPad 9 ratait une image sur ~30 (saccades de 50 ms « hors boucle ») ; un rythme
+     régulier paraît plus fluide (choix de Jul, 26 déc. 2026). On réessaie 60 images/s toutes les 60 s. */
+  if (PR.half && now - PR.halfAt > 60000) PR.half = false;
+  else if (!PR.half && PR.touch && avg > 22 && PR.cur <= PR.min) {
+    PR.half = true;
+    PR.halfAt = now;
+  }
+  if (PR.half) return;
   if (avg > 22) {
     next = Math.max(PR.min, PR.cur - 0.25);
     PR.good = 0;

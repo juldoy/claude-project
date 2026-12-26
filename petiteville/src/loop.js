@@ -8,7 +8,7 @@ import { PEOPLE, walkAnim } from './characters.js';
 import { running, tackleT, updateRiposte } from './combat.js';
 import { jx, jy, keys } from './controls.js';
 import { $, PI, camera, renderer, scene, sky, sun } from './core/engine.js';
-import { adaptRes, renderNear, updateRoomLights } from './core/perf.js';
+import { adaptRes, renderNear, skipFrame, updateRoomLights } from './core/perf.js';
 import { updateBatches } from './core/batch.js';
 import { colliders, rnd } from './core/textures.js';
 import { songMenu } from './music.js';
@@ -1151,6 +1151,7 @@ export function update(dt) {
 export function loop() {
   requestAnimationFrame(loop);
   const t0 = performance.now();
+  if (skipFrame(t0)) return;
   let dt = Math.min(clock.getDelta(), 0.05);
   if (performance.now() < hitStop) dt *= 0.08;
   /* jeu d'arcade plein écran : la ville est en pause (et n'est pas redessinée) */
