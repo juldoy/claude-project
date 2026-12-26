@@ -318,7 +318,12 @@ export function updateRoomLights(p) {
 /* ---------- Résolution adaptative ----------
    Si le jeu tourne sous ~45 images/s pendant 2 s, on baisse la résolution du rendu par paliers (jusqu'à 1×, moins sur grand écran) ;
    on la remonte quand il redevient fluide. Sur iPhone (écran 3×), le coût du rendu suit le nombre de pixels. */
-const PR = { max: 1.75, min: 1, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0, ups: 0, upAt: -1e9 };
+const PR = { fixed: 0, max: 1.75, min: 1, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0, ups: 0, upAt: -1e9 };
+/* test ?perf : impose une netteté (0 = retour à l'automatique) */
+export function testRes(v) {
+  PR.fixed = v;
+  renderer.setPixelRatio(v || PR.cur || 1);
+}
 export function adaptRes() {
   const now = performance.now();
   if (!PR.cur) {
@@ -337,6 +342,7 @@ export function adaptRes() {
   }
   const f = now - PR.last;
   PR.last = now;
+  if (PR.fixed) return; /* test ?perf : netteté imposée */
   if (now < PR.t0 || f > 100 || document.hidden) return; /* menus, onglet en arrière-plan */
   PR.acc += f;
   PR.n++;
