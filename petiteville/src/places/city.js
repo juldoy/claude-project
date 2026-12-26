@@ -28,7 +28,7 @@ import { addCoin } from './islands.js';
 import { setPose } from '../player/player.js';
 import { makeCar } from '../vehicles/car.js';
 import { buildScatter } from '../world/scatter.js';
-import { addProp } from '../world/props.js';
+import { addBench, addProp } from '../world/props.js';
 
 /* ---------- La ville ---------- */
 export const B = [
@@ -254,14 +254,21 @@ export function buildBuilding(b, i) {
       put(makeWindow(1.2, 1.6, null), 5, 1.6, F + 0.01);
       const l = label(b.sign[0], b.sign[1], b.sign[2], 6, 1.2, g);
       l.position.set(0, 4.55, F + 0.06);
+      /* pile de pneus : solide à pied, chaque pneu revole quand une auto la frappe */
+      g.updateMatrixWorld(true);
+      const tp = g.localToWorld(new THREE.Vector3(5.2, 0, F + 1.2));
       for (let k = 0; k < 3; k++) {
-        const tr = new THREE.Mesh(
-          gc('tireS', () => new THREE.TorusGeometry(0.36, 0.16, 8, 16)),
-          M(0x161616, 0.95),
-        );
+        const tg = new THREE.Group(),
+          tr = new THREE.Mesh(
+            gc('tireS', () => new THREE.TorusGeometry(0.36, 0.16, 8, 16)),
+            M(0x161616, 0.95),
+          );
         tr.rotation.x = PI / 2;
-        tr.position.set(5.2, 0.17 + k * 0.32, F + 1.2);
-        g.add(tr);
+        tr.castShadow = true;
+        tg.add(tr);
+        tg.position.set(tp.x, 0.17 + k * 0.32, tp.z);
+        scene.add(tg);
+        addProp(tg, 0.04, { bounce: 0.45, snd: 180 });
       }
     } else {
       box(2, 2.9, 0.08, 0x22272b, 0, 0, F + 0.05, P);
@@ -279,14 +286,11 @@ export function buildBuilding(b, i) {
       aw.rotation.x = 0.32;
       const l = label(b.sign[0], b.sign[1], b.sign[2], 7.5, 1.4, g);
       l.position.set(0, 4.75, F + 0.06);
-      box(1.8, 0.12, 0.55, 0x7a5236, -4.6, 0.45, F + 1.6, P);
-      box(0.1, 0.45, 0.5, 0x2a2a2a, -5.35, 0, F + 1.6, P);
-      box(0.1, 0.45, 0.5, 0x2a2a2a, -3.85, 0, F + 1.6, P);
       {
-        /* banc solide (on s'y assoit par le point « S'asseoir ») */
+        /* banc solide (on s'y assoit par le point « S'asseoir ») ; éclate quand une auto le frappe (addBench) */
         g.updateMatrixWorld(true);
         const c = g.localToWorld(new THREE.Vector3(-4.6, 0, F + 1.6));
-        colliders.push({ x0: c.x - 0.9, x1: c.x + 0.9, z0: c.z - 0.28, z1: c.z + 0.28, h: 0.57 });
+        addBench(c.x, c.z, g.rotation.y);
       }
     }
   }
@@ -392,14 +396,22 @@ export function buildCity() {
   const cm = TM(T.concrete(), 'cc');
   const curb = M(0x9d9a94, 0.9);
   for (const s of [-1, 1]) {
-    box(66, 0.15, 3, 0, s * 39, 0, -5.5, { mat: cm, step: true, ts: 3, shadow: false });
-    box(66, 0.15, 3, 0, s * 39, 0, 5.5, { mat: cm, step: true, ts: 3, shadow: false });
+    /* trottoirs est-ouest prolongés jusqu'au bord de la rue nord-sud (x = ±4) : plus de carré de gazon aux coins du carrefour */
+    box(68, 0.15, 3, 0, s * 38, 0, -5.5, { mat: cm, step: true, ts: 3, shadow: false });
+    box(68, 0.15, 3, 0, s * 38, 0, 5.5, { mat: cm, step: true, ts: 3, shadow: false });
     const sl = s < 0 ? 66 : 24.5,
       sc = s < 0 ? -39 : 18.25;
     box(3, 0.15, sl, 0, -5.5, 0, sc, { mat: cm, step: true, ts: 3, shadow: false });
     box(3, 0.15, sl, 0, 5.5, 0, sc, { mat: cm, step: true, ts: 3, shadow: false });
-    for (const z of [-4.05, 4.05]) box(66, 0.17, 0.12, 0, s * 39, 0, z, { mat: curb, step: true, shadow: false });
+    for (const z of [-4.05, 4.05]) box(67.9, 0.17, 0.12, 0, s * 38.05, 0, z, { mat: curb, step: true, shadow: false });
     for (const x of [-4.05, 4.05]) box(0.12, 0.17, sl, 0, x, 0, sc, { mat: curb, step: true, shadow: false });
+  }
+  /* raccords de trottoir (Jul : « carrés de gazon ») : vers la promenade de l'est (x 72..75) et vers la zone industrielle (z -75..-72) */
+  box(3, 0.15, 3, 0, 73.5, 0, 5.5, { mat: cm, step: true, ts: 3, shadow: false });
+  box(3, 0.17, 0.12, 0, 73.5, 0, 4.05, { mat: curb, step: true, shadow: false });
+  for (const x of [-5.5, 5.5]) {
+    box(3, 0.15, 3, 0, x, 0, -73.5, { mat: cm, step: true, ts: 3, shadow: false });
+    box(0.12, 0.17, 3, 0, Math.sign(x) * 4.05, 0, -73.5, { mat: curb, step: true, shadow: false });
   }
   for (const x of [-60, -27, -9, 9, 27, 60])
     for (const z of [-6.6, 6.6]) {
@@ -645,12 +657,14 @@ export function buildCity() {
     );
     const alongX = i % 3 !== 2,
       side = i % 2 ? 1 : -1;
+    /* trajets nord-sud : seulement sur les trottoirs (z -70..29), jamais jusque dans la mer (z > 59) */
+    const pr = (rnd() - 0.5) * 120;
     npcs.push({
       g,
       mode: 'walk',
       alongX,
       fix: side * 5.5,
-      p: (rnd() - 0.5) * 120,
+      ...(alongX ? { p: pr } : { c: -20.5, lim: 49, p: -20.5 + pr * 0.8 }),
       dir: rnd() < 0.5 ? 1 : -1,
       sp: 1.4 + rnd() * 0.8,
     });
@@ -680,7 +694,7 @@ export function buildCity() {
         g,
         mode: 'walk',
         alongX: false,
-        fix: (i % 2 ? 1 : -1) * 5.5,
+        fix: ((i >> 1) % 2 ? 1 : -1) * 5.5 /* répartis des deux côtés de la rue (avant : 3 sur 4 du même côté) */,
         c: -39,
         lim: 31,
         p: -39 + (rnd() - 0.5) * 60,
@@ -688,14 +702,13 @@ export function buildCity() {
         sp: 1.2 + rnd() * 0.8,
       });
     } else {
+      /* (avant : 3 passants sur 22 m de trottoir au nord du carrefour, toujours en grappe) */
       npcs.push({
         g,
         mode: 'walk',
-        alongX: false,
+        alongX: true,
         fix: (i % 2 ? 1 : -1) * 5.5,
-        c: 18,
-        lim: 11,
-        p: 18 + (rnd() - 0.5) * 20,
+        p: (rnd() - 0.5) * 120,
         dir: rnd() < 0.5 ? 1 : -1,
         sp: 1.1 + rnd() * 0.6,
       });
