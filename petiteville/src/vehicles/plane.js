@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PV } from '../core/state.js';
 import { MASTER, ac, noise, tone } from '../audio.js';
 import { keys } from '../controls.js';
-import { $, PI, camera, scene, sky } from '../core/engine.js';
+import { $, FOG, PI, camera, scene, sky } from '../core/engine.js';
 import { M } from '../core/textures.js';
 import { spots } from '../places/city.js';
 import { ISLES } from '../places/beach.js';
@@ -297,8 +297,7 @@ export function endFlight() {
   camera.up.set(0, 1, 0);
   camera.far = 700;
   camera.updateProjectionMatrix();
-  scene.fog.near = 60;
-  scene.fog.far = 170;
+  [scene.fog.near, scene.fog.far] = FOG;
   PV.player.visible = true;
   planeSound(null);
   if (PV.CAMFN === planeCam) PV.CAMFN = null;

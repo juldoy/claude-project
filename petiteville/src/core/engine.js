@@ -3,6 +3,8 @@ import * as THREE from 'three';
 export let renderer, scene, camera, sky, sun;
 
 export let KIDS = [];
+/* brouillard (début, fin) : il fixe aussi la distance de dessin (renderNear). Plus court sur écran tactile, voir init */
+export let FOG = [60, 170];
 export const $ = id => document.getElementById(id);
 export const PI = Math.PI;
 export const SKY = 0xcfe6f7,
@@ -45,10 +47,14 @@ export function init() {
   /* tablette et téléphone (écran tactile ; l'iPad s'annonce « Macintosh », d'où maxTouchPoints) : ombres PCF simples,
      moins de lectures par pixel que PCFSoft. iPad 9 à 29 images/s, moitié de l'image à attendre la carte graphique
      (choix de Jul, 26 déc. 2026 : bords d'ombre un peu plus nets) */
-  renderer.shadowMap.type = navigator.maxTouchPoints > 1 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  const touch = navigator.maxTouchPoints > 1;
+  renderer.shadowMap.type = touch ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  /* iPad 9 encore à 30 images/s : sur tablette et téléphone, on voit 30 % moins loin et la carte d'ombres est 2× moins fine
+     (choix de Jul, 26 déc. 2026, captures quasi identiques à pied) */
+  if (touch) FOG = [45, 130];
   scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.Fog(SKY, 60, 170);
+  scene.fog = new THREE.Fog(SKY, ...FOG);
   camera = new THREE.PerspectiveCamera(58, 1, 0.1, 700);
   addEventListener('resize', resize);
   resize();
@@ -70,7 +76,7 @@ export function init() {
   sun = new THREE.DirectionalLight(0xffd8a8, 2.5);
   sun.position.set(30, 50, 20);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(touch ? 1024 : 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 160 });
