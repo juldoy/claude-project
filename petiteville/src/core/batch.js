@@ -33,6 +33,22 @@ function state(o) {
     s = o.scale;
   return [p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z, o.visible, o.material, o.geometry, o.parent, gv(o)];
 }
+/* vérification rapide (position, rotation, visibilité, parent) : à chaque passage ; `same` complet 1 passage sur 8 */
+function quickSame(o, st) {
+  const p = o.position,
+    q = o.quaternion;
+  return (
+    p.x === st[0] &&
+    p.y === st[1] &&
+    p.z === st[2] &&
+    q.x === st[3] &&
+    q.y === st[4] &&
+    q.z === st[5] &&
+    q.w === st[6] &&
+    o.visible === st[10] &&
+    o.parent === st[13]
+  );
+}
 function same(o, st) {
   const p = o.position,
     q = o.quaternion,
@@ -416,8 +432,10 @@ export function updateBatches() {
     if ((frame + b.i) & 1) continue;
     const d = cp.distanceTo(b.c) - b.r;
     if (d > 60 && (frame + b.i) & (d > near ? 15 : 3)) continue;
-    const its = b.items;
-    for (let i = its.length - 1; i >= 0; i--) if (!same(its[i].o, its[i].st)) eject(its[i], dirty);
+    const its = b.items,
+      full = ((frame + b.i) >> 1) % 8 === 0,
+      chk = full ? same : quickSame;
+    for (let i = its.length - 1; i >= 0; i--) if (!chk(its[i].o, its[i].st)) eject(its[i], dirty);
   }
   for (const b of dirty) rebuild(b);
 }
