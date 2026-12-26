@@ -456,6 +456,15 @@ button {
   outline: 3px solid #fff;
   outline-offset: 3px;
 }
+/* coup reçu d'un PNJ : bord rouge un instant */
+#hurt {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, transparent 45%, rgba(200, 0, 0, 0.75));
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+}
 #freeze {
   position: fixed;
   inset: 0;

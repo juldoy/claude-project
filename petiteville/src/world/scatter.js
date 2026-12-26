@@ -61,13 +61,12 @@ function scatterCash() {
   }
 }
 
-/* passants qui marchent en ligne droite (aller-retour), au niveau du sol ; moins sur les longues routes (Jul, 25 déc. 2026) */
+/* passants qui marchent en ligne droite (aller-retour), au niveau du sol ; aucun sur les longues routes désertes (Jul, 25-26 déc. 2026) */
 function scatterWalkers() {
   let k = 0;
   for (const [alongX, fix, c, lim] of [
-    [true, 5.5, -160, 70], // route de campagne, devant Fantasia
-    [true, -6, -290, 50], // devant le parc aquatique
-    [false, 6.5, -245, 80], // route de l'aéroport
+    /* (retirés le 26 déc. 2026 à la demande de Jul : route de campagne devant Fantasia, route de l'aéroport) */
+    [true, -6, -290, 30], // devant l'entrée du parc aquatique
     [true, -347.5, 0, 28], // devant l'aérogare
     [true, -97.3, -27, 15], // zone industrielle
     [false, 10, -125, 25],

@@ -6,11 +6,12 @@ import { MASTER, ac, audioWatch, noise, tone } from './audio.js';
 import { carry, hitStop, nearLoose, pickBall, throwBall, updateImpFx, updateLoose } from './balls.js';
 import { PEOPLE, walkAnim } from './characters.js';
 import { running, tackleT, updateRiposte } from './combat.js';
+import { startReturn, updateReturn, walkerAvoid } from './npcs/walkers.js';
 import { jx, jy, keys } from './controls.js';
 import { $, PI, camera, renderer, scene, sky, sun } from './core/engine.js';
 import { adaptRes, renderNear, skipFrame, updateRoomLights } from './core/perf.js';
 import { updateBatches } from './core/batch.js';
-import { colliders, rnd } from './core/textures.js';
+import { colliders, rnd, steps } from './core/textures.js';
 import { songMenu } from './music.js';
 import { indoorAt, indoorShove, updateIndoorPeople } from './npcs/indoor.js';
 import { updateKids } from './npcs/kids.js';
@@ -121,7 +122,7 @@ export function update(dt) {
       wf = ws && !ws.dock ? (ws.depth >= 1 ? 0.5 : 1 - ws.depth * 0.5) : 1;
     if (PV.HUG) {
       PV.mvx = PV.mvz = 0;
-    } else if (PV.pose || PV.emote || PV.dive || PV.pdive || golf.on || mg) {
+    } else if (PV.pose || PV.emote || PV.dive || PV.pdive || golf.on || mg || (PV.hitBack && PV.hitBack.down)) {
     } else if (mag > 0.12) {
       const fx = Math.sin(PV.camYaw),
         fz = Math.cos(PV.camYaw),
@@ -277,20 +278,35 @@ export function update(dt) {
       PV.player.userData.arms[0].rotation.x = -0.6 * Math.sin(k * PI);
     }
     if (PV.hitBack) {
-      /* frappé par un PNJ : recul d'environ 2,5 m, corps penché vers l'arrière, bras qui battent */
+      /* frappé par un PNJ : petit recul aux premiers coups ; le dernier le projette ~3,5 m sur le dos,
+         il reste au sol un instant puis se relève (Jul voulait plus violent, 26 déc. 2026) */
       const hb = PV.hitBack,
-        k = (PV.t - hb.t) / 0.55;
+        T = hb.down ? 2.1 : 0.35,
+        t = PV.t - hb.t,
+        k = t / T;
       if (k >= 1 || PV.driving || PV.pose) PV.hitBack = null;
       else {
         const q = PV.player.position,
-          sp = (1 - k) * 9 * dt,
+          fly = hb.down ? Math.max(0, 1 - t / 0.5) : 1 - k,
+          sp = fly * (hb.down ? 14 : 4.5) * dt,
           ny = q.y - baseY();
-        if (!blocked(q.x + hb.x * sp, q.z, 0.45, null, ny)) q.x += hb.x * sp;
-        if (!blocked(q.x, q.z + hb.z * sp, 0.45, null, ny)) q.z += hb.z * sp;
-        const { arms } = PV.player.userData,
-          s = Math.sin(k * PI);
-        arms[0].rotation.set(-1.1 * s, 0, -0.08 - 0.5 * s);
-        arms[1].rotation.set(-1.1 * s, 0, 0.08 + 0.5 * s);
+        if (sp > 0) {
+          if (!blocked(q.x + hb.x * sp, q.z, 0.45, null, ny)) q.x += hb.x * sp;
+          if (!blocked(q.x, q.z + hb.z * sp, 0.45, null, ny)) q.z += hb.z * sp;
+        }
+        const { arms, legs } = PV.player.userData;
+        if (hb.down && t > 0.45) {
+          /* au sol : bras écartés, puis se relève */
+          const up = Math.max(0, (t - 1.4) / 0.7);
+          arms[0].rotation.set(-0.4 * up, 0, -1.2 * (1 - up) - 0.08);
+          arms[1].rotation.set(-0.4 * up, 0, 1.2 * (1 - up) + 0.08);
+          legs[0].rotation.set(-0.9 * Math.sin(up * PI), 0, -0.12 * (1 - up));
+          legs[1].rotation.set(0, 0, 0.12 * (1 - up));
+        } else {
+          const s = Math.sin(Math.min(1, hb.down ? t / 0.45 : k) * PI);
+          arms[0].rotation.set(-1.3 * s, 0, -0.08 - 0.7 * s);
+          arms[1].rotation.set(-1.3 * s, 0, 0.08 + 0.7 * s);
+        }
       }
     }
     const pp = PV.player.position;
@@ -348,7 +364,7 @@ export function update(dt) {
         PV.dive || PV.pdive || PV.swimming || PV.swimTilt > 0.02
           ? PV.swimTilt
           : PV.hitBack
-            ? -0.5 * Math.sin(Math.min(1, (PV.t - PV.hitBack.t) / 0.55) * PI)
+            ? hitTilt(PV.hitBack, PV.t - PV.hitBack.t)
             : PV.t - tackleT < 0.45
               ? 0.7 * Math.sin(((PV.t - tackleT) / 0.45) * PI)
               : 0;
@@ -450,6 +466,13 @@ export function update(dt) {
   for (const n of npcs) {
     const g = n.g;
     if (n.hit) {
+      /* frappé en pleine salutation : le bras et la main reprennent leur place ; plus de salut pendant 60 s */
+      n.grudge = PV.t;
+      if (n.waveT) {
+        n.waveT = 0;
+        const fo = g.userData.arms[1].userData.fore;
+        if (fo) fo.rotation.set(0, 0, 0);
+      }
       if (g.rotation.order !== 'YXZ') {
         const ry = g.rotation.y;
         g.rotation.order = 'YXZ';
@@ -558,10 +581,8 @@ export function update(dt) {
             n.riposte = { t0: PV.t };
           } else {
             n.revenge = false;
-            if (n.home) {
-              g.position.set(n.home[0], n.home[3], n.home[1]);
-              g.rotation.y = n.home[2];
-            }
+            /* revient à pied à sa place ou sur son trajet (avant : téléporté, il « disparaissait ») */
+            startReturn(n);
           }
         }
       }
@@ -591,6 +612,7 @@ export function update(dt) {
       continue;
     }
     if (n.riposte && updateRiposte(n, dt)) continue;
+    if (n.ret && updateReturn(n, dt)) continue;
     if (n.chase) {
       const P = PV.player.position,
         dx = P.x - g.position.x,
@@ -665,6 +687,7 @@ export function update(dt) {
       !n.waved &&
       !n.waveT &&
       dp < 4.5 &&
+      !(PV.t - n.grudge < 60) &&
       !PV.driving &&
       PV.inside < 0 &&
       !['dance', 'lie', 'swim', 'volley'].includes(n.mode)
@@ -681,11 +704,17 @@ export function update(dt) {
     if (n.mode === 'walk') {
       const ppx = PV.player.position.x,
         ppz = PV.player.position.z,
+        la = n.lat || 0,
         ahead =
           !PV.driving &&
           PV.inside < 0 &&
-          Math.hypot((n.alongX ? n.p + n.dir * 0.5 : n.fix) - ppx, (n.alongX ? n.fix : n.p + n.dir * 0.5) - ppz) < 0.85;
-      if (!waving && !ahead) {
+          Math.hypot(
+            (n.alongX ? n.p + n.dir * 0.5 : n.fix + la) - ppx,
+            (n.alongX ? n.fix + la : n.p + n.dir * 0.5) - ppz,
+          ) < 0.85;
+      /* contourne les autres passants et les objets (boîtes aux lettres, bancs…) en se décalant de côté */
+      const go = !waving && walkerAvoid(n, dt);
+      if (go && !ahead) {
         n.p += n.dir * n.sp * dt;
         const c0 = n.c || 0,
           lm = n.lim || 64;
@@ -697,10 +726,10 @@ export function update(dt) {
           o2 = n.off || { x: 0, z: 0 };
         if (n.off) n.off.multiplyScalar(Math.exp(-dt * 0.35));
         if (n.alongX) {
-          g.position.set(n.p + o2.x, wy, n.fix + o2.z);
+          g.position.set(n.p + o2.x, wy, n.fix + n.lat + o2.z);
           g.rotation.y = n.dir > 0 ? PI / 2 : -PI / 2;
         } else {
-          g.position.set(n.fix + o2.x, wy, n.p + o2.z);
+          g.position.set(n.fix + n.lat + o2.x, wy, n.p + o2.z);
           g.rotation.y = n.dir > 0 ? 0 : PI;
         }
         walkAnim(g, PV.t * 7 + n.fix, 0.5);
@@ -1271,10 +1300,19 @@ export function start(d) {
       BODY,
       docks,
       PEOPLE,
+      steps,
     };
   /* compile tous les shaders dès le chargement : sinon chaque nouveau lieu en vue fige le jeu (surtout sur iPhone) */
   renderer.compile(scene, camera);
   loop();
+}
+
+/* inclinaison du joueur frappé : léger recul, ou chute sur le dos (coup final) puis relevé */
+function hitTilt(hb, t) {
+  if (!hb.down) return -0.35 * Math.sin(Math.min(1, t / 0.35) * PI);
+  if (t < 0.45) return -1.45 * Math.sin((t / 0.45) * (PI / 2));
+  if (t < 1.4) return -1.45;
+  return -1.45 * (1 - Math.min(1, (t - 1.4) / 0.7));
 }
 
 export function init() {
