@@ -1,4 +1,4 @@
-import { perfFrame } from './ui/perfHud.js';
+import { perfFrame, perfMark, perfStart } from './ui/perfHud.js';
 import { BAK } from './places/bakery.js';
 import * as THREE from 'three';
 import { PV } from './core/state.js';
@@ -1156,13 +1156,18 @@ export function loop() {
   /* jeu d'arcade plein écran : la ville est en pause (et n'est pas redessinée) */
   if (ARC.st !== 'off') return updateArcade(dt);
   PV.t += dt;
+  perfStart(t0);
   update(dt);
+  perfMark('jeu');
   updateBatches();
+  perfMark('regroupement');
   adaptRes();
   updateRoomLights(PV.player.position);
   updateBody(PV.player);
   updateNpcBodies(PEOPLE, camera.position);
+  perfMark('pnj');
   renderNear(camera, undefined, PV.inside < 0 ? 900 : Infinity);
+  perfMark('rendu');
   perfFrame(t0);
 }
 export function start(d) {
