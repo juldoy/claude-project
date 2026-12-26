@@ -4,7 +4,7 @@
    textures envoyées), résolution. Le bouton « Copier » met un rapport texte dans le presse-papiers (à coller à Claude).
    Sans `?perf`, rien n'est créé et `perfFrame` sort tout de suite. */
 import { renderer, scene, sun } from '../core/engine.js';
-import { gpuStats, testRes } from '../core/perf.js';
+import { gpuStats, halfRate, testRes } from '../core/perf.js';
 import { PV } from '../core/state.js';
 
 export let PERF = null;
@@ -40,7 +40,7 @@ function report() {
   return [
     'Petiteville ?perf — ' + new Date().toLocaleString('fr-CA'),
     'Appareil : ' + navigator.userAgent,
-    `Écran : ${innerWidth}×${innerHeight} css, dpr ${devicePixelRatio}, rendu ×${renderer.getPixelRatio().toFixed(2)}`,
+    `Écran : ${innerWidth}×${innerHeight} css, dpr ${devicePixelRatio}, rendu ×${renderer.getPixelRatio().toFixed(2)}${halfRate() ? ' · cadence fixe 30' : ''}`,
     `Images/s : ${P.fps} (pire seconde ${P.fpsMin}) · calcul ${P.ms} ms/image · saccades > 50 ms : ${P.hitches}`,
     `Postes (ms/image, « rendu » = envoi des dessins + attente de la carte graphique) : ${P.parts}`,
     `Image entière : ${P.fps ? (1000 / P.fps).toFixed(1) : '?'} ms · ombres ${renderer.shadowMap.enabled ? 'oui' : 'NON (test)'} · reflets ${scene.environment ? 'oui' : 'NON (test)'}`,
