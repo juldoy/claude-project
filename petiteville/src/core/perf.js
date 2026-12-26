@@ -318,7 +318,7 @@ export function updateRoomLights(p) {
 /* ---------- Résolution adaptative ----------
    Si le jeu tourne sous ~45 images/s pendant 2 s, on baisse la résolution du rendu par paliers (jusqu'à 1×, moins sur grand écran) ;
    on la remonte quand il redevient fluide. Sur iPhone (écran 3×), le coût du rendu suit le nombre de pixels. */
-const PR = { max: 1.75, min: 1, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0, ups: 0 };
+const PR = { max: 1.75, min: 1, cur: 0, acc: 0, n: 0, last: 0, t0: 0, good: 0, ups: 0, upAt: -1e9 };
 export function adaptRes() {
   const now = performance.now();
   if (!PR.cur) {
@@ -344,9 +344,14 @@ export function adaptRes() {
   if (avg > 22) {
     next = Math.max(PR.min, PR.cur - 0.25);
     PR.good = 0;
-  } else if (avg < 18 && ++PR.good >= 3 && PR.ups < 2) {
-    /* on remonte au plus 2 fois par partie : redimensionner le canvas en boucle fait fuir la mémoire sur iPhone */
+    /* redescendu moins de 20 s après une remontée : ce palier est trop lourd pour l'appareil, on ne remonte plus */
+    if (next < PR.cur && now - PR.upAt < 20000) PR.ups = 99;
+  } else if (avg < 18 && ++PR.good >= 5 && PR.ups < 6) {
+    /* fluide depuis 10 s : on remonte d'un palier. Au plus 6 fois par partie et jamais après un aller-retour
+       (redimensionner le canvas en boucle fait fuir la mémoire sur iPhone). Avant (26 déc. 2026) : 2 remontées
+       seulement, l'iPhone Air restait à ×1 toute la partie même à 60 images/s. */
     PR.ups++;
+    PR.upAt = now;
     next = Math.min(PR.max, PR.cur + 0.25);
     PR.good = 0;
   }
