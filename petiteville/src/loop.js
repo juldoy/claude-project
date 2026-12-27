@@ -43,6 +43,7 @@ import { updateQuarry } from './places/quarry.js';
 import { updateHospital } from './places/hospital.js';
 import { updateCassy } from './places/dealer.js';
 import { FLY, updatePlanes } from './vehicles/plane.js';
+import { deloreanAct } from './vehicles/delorean.js';
 import { updatePlaces } from './places/park.js';
 import { updateZoo } from './places/zoo.js';
 import { armMouth, ease, fxs, updateEat, updateParts } from './player/eat.js';
@@ -907,18 +908,19 @@ export function update(dt) {
       : { label: 'Sortir du garage', act: exitWk };
   else if (PV.driving)
     /* véhicule avec une action propre (chargeuse, bétonnière) près de sa cible ; sinon descendre */
-    PV.cur = (PV.car.userData.act && PV.car.userData.act()) || {
-      label: PV.car.userData.out
-        ? PV.car.userData.out
-        : PV.car.userData.bike
-          ? 'Descendre'
-          : PV.car.userData.type === 'camion'
-            ? 'Sortir du camion'
-            : PV.car.userData.type === 'autobus'
-              ? "Sortir de l'autobus"
-              : "Sortir de l'auto",
-      act: toggleCar,
-    };
+    PV.cur = (PV.car.userData.act && PV.car.userData.act()) ||
+      (PV.car.userData.air && deloreanAct()) || {
+        label: PV.car.userData.out
+          ? PV.car.userData.out
+          : PV.car.userData.bike
+            ? 'Descendre'
+            : PV.car.userData.type === 'camion'
+              ? 'Sortir du camion'
+              : PV.car.userData.type === 'autobus'
+                ? "Sortir de l'autobus"
+                : "Sortir de l'auto",
+        act: toggleCar,
+      };
   else if (RIDE && RIDE.shoot) PV.cur = { label: 'TIRER! · ' + (RIDE.score || 0), act: RIDE.shoot };
   else if (PIS.bp && PIS.bp.on) PV.cur = { label: PIS.bp.turn === 'me' ? 'LANCER!' : '…', act: bpThrow };
   else if (PV.emote && PV.emote.pisdj) PV.cur = { label: 'Quitter les platines', act: () => endEmote() };

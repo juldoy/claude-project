@@ -35,6 +35,7 @@ import { lookPanel, openLook } from '../player/look.js';
 import { setPose } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
 import { openMenu } from '../ui/menus.js';
+import { buildDelorean } from '../vehicles/delorean.js';
 
 /* ---------- nouveaux lieux : bibliothèque, bar, gym, église, parc ---------- */
 export const insideAnims = {};
@@ -658,6 +659,7 @@ export function buildPlaces() {
   buildHospital();
   buildFantasia3();
   buildCassy();
+  buildDelorean();
   for (const k in insideAnims) {
     try {
       (insideAnims[k] || []).forEach(fn => fn(0));

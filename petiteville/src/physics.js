@@ -40,6 +40,8 @@ export function curbH(x, z) {
   return stepH(x, z);
 }
 export function carCircles(k) {
+  /* en vol (DeLorean) au-dessus des gens et des autos : aucun contact au sol */
+  if (k.position.y > 2.2) return [];
   const u = k.userData,
     fx = Math.sin(u.h),
     fz = Math.cos(u.h),
@@ -72,8 +74,10 @@ export function knock(P, vx, vz) {
 }
 export function physics(dt, ix, iy) {
   for (const k of cars) {
-    const u = k.userData,
-      fx = Math.sin(u.h),
+    const u = k.userData;
+    /* véhicule volant (DeLorean) : en vol, sa propre physique (vehicles/delorean.js) */
+    if (u.air && u.air(dt, ix, iy)) continue;
+    const fx = Math.sin(u.h),
       fz = Math.cos(u.h);
     let vf = u.vx * fx + u.vz * fz,
       vl = u.vx * fz - u.vz * fx;
