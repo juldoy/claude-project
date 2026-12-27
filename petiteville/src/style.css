@@ -925,3 +925,68 @@ button {
   background: var(--arc, #e91e63);
   color: #000;
 }
+
+/* ---------- DeLorean volante (panneau #dlr) ---------- */
+#dlr[hidden] {
+  display: none;
+}
+#dlrinfo {
+  position: fixed;
+  left: 50%;
+  top: 100px;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: rgba(16, 34, 58, 0.82);
+  color: #fff;
+  font:
+    14px 'Nunito',
+    sans-serif;
+  white-space: nowrap;
+  z-index: 4;
+  pointer-events: none;
+}
+#dlrinfo b {
+  font:
+    18px 'Lilita One',
+    sans-serif;
+  color: #7fe0ff;
+}
+#dlrfly,
+#dlrup,
+#dlrdn {
+  position: fixed;
+  right: 30px;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 0;
+  background: #1565c0;
+  color: #fff;
+  font:
+    15px 'Lilita One',
+    sans-serif;
+  box-shadow: 0 5px 0 #0d3c78;
+  z-index: 4;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#dlrfly {
+  bottom: 146px;
+  background: #00838f;
+  box-shadow: 0 5px 0 #004d52;
+}
+#dlrup {
+  bottom: 240px;
+  font-size: 30px;
+}
+#dlrdn {
+  bottom: 146px;
+  font-size: 30px;
+}
+#dlrfly:active,
+#dlrup:active,
+#dlrdn:active {
+  transform: translateY(3px);
+}

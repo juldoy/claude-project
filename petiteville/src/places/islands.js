@@ -922,6 +922,7 @@ export function updatePartyIsland(dt) {
   }
   if (
     PV.CAMFN &&
+    !PV.CAMFN.keep /* caméra d'un véhicule (DeLorean en vol) : jamais remise à zéro ici */ &&
     !PV.HUG &&
     !(BP && BP.on) &&
     !(PV.emote && PV.emote.pisdj) &&
