@@ -903,7 +903,7 @@ function buildGround(i) {
           if (a === 'doc') Object.assign(plook, base, { top: 'jacket', shirt: HP_C.coat, pants: 0x37474f });
           else if (a === 'nurse') Object.assign(plook, base, { top: 't', shirt: HP_C.nurse, pants: HP_C.nurse });
           else Object.assign(plook, base, { top: 't', shirt: HP_C.scrubs, pants: HP_C.scrubs });
-          rebuildPlayer();
+          rebuildPlayer(true);
           kaching();
           toast(
             a === 'doc'

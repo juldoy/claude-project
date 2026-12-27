@@ -1,4 +1,6 @@
 import { perfFrame, perfMark, perfStart } from './ui/perfHud.js';
+import { loadSave } from './save.js';
+import { restoreHyundais } from './places/dealer.js';
 import { BAK } from './places/bakery.js';
 import * as THREE from 'three';
 import { PV } from './core/state.js';
@@ -1233,6 +1235,19 @@ export function start(d) {
       PV.car = cars[d.di];
       PV.driving = true;
       PV.player.visible = false;
+    }
+  } else {
+    /* partie sauvegardée dans le navigateur (save.js) : argent, banque, autos achetées, dernier endroit sûr à pied */
+    const sv = loadSave();
+    if (sv) {
+      PV.money = sv.m | 0;
+      PV.bank = sv.bk | 0;
+      restoreHyundais(sv.own);
+      if (sv.p && isFinite(sv.p[0]) && isFinite(sv.p[1])) {
+        PV.player.position.set(sv.p[0], 0, sv.p[1]);
+        PV.face = +sv.p[2] || 0;
+        PV.camYaw = +sv.p[3] || 0;
+      }
     }
   }
   if (PV.inside < 0) spreadWalkers(PV.player.position.x, PV.player.position.z);

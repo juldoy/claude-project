@@ -852,15 +852,25 @@ function buyHyundai(mi, price) {
       (price - cash > 0 ? ' (' + (price - cash) + ' $ payés par débit)' : ''),
   );
 }
-function deliver(mi) {
+/* `at` = [x, z, h] : auto déjà achetée, remise où elle était (sauvegarde), sans nœud ni fanfare */
+function deliver(mi, col = CASSY.col, at = null) {
   const m = HY_MODELS[mi];
-  const free =
-    SLOTS.find(([x, z]) => !cars.some(k => Math.hypot(k.position.x - x, k.position.z - z) < 2.8)) || SLOTS[0];
-  const k = makeCar(HY_COLORS[CASSY.col][1], m.k);
+  const free = at ||
+    SLOTS.find(([x, z]) => !cars.some(k => Math.hypot(k.position.x - x, k.position.z - z) < 2.8)) || [
+      ...SLOTS[0],
+      PI / 2,
+    ];
+  const h = free[2] ?? PI / 2;
+  const k = makeCar(HY_COLORS[col][1], m.k);
   k.position.set(free[0], 0, free[1]);
-  k.rotation.y = k.userData.h = PI / 2;
-  k.userData.spawn = [free[0], free[1], PI / 2];
+  k.rotation.y = k.userData.h = h;
+  k.userData.spawn = [free[0], free[1], h];
   k.userData.mine = 1;
+  k.userData.hy = [mi, col];
+  if (at) {
+    cars.push(k);
+    return k;
+  }
   /* gros nœud rouge sur le toit */
   const bow = new THREE.Group(),
     red = M(0xd50000, 0.35),
@@ -890,6 +900,11 @@ function deliver(mi) {
   CASSY.sold++;
   tone(523, 0.18, 0, 'square', 0.04);
   tone(523, 0.3, 0.25, 'square', 0.04);
+}
+/* autos achetées, recréées au démarrage depuis la sauvegarde : [[modèle, couleur, x, z, h], …] */
+export function restoreHyundais(list) {
+  for (const [mi, col, x, z, h] of list || [])
+    if (HY_MODELS[mi] && HY_COLORS[col] && isFinite(x) && isFinite(z)) deliver(mi, col, [x, z, +h || 0]);
 }
 /* ---------- essai routier ---------- */
 function driveLot(mi) {

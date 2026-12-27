@@ -70,6 +70,10 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   (femmes, sablier ; jupe/robe élargies par `HIP_K`) ; `'toned'` sur l'île Paradis ; fillettes `'girl'` (torse aplati : le modèle féminin a une poitrine ; règle de Jul : jamais de poitrine aux enfants, ni bikini ni seins nus si `h < 0.8`), garçons sans forme.
 - **Démarrage** : pas d'écran d'accueil (retiré à la demande de Jul) ; « Chargement de la ville… » disparaît au départ.
   Argent à ramasser = liasses de billets (`addCoin` dans `islands.js`, nom historique).
+- **Sauvegarde** (`save.js`, localStorage `pv_save`, écrit toutes les 4 s si changé + en quittant l'onglet) : argent,
+  banque, dernier endroit sûr à pied (dans un bâtiment : devant sa porte, `exitPos`), autos achetées chez Cassy Auto
+  (`userData.hy`, `restoreHyundais`). Relue dans `start()` quand il n'y a pas de reprise à chaud. Look à part (`pv_look`,
+  `rebuildPlayer`) ; tenue de travail = `rebuildPlayer(true)` (pas gardée au prochain lancement).
 - **Joueur** : `player`, `face` (orientation), `camYaw`, `pose`/`setPose`/`standUp`, `emote`/`startEmote`/`endEmote`.
 - **Bâtiments** : `B[]`, `placeBld(i,cx,cz,rot,w,d,build)` et `shell(i,W,D,wallC,floor,h)` ; intérieurs à `ox=1000+i*50`.
   `enter(i)` / `exitTo` / `setIndoor`, `inside` = index du bâtiment (−1 dehors). Murs de coque `h:99` (non sautables).

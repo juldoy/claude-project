@@ -38,7 +38,8 @@ export function makePlayer() {
   p.rotation.order = 'YXZ';
   return p;
 }
-export function rebuildPlayer() {
+/* `work` : tenue de travail (police, hôpital, pompier) portée le temps d'un quart, pas gardée au prochain lancement */
+export function rebuildPlayer(work) {
   const old = PV.player,
     np = makePlayer(),
     cw = PV.curWhere;
@@ -66,6 +67,7 @@ export function rebuildPlayer() {
   PV.player = np;
   const ix = indoorPeople.findIndex(q => q.g === np);
   if (ix >= 0) indoorPeople.splice(ix, 1);
+  if (work || plook.uniform) return;
   try {
     localStorage.setItem('pv_look', JSON.stringify(plook));
   } catch (e) {}

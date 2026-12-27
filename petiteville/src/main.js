@@ -31,6 +31,7 @@ import { init as ui_map_1 } from './ui/map.js';
 import { init as ui_perfHud_1 } from './ui/perfHud.js';
 import { init as vehicles_plane_1 } from './vehicles/plane.js';
 import { init as vehicles_delorean_1 } from './vehicles/delorean.js';
+import { init as save_1 } from './save.js';
 
 const boot = () => {
   const h = window.claude?.hot;
@@ -67,6 +68,7 @@ ui_map_1();
 ui_perfHud_1();
 vehicles_plane_1();
 vehicles_delorean_1();
+save_1();
 /* on attend la police et le corps réaliste du joueur (au plus 12 s) : rien n'apparaît avant qu'il soit prêt */
 Promise.all([
   Promise.race([document.fonts.load('76px "Lilita One"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {}),
