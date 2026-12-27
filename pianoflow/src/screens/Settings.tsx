@@ -2,6 +2,7 @@ import { useState } from 'react';
 import * as sp from '../lib/spotify';
 import { Icon } from '../components/ui';
 import { getAuddToken, setAuddToken } from '../lib/recognize';
+import { getRelay, setRelay, testRelay, workerCode } from '../lib/ugtab';
 
 export function Settings({ onChange }: { onChange: () => void }) {
   const [id, setId] = useState(sp.getClientId());
@@ -10,6 +11,17 @@ export function Settings({ onChange }: { onChange: () => void }) {
   const uri = sp.redirectUri();
   const [smsg, setSmsg] = useState('');
   const [tok, setTok] = useState(getAuddToken());
+  const [relay, setRelayUrl] = useState(getRelay());
+  const [rmsg, setRmsg] = useState('');
+  const code = workerCode(location.origin);
+  const copyCode = async () => { try { await navigator.clipboard.writeText(code); setRmsg('Code copié.'); } catch { setRmsg('Copie impossible : sélectionne le code ci-dessous.'); } };
+  const saveRelay = async () => {
+    setRelay(relay); setRelayUrl(getRelay());
+    if (!getRelay()) { setRmsg('Relais retiré.'); return; }
+    setRmsg('Test en cours…');
+    try { const u = await testRelay(); setRmsg(u ? '✅ Ça marche ! Les boutons UG ouvriront directement la partition.' : "Le relais répond, mais sans résultat UG. Vérifie que le code collé est complet."); }
+    catch { setRmsg("Le relais ne répond pas. Vérifie l'adresse (elle finit par .workers.dev) et que tu as bien cliqué Deploy."); }
+  };
   const copy = async () => { try { await navigator.clipboard.writeText(uri); setMsg('Adresse copiée.'); } catch { setMsg(uri); } };
   return (
     <div className="screen">
@@ -32,6 +44,23 @@ export function Settings({ onChange }: { onChange: () => void }) {
           </div>
         </>}
         {msg && <p className="small hint-msg">{msg}</p>}
+      </section>
+
+      <section className="card" id="relay">
+        <h2><Icon n="guitar" /> Relais Ultimate Guitar</h2>
+        <p className="small">Pour que les boutons UG ouvrent la partition dans l'app (et non l'App Store), PianoFlow doit lire la recherche UG via un relais. Le relais public gratuit tombe souvent en panne ; ton propre relais Cloudflare est gratuit et fiable. Une seule fois, environ 5 minutes (les noms des menus peuvent varier un peu) :</p>
+        <ol className="steps">
+          <li>Va sur <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noreferrer"><b>dash.cloudflare.com</b></a> et crée un compte gratuit (courriel + mot de passe).</li>
+          <li>Dans le menu, ouvre <b>Workers &amp; Pages</b> (parfois sous « Compute »), puis <b>Create</b> → <b>Hello World</b>. Nom : <b>pianoflow-ug</b>, puis <b>Deploy</b>.</li>
+          <li>Touche <b>Edit code</b>, efface tout le code, colle celui-ci, puis <b>Deploy</b> :
+            <div className="btnrow" style={{ margin: '8px 0' }}><button className="btn pink sm" onClick={copyCode}>Copier le code</button></div>
+            <textarea className="worker-code" readOnly value={code} rows={6} onFocus={e => e.currentTarget.select()} />
+          </li>
+          <li>Copie l'adresse du worker (elle ressemble à <code>pianoflow-ug.tonnom.workers.dev</code>) et colle-la ici :</li>
+        </ol>
+        <input type="text" placeholder="https://pianoflow-ug.tonnom.workers.dev" value={relay} onChange={e => setRelayUrl(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode="url" />
+        <div className="btnrow" style={{ marginTop: 12 }}><button className="btn cyan sm" onClick={saveRelay}>Enregistrer et tester</button></div>
+        {rmsg && <p className="small hint-msg">{rmsg}</p>}
       </section>
 
       <section className="card" id="audd">

@@ -233,3 +233,5 @@ code{background:#0d0829;border:1px solid var(--line);border-radius:6px;padding:1
 .recog-status{text-align:center;margin:0;font-weight:700;color:var(--mute)}
 .recog-status b{color:var(--fg);font-size:20px}
 #audd{scroll-margin-top:90px}
+.worker-code{width:100%;font:12px/1.4 ui-monospace,Menlo,monospace;background:#0d0926;color:var(--cyan);border:1px solid var(--line);border-radius:12px;padding:10px;resize:vertical}
+#relay{scroll-margin-top:90px}
