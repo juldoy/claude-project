@@ -19,8 +19,7 @@ export function Settings({ onChange }: { onChange: () => void }) {
     setRelay(relay); setRelayUrl(getRelay());
     if (!getRelay()) { setRmsg('Relais retiré.'); return; }
     setRmsg('Test en cours…');
-    try { const u = await testRelay(); setRmsg(u ? '✅ Ça marche ! Les boutons UG ouvriront directement la partition.' : "Le relais répond, mais sans résultat UG. Vérifie que le code collé est complet."); }
-    catch { setRmsg("Le relais ne répond pas. Vérifie l'adresse (elle finit par .workers.dev) et que tu as bien cliqué Deploy."); }
+    setRmsg((await testRelay()).msg);
   };
   const copy = async () => { try { await navigator.clipboard.writeText(uri); setMsg('Adresse copiée.'); } catch { setMsg(uri); } };
   return (
