@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import * as sp from '../lib/spotify';
 import { Icon } from '../components/ui';
-import { SHORTCUT_NAME, UG_SEARCH, shortcutUrl } from '../lib/recognize';
+import { getAuddToken, setAuddToken } from '../lib/recognize';
 
 export function Settings({ onChange }: { onChange: () => void }) {
   const [id, setId] = useState(sp.getClientId());
@@ -9,8 +9,8 @@ export function Settings({ onChange }: { onChange: () => void }) {
   const connected = sp.isConnected();
   const uri = sp.redirectUri();
   const [smsg, setSmsg] = useState('');
-  const copyText = async (t: string, set: (m: string) => void, ok: string) => { try { await navigator.clipboard.writeText(t); set(ok); } catch { set(t); } };
-  const copy = () => copyText(uri, setMsg, 'Adresse copiée.');
+  const [tok, setTok] = useState(getAuddToken());
+  const copy = async () => { try { await navigator.clipboard.writeText(uri); setMsg('Adresse copiée.'); } catch { setMsg(uri); } };
   return (
     <div className="screen">
       <section className="card">
@@ -34,19 +34,12 @@ export function Settings({ onChange }: { onChange: () => void }) {
         {msg && <p className="small hint-msg">{msg}</p>}
       </section>
 
-      <section className="card" id="shazam">
-        <h2><Icon n="mic" /> Reconnaître une chanson (Shazam)</h2>
-        <p className="small">Un raccourci iPhone écoute la chanson qui joue et ouvre directement ses accords dans Ultimate Guitar. À créer une seule fois (2 minutes) dans l'app <b>Raccourcis</b> :</p>
-        <ol className="steps">
-          <li>Touche <b>+</b>, puis nomme le raccourci exactement :<div className="uri"><code>{SHORTCUT_NAME}</code><button className="btn ghost sm" onClick={() => copyText(SHORTCUT_NAME, setSmsg, 'Nom copié.')}>Copier</button></div></li>
-          <li>Ajoute l'action <b>Reconnaître la musique</b> (Shazam).</li>
-          <li>Ajoute <b>Texte</b> et insère-y les variables <b>Artiste</b> puis <b>Titre</b> (touche la variable « Shazam » pour choisir).</li>
-          <li>Ajoute <b>Encoder l'URL</b> (encoder le Texte).</li>
-          <li>Ajoute <b>URL</b> : colle l'adresse ci-dessous, puis la variable <b>Texte encodé</b> juste après.<div className="uri"><code>{UG_SEARCH}</code><button className="btn ghost sm" onClick={() => copyText(UG_SEARCH, setSmsg, 'Adresse copiée.')}>Copier</button></div></li>
-          <li>Ajoute <b>Ouvrir les URL</b>. Terminé.</li>
-        </ol>
-        <p className="small">Ensuite : bouton <Icon n="mic" size={14} /> en haut de PianoFlow → <b>Écouter avec Shazam</b>. Pour aller encore plus vite, sans ouvrir PianoFlow : Réglages iPhone → Accessibilité → Toucher → <b>Toucher le dos</b> (double toucher), ou le <b>bouton Action</b>.</p>
-        <div className="btnrow"><a className="btn pink sm" href={shortcutUrl()}><Icon n="mic" size={16} /> Tester le raccourci</a></div>
+      <section className="card" id="audd">
+        <h2><Icon n="mic" /> Reconnaître une chanson</h2>
+        <p className="small">Le bouton micro en haut de l'app écoute la chanson et ouvre ses accords dans Ultimate Guitar. Ça marche tout de suite, sans rien configurer (environ 10 fois par jour).</p>
+        <p className="small"><b>Optionnel, pour en faire plus</b> : crée un compte gratuit sur <a href="https://dashboard.audd.io" target="_blank" rel="noreferrer">dashboard.audd.io</a> et colle ton jeton (API token) ici. Il reste seulement sur ton téléphone.</p>
+        <input type="text" placeholder="Jeton AudD (optionnel)" value={tok} onChange={e => setTok(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+        <div className="btnrow" style={{ marginTop: 12 }}><button className="btn cyan sm" onClick={() => { setAuddToken(tok); setSmsg(tok.trim() ? 'Jeton enregistré.' : 'Jeton retiré.'); }}>Enregistrer</button></div>
         {smsg && <p className="small hint-msg">{smsg}</p>}
       </section>
 

@@ -1,14 +1,81 @@
 import { matchKey, slug, type Genre, type Song } from '../data/catalog';
 import type { Track } from './spotify';
 
-/** Name the iPhone Shortcut must have, exactly. */
-export const SHORTCUT_NAME = 'PianoFlow Shazam';
 export const UG_SEARCH = 'https://www.ultimate-guitar.com/search.php?search_type=title&value=';
 
 export const ugSearchUrl = (artist: string, title: string) =>
   UG_SEARCH + encodeURIComponent(`${artist.split(',')[0].trim()} ${title}`.trim()).replace(/%20/g, '+');
 
-export const shortcutUrl = (name = SHORTCUT_NAME) => 'shortcuts://run-shortcut?name=' + encodeURIComponent(name);
+/* ---------- Écoute au micro + AudD ---------- */
+const TOKEN_KEY = 'pianoflow.audd';
+/** Public demo token: ~10 recognitions a day, no account needed. */
+export const DEMO_TOKEN = 'test';
+export const getAuddToken = () => localStorage.getItem(TOKEN_KEY) || '';
+export const setAuddToken = (t: string) => t.trim() ? localStorage.setItem(TOKEN_KEY, t.trim()) : localStorage.removeItem(TOKEN_KEY);
+
+export class RecognizeError extends Error {
+  constructor(public code: 'mic' | 'nomatch' | 'limit' | 'network' | 'unsupported', message: string) { super(message); }
+}
+
+/** First audio format this browser can record (iPhone: mp4, Chrome: webm). */
+export function pickMime(isSupported: (m: string) => boolean): string {
+  return ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(m => isSupported(m)) || '';
+}
+
+export async function recordClip(ms = 8000, onTick?: (left: number) => void): Promise<Blob> {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined')
+    throw new RecognizeError('unsupported', "Ce navigateur ne permet pas d'enregistrer le son.");
+  let stream: MediaStream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch { throw new RecognizeError('mic', "Accès au micro refusé. Autorise le micro pour PianoFlow dans les réglages du téléphone."); }
+  const mime = pickMime(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const chunks: Blob[] = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const done = new Promise<Blob>(res => { rec.onstop = () => res(new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' })); });
+  rec.start();
+  const t0 = Date.now();
+  const iv = setInterval(() => onTick?.(Math.max(0, Math.ceil((ms - (Date.now() - t0)) / 1000))), 250);
+  await new Promise(r => setTimeout(r, ms));
+  clearInterval(iv);
+  rec.stop();
+  const blob = await done;
+  stream.getTracks().forEach(t => t.stop());
+  return blob;
+}
+
+export interface Hit { title: string; artist: string; album?: string; year?: number; image?: string; spotifyId?: string }
+
+/** AudD JSON → Hit (null = not recognized). Throws on API errors. */
+export function parseAudd(d: any): Hit | null {
+  if (d?.status === 'error') {
+    const c = d.error?.error_code;
+    if (c === 901 || c === 902 || c === 900) throw new RecognizeError('limit', 'Limite de reconnaissances gratuites atteinte pour aujourd\'hui. Ajoute ton jeton AudD gratuit dans Réglages.');
+    throw new RecognizeError('network', d.error?.error_message || 'Erreur du service de reconnaissance.');
+  }
+  const r = d?.result;
+  if (!r?.title) return null;
+  return {
+    title: r.title, artist: r.artist, album: r.album, year: parseInt(r.release_date) || undefined,
+    image: r.spotify?.album?.images?.[1]?.url || r.spotify?.album?.images?.[0]?.url || r.apple_music?.artwork?.url?.replace('{w}x{h}', '300x300'),
+    spotifyId: r.spotify?.id,
+  };
+}
+
+export async function identify(blob: Blob, token = getAuddToken() || DEMO_TOKEN): Promise<Hit> {
+  const fd = new FormData();
+  fd.append('api_token', token);
+  fd.append('return', 'spotify,apple_music');
+  fd.append('file', blob, 'clip.' + (blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm'));
+  let d: unknown;
+  try { d = await (await fetch('https://api.audd.io/', { method: 'POST', body: fd })).json(); }
+  catch { throw new RecognizeError('network', 'Impossible de joindre le service de reconnaissance. Vérifie ta connexion.'); }
+  const hit = parseAudd(d);
+  if (!hit) throw new RecognizeError('nomatch', "Chanson non reconnue. Rapproche le téléphone de la musique et réessaie.");
+  return hit;
+}
+
+export const hitToTrack = (h: Hit): Track => ({ id: h.spotifyId || '', uri: h.spotifyId ? 'spotify:track:' + h.spotifyId : '', name: h.title, artist: h.artist, album: h.album || '', image: h.image || '', imageSmall: h.image || '', durationMs: 0, year: h.year || 0 });
 
 export function trackToSong(t: Track, genre?: Genre): Song {
   return { id: slug(t.artist + ' ' + t.name), title: t.name, artist: t.artist, year: t.year, genre, top100: false, lang: genre === 'Québec' || genre === 'Chanson française' ? 'fr' : 'en', custom: true };

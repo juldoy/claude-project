@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findInCatalog, shortcutUrl, trackToSong, ugSearchUrl } from '../src/lib/recognize';
+import { findInCatalog, parseAudd, pickMime, trackToSong, ugSearchUrl } from '../src/lib/recognize';
 import { parseNowPlaying, type Track } from '../src/lib/spotify';
 import type { Song } from '../src/data/catalog';
 
@@ -8,7 +8,6 @@ const raw = { id: 'x', uri: 'spotify:track:x', name: 'Let It Be - Remastered 200
 describe('recognize', () => {
   it('builds UG search urls with accents and &', () => {
     expect(ugSearchUrl('Céline Dion, Peabo Bryson', 'Beauty & the Beast')).toBe('https://www.ultimate-guitar.com/search.php?search_type=title&value=C%C3%A9line+Dion+Beauty+%26+the+Beast');
-    expect(shortcutUrl()).toBe('shortcuts://run-shortcut?name=PianoFlow%20Shazam');
   });
   it('parses currently-playing', () => {
     expect(parseNowPlaying(null)).toBeNull();
@@ -24,5 +23,16 @@ describe('recognize', () => {
     expect(findInCatalog(t, songs)?.id).toBe('let-it-be');
     expect(findInCatalog(t, [])).toBeUndefined();
     expect(trackToSong(t).custom).toBe(true);
+  });
+  it('parses AudD responses', () => {
+    expect(parseAudd({ status: 'success', result: null })).toBeNull();
+    const h = parseAudd({ status: 'success', result: { title: 'Hallelujah', artist: 'Jeff Buckley', release_date: '1994-08-23', spotify: { id: 'abc', album: { images: [{ url: 'l' }, { url: 'm' }] } } } })!;
+    expect(h).toMatchObject({ title: 'Hallelujah', artist: 'Jeff Buckley', year: 1994, image: 'm', spotifyId: 'abc' });
+    expect(() => parseAudd({ status: 'error', error: { error_code: 901, error_message: 'limit' } })).toThrow(/Limite/);
+  });
+  it('picks a recording format', () => {
+    expect(pickMime(m => m === 'audio/mp4')).toBe('audio/mp4');
+    expect(pickMime(m => m.startsWith('audio/webm'))).toBe('audio/webm;codecs=opus');
+    expect(pickMime(() => false)).toBe('');
   });
 });
