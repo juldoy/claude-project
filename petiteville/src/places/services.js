@@ -124,7 +124,7 @@ export function buildServices() {
           skirt: false,
           shoe: 0x1b1b1b,
         });
-        rebuildPlayer();
+        rebuildPlayer(true);
         kaching();
         toast("Pompier prêt à l'action!");
       },

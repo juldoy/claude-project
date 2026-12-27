@@ -38,6 +38,12 @@ export function enter(i) {
     if (B[i].onEnter) B[i].onEnter();
   });
 }
+/* devant la porte extérieure du bâtiment i : [x, z, face, camYaw] (étage sans porte : celle du rez-de-chaussée) */
+export function exitPos(i) {
+  const b = B[B[i].base ?? i];
+  if (b.exit) return b.exit.slice(0, 4);
+  return [b.k === 'garage' ? b.x + (b.s < 0 ? 3.2 : -3.2) : b.x, b.s * 8.2, b.s < 0 ? 0 : PI, b.s < 0 ? PI : 0];
+}
 /* `then` (facultatif) : appelé une fois dehors, après le fondu */
 export function exitTo(i, then) {
   endMg();
@@ -49,19 +55,13 @@ export function exitTo(i, then) {
   PV.songEnd = 0;
   fade(() => {
     /* étage sans porte extérieure (hôtel, hôpital) : on ressort par le rez-de-chaussée */
-    const b = B[B[i].base ?? i];
     PV.inside = -1;
     stopMelody();
     PV.songEnd = 0;
-    if (b.exit) {
-      PV.player.position.set(b.exit[0], 0, b.exit[1]);
-      PV.face = b.exit[2];
-      PV.camYaw = b.exit[3];
-    } else {
-      PV.player.position.set(b.k === 'garage' ? b.x + (b.s < 0 ? 3.2 : -3.2) : b.x, 0, b.s * 8.2);
-      PV.camYaw = b.s < 0 ? PI : 0;
-      PV.face = b.s < 0 ? 0 : PI;
-    }
+    const [x, z, face, yaw] = exitPos(i);
+    PV.player.position.set(x, 0, z);
+    PV.face = face;
+    PV.camYaw = yaw;
     setIndoor(false);
     hud();
     if (then) then();

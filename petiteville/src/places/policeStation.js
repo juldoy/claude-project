@@ -346,7 +346,7 @@ export function buildPoliceInterior(IP) {
     "Enfiler l'uniforme de policier",
     () => {
       Object.assign(plook, { uniform: 'police', top: 'long', hat: 'cap', hatC: 0x1d2b4a, skirt: false });
-      rebuildPlayer();
+      rebuildPlayer(true);
       kaching();
       toast('Agent ' + pick(['Tremblay', 'Gagnon', 'Roy', 'Côté']) + ', au rapport!');
     },

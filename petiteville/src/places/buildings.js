@@ -1151,6 +1151,8 @@ export function buildShops() {
 export function init() {
   try {
     const sv = JSON.parse(localStorage.getItem('pv_look') || 'null');
+    /* anciennes sauvegardes faites en uniforme de police : on garde le reste du look */
+    if (sv && sv.uniform) for (const k of ['uniform', 'top', 'hat', 'hatC', 'skirt']) delete sv[k];
     if (sv) Object.assign(plook, sv);
   } catch (e) {}
 }
