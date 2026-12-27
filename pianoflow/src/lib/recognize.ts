@@ -3,8 +3,12 @@ import type { Track } from './spotify';
 
 export const UG_SEARCH = 'https://www.ultimate-guitar.com/search.php?search_type=title&value=';
 
+/** "Let It Be - Remastered 2009", "Song (feat. X)", "Song [Live]" → titre nu, pour la recherche UG. */
+export const cleanTitle = (title: string) =>
+  title.replace(/\s+-\s+.*$/, '').replace(/\s*[([](feat\.?|ft\.?|with|featuring)\b[^)\]]*[)\]]/gi, '').replace(/\s*\[[^\]]*\]/g, '').trim() || title;
+
 export const ugSearchUrl = (artist: string, title: string) =>
-  UG_SEARCH + encodeURIComponent(`${artist.split(',')[0].trim()} ${title}`.trim()).replace(/%20/g, '+');
+  UG_SEARCH + encodeURIComponent(`${artist.split(',')[0].trim()} ${cleanTitle(title)}`.trim()).replace(/%20/g, '+');
 
 /* ---------- Écoute au micro + AudD ---------- */
 const TOKEN_KEY = 'pianoflow.audd';

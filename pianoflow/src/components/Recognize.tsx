@@ -36,6 +36,7 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
     setPhase('spotify'); setMsg(''); setTrack(null);
     try {
       const t = await sp.nowPlaying();
+      if (t) { setPhase('tab'); await Promise.race([findTabUrl(t.artist, t.name), new Promise(r => setTimeout(r, 15000))]); }
       setTrack(t);
       if (!t) setMsg('Rien ne joue sur Spotify en ce moment.');
     } catch (e) { setMsg((e as Error).message); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findInCatalog, parseAudd, pickMime, trackToSong, ugSearchUrl } from '../src/lib/recognize';
+import { cleanTitle, findInCatalog, parseAudd, pickMime, trackToSong, ugSearchUrl } from '../src/lib/recognize';
 import { parseNowPlaying, type Track } from '../src/lib/spotify';
 import type { Song } from '../src/data/catalog';
 
@@ -8,6 +8,13 @@ const raw = { id: 'x', uri: 'spotify:track:x', name: 'Let It Be - Remastered 200
 describe('recognize', () => {
   it('builds UG search urls with accents and &', () => {
     expect(ugSearchUrl('Céline Dion, Peabo Bryson', 'Beauty & the Beast')).toBe('https://www.ultimate-guitar.com/search.php?search_type=title&value=C%C3%A9line+Dion+Beauty+%26+the+Beast');
+  });
+  it('cleans Spotify titles for UG search', () => {
+    expect(cleanTitle('Let It Be - Remastered 2009')).toBe('Let It Be');
+    expect(cleanTitle('Lose Control (feat. X)')).toBe('Lose Control');
+    expect(cleanTitle('Hallelujah [Live]')).toBe('Hallelujah');
+    expect(cleanTitle("Don't Stop Me Now (Live)")).toBe("Don't Stop Me Now (Live)");
+    expect(ugSearchUrl('The Beatles', 'Let It Be - Remastered 2009')).toMatch(/value=The\+Beatles\+Let\+It\+Be$/);
   });
   it('parses currently-playing', () => {
     expect(parseNowPlaying(null)).toBeNull();
