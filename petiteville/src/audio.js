@@ -7,7 +7,10 @@ let _rz = 0, // dernier essai de resume() hors geste (limité)
   _ct = -1, // dernier currentTime vu
   _ctW = 0, // heure murale où currentTime a bougé pour la dernière fois
   _dead = false, // contexte « running » mais figé (bogue iOS) → recréé au prochain geste
-  _el = null; // élément <audio> muet gardé en vie (session audio iOS)
+  _el = null, // élément <audio> muet gardé en vie (session audio iOS)
+  _gest = false, // un premier geste a eu lieu
+  _gT = -1e9, // heure du dernier geste
+  _ok = false; // currentTime a déjà avancé dans ce contexte
 function makeAC() {
   AC = new (window.AudioContext || window.webkitAudioContext)();
   const cp = AC.createDynamicsCompressor();
@@ -24,21 +27,34 @@ function makeAC() {
   _ct = -1;
   _ctW = performance.now();
   _dead = false;
+  _ok = false;
   _unl = false;
+}
+/* contexte prêt à jouer : sinon les sons s'empilent sur un temps figé et sortent tous d'un coup, bien plus tard
+   (Jul, 27 déc. 2026 : « le son embarque beaucoup plus tard à l'occasion »). Juste après un geste, un resume()
+   en cours compte comme prêt (il aboutit en quelques ms). */
+const ready = () => !_dead && (AC.state === 'running' || performance.now() - _gT < 400);
+// crée le contexte s'il manque ; seulement après un premier geste (créé hors geste, iOS le démarre mal ou en retard)
+function ctx() {
+  if (!_gest) return null;
+  if (!AC || AC.state === 'closed') makeAC();
+  return AC;
 }
 export const ac = () => {
   try {
-    if (!AC || AC.state === 'closed') makeAC();
-    if (AC.state !== 'running') {
+    const a = ctx();
+    if (!a) return null;
+    if (a.state !== 'running') {
       // hors geste, iOS refuse : on réessaie au plus 1 fois par seconde
       const n = performance.now();
       if (n - _rz > 1000) {
         _rz = n;
-        AC.resume().catch(() => {});
+        a.resume().catch(() => {});
       }
     }
+    return ready() ? a : null;
   } catch (e) {}
-  return AC;
+  return null;
 };
 /* Surveille le contexte (appelé à chaque image) : sur iOS, après une interruption
    ou un retour d'arrière-plan, il peut rester « running » sans que le temps avance. */
@@ -50,9 +66,10 @@ export function audioWatch() {
     return;
   }
   if (AC.currentTime !== _ct) {
+    if (_ct >= 0) _ok = true;
     _ct = AC.currentTime;
     _ctW = n;
-  } else if (n - _ctW > 1500) _dead = true;
+  } else if (n - _ctW > (_ok ? 1500 : 4000)) _dead = true; // un contexte neuf peut mettre un moment à partir
 }
 // WAV muet de 0,5 s (un fichier vide ne démarre pas la session audio sur iOS)
 function silentWav() {
@@ -88,6 +105,8 @@ function keepSession() {
 }
 export let _unl = false;
 export const unlockAudio = () => {
+  _gest = true;
+  _gT = performance.now();
   if (AC && _dead) {
     // contexte figé : on le remplace (doit se faire pendant un geste sur iOS)
     try {
@@ -95,7 +114,10 @@ export const unlockAudio = () => {
     } catch (e) {}
     AC = null;
   }
-  const a = ac();
+  let a = null;
+  try {
+    a = ctx();
+  } catch (e) {}
   if (!a) return;
   keepSession();
   if (a.state !== 'running') a.resume().catch(() => {});

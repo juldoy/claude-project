@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
-import { MASTER, ac, noise, tone } from '../audio.js';
+import { AC, MASTER, ac, noise, tone } from '../audio.js';
 import { keys } from '../controls.js';
 import { $, FOG, PI, camera, scene, sky } from '../core/engine.js';
 import { M } from '../core/textures.js';
@@ -439,7 +439,7 @@ export function flyHud() {
 /* ---------- son du moteur et du vent ---------- */
 export function planeSound(F) {
   const a = F ? ac() : null;
-  if (FLY.snd && FLY.snd.a !== a && F) FLY.snd = null; // contexte audio recréé
+  if (FLY.snd && FLY.snd.a !== AC && F) FLY.snd = null; // contexte audio recréé (pas seulement suspendu)
   if (F && a && !FLY.snd) {
     try {
       const o = a.createOscillator(),
