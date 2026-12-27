@@ -10,7 +10,7 @@ import { startReturn, updateReturn, walkerAvoid } from './npcs/walkers.js';
 import { jx, jy, keys } from './controls.js';
 import { $, PI, camera, renderer, scene, sky, sun } from './core/engine.js';
 import { adaptRes, renderNear, skipFrame, updateRoomLights } from './core/perf.js';
-import { updateBatches } from './core/batch.js';
+import { batchNow, updateBatches } from './core/batch.js';
 import { colliders, rnd, steps } from './core/textures.js';
 import { songMenu } from './music.js';
 import { indoorAt, indoorShove, updateIndoorPeople } from './npcs/indoor.js';
@@ -1235,6 +1235,21 @@ export function start(d) {
   }
   if (PV.inside < 0) spreadWalkers(PV.player.position.x, PV.player.position.z);
   hud();
+  /* regroupement des objets et premières images sous l'écran de chargement (Jul, 27 déc. 2026 : « petit sacadement »
+     ~1 s après le départ). Avant, le regroupement se faisait 2 s après le départ (~0,6 s de gel) et les 2 premières
+     images (envoi au GPU, ombres, PNJ habillés) coûtaient ~0,4 s chacune, en plein premier pas du joueur. */
+  batchNow(() => {
+    PV.t += 0.05;
+    update(0.05);
+  }, 24); /* makeBatches compile aussi tous les shaders : sinon chaque nouveau lieu en vue fige le jeu */
+  for (let i = 0; i < 3; i++) {
+    PV.t += 1 / 60;
+    update(1 / 60);
+    updateBatches();
+    updateBody(PV.player);
+    updateNpcBodies(PEOPLE, camera.position);
+    renderNear(camera, undefined, PV.inside < 0 ? 900 : Infinity);
+  }
   $('load').remove();
   window.claude?.hot?.snapshot?.(() => ({
     x: PV.player.position.x,
@@ -1302,8 +1317,6 @@ export function start(d) {
       PEOPLE,
       steps,
     };
-  /* compile tous les shaders dès le chargement : sinon chaque nouveau lieu en vue fige le jeu (surtout sur iPhone) */
-  renderer.compile(scene, camera);
   loop();
 }
 

@@ -1,6 +1,6 @@
 /* ---------- Performance : regroupement des petits objets immobiles ----------
    La ville compte des milliers de petites boîtes (bordures, poteaux, meubles…) qui coûtent chacune un appel de dessin.
-   Après le démarrage, les meshes simples (de la scène ou de ses groupes) qui n'ont pas bougé sont fusionnés, par matériau
+   Au démarrage (sous l'écran de chargement, `batchNow`), les meshes simples (de la scène ou de ses groupes) qui n'ont pas bougé sont fusionnés, par matériau
    et par case de 50 m, en un seul mesh. Les originaux restent dans la scène (la logique du jeu n'y voit aucune
    différence) mais ne sont plus dessinés (calque 31). À chaque image, si un original bouge, change de matériau ou de
    géométrie, est masqué ou retiré (lui ou un groupe parent), il sort du lot pour toujours et redevient dessiné normalement.
@@ -383,6 +383,17 @@ function eject(it, dirty) {
   const ix = b.mesh.geometry.index;
   ix.array.fill(0, it.i0, it.i0 + it.ic);
   ix.needsUpdate = true;
+}
+
+/* regroupement fait d'avance, pendant l'écran de chargement : observe `n` pas de jeu (`step`) puis fusionne.
+   Avant (déc. 2026), il se faisait 2 s après le départ, en plein jeu : ~0,6 s de gel (plus sur iPad) juste après
+   que le joueur commence à bouger (« petit sacadement » signalé par Jul). */
+export function batchNow(step, n) {
+  frame = 29;
+  updateBatches(); /* photo de l'état (frame 30) */
+  for (let i = 0; i < n; i++) step();
+  makeBatches();
+  frame = 120;
 }
 
 /* appelé à chaque image avant le rendu */

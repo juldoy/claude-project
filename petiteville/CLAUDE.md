@@ -212,7 +212,7 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   `localToWorld`/`matrixWorld` direct. Ajouter un gros lieu = idéalement un `Group` par zone, enfant direct de la scène.
   `adaptRes()` baisse la résolution (jusqu'à 1×) si < 45 images/s pendant 2 s, la remonte quand c'est fluide.
   Grand écran : au plus ~2,4 M pixels dessinés (MacBook Retina plein écran : 5 M avant).
-- **Regroupement** (`core/batch.js`, `updateBatches()` dans `loop()`) : 2 s après le départ, les petits meshes opaques
+- **Regroupement** (`core/batch.js`, `updateBatches()` dans `loop()`) : au départ, sous l'écran de chargement (`batchNow` dans `start()`, 24 pas de jeu observés), les petits meshes opaques
   immobiles (≤ 1 200 sommets, sans `userData`) sont fusionnés par case de 100 m (couleur/rugosité/métal dans les sommets) ; les
   originaux restent dans la scène sur le calque 31 (non dessinés). Un original qui bouge, change de matériau/géométrie,
   est masqué ou retiré (lui ou un groupe parent) sort du lot pour toujours. Donc : pour animer un objet, changer sa
