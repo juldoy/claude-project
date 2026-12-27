@@ -123,10 +123,10 @@ function decoDelorean(g, S, bodyMat, bx) {
   g.add(fc);
 }
 
-/* ---------- création, au bord de la rue devant Ta maison ---------- */
+/* ---------- création, au bord de la rue en face de l'hôpital (demande de Jul) ---------- */
 export function buildDelorean() {
   if (!CARS.delorean) deloreanSpec();
-  const x = -37.5,
+  const x = -67,
     z = 2.2,
     h = PI / 2,
     k = makeCar(0xd4d7da, 'delorean'),
