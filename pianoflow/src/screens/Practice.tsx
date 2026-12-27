@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Cover, Icon, Stars, ugUrl } from '../components/ui';
+import { Cover, Icon, Stars, UgLink } from '../components/ui';
 import { ChordSheet, LyricsView } from '../components/sheet';
 import { ChordPlacer } from '../components/ChordPlacer';
 import { PROGRESSIONS } from '../data/progressions';
@@ -150,7 +150,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
             {stand && <div className="stand-bar"><button className="btn pink sm" onClick={() => togglePlay()}><Icon n={p.st?.playing ? 'pause' : 'play'} size={16} /></button><button className="btn ghost sm" onClick={() => seekBy(-10000)}>-10 s</button><button className="btn ghost sm" onClick={cycleLoop}>A-B</button></div>}
             {!stand && <div className="btnrow" style={{ marginTop: 16 }}>
               <button className="btn fire" onClick={() => train(sheetChords(sheet, tr), song.title)}><Icon n="bolt" size={18} /> Entraîner ces accords</button>
-              <a className="btn ghost sm" href={ugUrl(song)} target="_blank" rel="noreferrer"><Icon n="guitar" size={16} /> Ultimate Guitar</a>
+              <UgLink artist={song.artist} title={song.title} />
             </div>}
           </> : (
             <div className="nosheet">
@@ -169,7 +169,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
                 <p className="small">Choisis la tonalité, puis touche les accords et les mots des paroles. Si la chanson joue, tu peux aussi les taper au rythme de la musique.</p>
                 <button className="btn pink big" onClick={() => setEdit(true)}><Icon n="edit" size={20} /> Ajouter les accords</button>
               </>}
-              <a className="btn ghost sm" href={ugUrl(song)} target="_blank" rel="noreferrer"><Icon n="guitar" size={16} /> Voir sur Ultimate Guitar</a>
+              <UgLink artist={song.artist} title={song.title} label="Voir sur Ultimate Guitar" />
             </div>
           )}
         </section>

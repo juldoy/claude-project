@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Song } from '../data/catalog';
 import * as sp from '../lib/spotify';
 import { ugSearchUrl } from '../lib/recognize';
+import { useUgLink } from '../lib/ugtab';
 
 const P: Record<string, ReactNode> = {
   compass: <><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></>,
@@ -82,4 +83,13 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export const ugUrl = (s: Song) => ugSearchUrl(s.artist, s.title);
+
+/** Ultimate Guitar button: opens the UG app directly on the chord sheet when found. */
+export function UgLink({ artist, title, label = 'Ultimate Guitar', className = 'btn ghost sm', size = 16 }: { artist: string; title: string; label?: string; className?: string; size?: number }) {
+  const { href, direct, loading } = useUgLink(artist, title);
+  return (
+    <a className={className} href={href} target="_blank" rel="noreferrer" title={direct ? 'Ouvre la partition dans l\'app Ultimate Guitar' : 'Recherche sur Ultimate Guitar'}>
+      <Icon n="guitar" size={size} /> {label}{loading ? ' …' : ''}
+    </a>
+  );
+}
