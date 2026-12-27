@@ -254,7 +254,6 @@ function buildPieuvre() {
   FUN.pieuvre = PU;
   mapLabels.push({ n: 'La Pieuvre', door: { x: C.x + 10.5, z: C.z } });
   /* file d'attente le long de la clôture, entrée à l'est sur la petite allée */
-  queueLine(C.x + 9.2, C.z + 0.4, PI / 2, '', null, -1);
   path(-177, C.z + 2.7, -164, C.z + 2.7, 2.6);
   const s0 = {
     x: C.x + 10.4,
@@ -285,6 +284,8 @@ function buildPieuvre() {
     },
   };
   spots.push(s0);
+  /* embarquement aussi à l'entrée de la file (sur l'allée) : les gens dans la file bloquent les couloirs */
+  queueLine(C.x + 9.2, C.z + 0.4, PI / 2, '', s0, -1);
 }
 function updatePieuvre(dt, near) {
   const PU = FUN.pieuvre,
