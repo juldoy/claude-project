@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Song } from '../data/catalog';
 import * as sp from '../lib/spotify';
+import { ugSearchUrl } from '../lib/recognize';
 
 const P: Record<string, ReactNode> = {
   compass: <><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></>,
@@ -45,6 +46,7 @@ const hue = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charC
 let queue: Promise<unknown> = Promise.resolve();
 const enqueue = <T,>(fn: () => Promise<T>) => { const r = queue.then(fn, fn); queue = r.catch(() => {}).then(() => new Promise(res => setTimeout(res, 120))); return r; };
 
+export { ugSearchUrl };
 export function Cover({ song, big }: { song: Song; big?: boolean }) {
   const cached = sp.cachedTrack(song.id);
   const [img, setImg] = useState<string>(cached ? (big ? cached.image : cached.imageSmall) : '');
@@ -80,4 +82,4 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export const ugUrl = (s: Song) => 'https://www.ultimate-guitar.com/search.php?' + new URLSearchParams({ search_type: 'title', value: `${s.artist.split(',')[0]} ${s.title}` });
+export const ugUrl = (s: Song) => ugSearchUrl(s.artist, s.title);

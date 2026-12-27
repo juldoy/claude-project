@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DECADES, GENRES, decadeLabel, filterSongs, rankLabel, slug, songOfDay, sortSongs, EMPTY_FILTERS, type Filters, type Genre, type Song, type Source } from '../data/catalog';
+import { DECADES, GENRES, decadeLabel, filterSongs, rankLabel, songOfDay, sortSongs, EMPTY_FILTERS, type Filters, type Genre, type Song, type Source } from '../data/catalog';
 import { Chip, Cover, Icon, Stars } from '../components/ui';
 import { addCustom, allSongs, openSong, setState, toggleFav, useApp } from '../lib/store';
 import * as sp from '../lib/spotify';
+import { trackToSong } from '../lib/recognize';
 
 const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 const PAGE = 60;
@@ -32,9 +33,6 @@ export function SongCard({ song, onOpen }: { song: Song; onOpen: () => void }) {
   );
 }
 
-function trackToSong(t: sp.Track, genre?: Genre): Song {
-  return { id: slug(t.artist + ' ' + t.name), title: t.name, artist: t.artist, year: t.year, genre, top100: false, lang: genre === 'Québec' || genre === 'Chanson française' ? 'fr' : 'en', custom: true };
-}
 
 function yearRange(f: Filters): string {
   let a = f.yearFrom, b = f.yearTo;

@@ -210,3 +210,20 @@ code{background:#0d0829;border:1px solid var(--line);border-radius:6px;padding:1
 .badge.gold{background:linear-gradient(180deg,#fff27a,#ffb703);box-shadow:0 0 10px rgba(255,183,3,.6)}
 .badge.piano{background:linear-gradient(180deg,#c49bff,#7a45f0);color:#fff}
 .sentinel{display:flex;justify-content:center;padding:16px;color:var(--mute);min-height:40px}
+/* Reconnaître */
+.headr{display:flex;align-items:center;gap:8px}
+.recog-btn{color:var(--pink);border-color:rgba(255,61,168,.5);box-shadow:0 0 18px -6px var(--pink)}
+.recog{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.recog-main{display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
+.recog .muted{opacity:.75;margin:0}
+.linkbtn{appearance:none;background:none;border:0;padding:0;color:var(--cyan);font:inherit;text-decoration:underline;cursor:pointer}
+.recog-or{display:flex;align-items:center;gap:10px;opacity:.6;font-size:13px}
+.recog-or::before,.recog-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.recog>.btn.ghost{display:flex;align-items:center;justify-content:center;gap:8px}
+.recog-hit{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:18px;background:rgba(21,15,58,.6)}
+.recog-hit img{border-radius:10px}
+.recog-meta{display:flex;flex-direction:column;min-width:0}
+.recog-meta b,.recog-meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recog-meta span{opacity:.75;font-size:14px}
+.recog-hit .btnrow{grid-column:1/-1}
+#shazam{scroll-margin-top:90px}

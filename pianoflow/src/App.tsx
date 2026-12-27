@@ -4,6 +4,7 @@ import { Practice } from './screens/Practice';
 import { Library } from './screens/Library';
 import { Settings } from './screens/Settings';
 import { Icon } from './components/ui';
+import { Recognize } from './components/Recognize';
 import { mountChordRush, type ChordRushApi } from './chordrush/engine';
 import { pauseIfPlaying, usePlayerSync } from './lib/player';
 import * as sp from './lib/spotify';
@@ -21,6 +22,7 @@ export default function App() {
   const [tab, setTab] = useState(() => sessionStorage.getItem('pf.tab') || 'discover');
   const [toast, setToast] = useState('');
   const [, bump] = useState(0);
+  const [recog, setRecog] = useState(false);
   const crRoot = useRef<HTMLDivElement>(null);
   const cr = useRef<ChordRushApi | null>(null);
   usePlayerSync();
@@ -53,7 +55,10 @@ export default function App() {
       <div className="bg" /><div className="grid" />
       <header className="apphead">
         <h1 className="logo sm">PIANO<span>FLOW</span></h1>
-        {sp.isConnected() ? <span className="sp-on"><Icon n="spotify" size={16} /> Spotify</span> : <button className="btn ghost sm" onClick={() => go('settings')}>Connecter Spotify</button>}
+        <div className="headr">
+          {sp.isConnected() ? <span className="sp-on"><Icon n="spotify" size={16} /> Spotify</span> : <button className="btn ghost sm" onClick={() => go('settings')}>Connecter Spotify</button>}
+          <button className="iconbtn recog-btn" onClick={() => setRecog(true)} aria-label="Reconnaître une chanson" title="Reconnaître une chanson"><Icon n="mic" size={22} /></button>
+        </div>
       </header>
       <main className="wrap app">
         {tab === 'discover' && <Discover go={go} />}
@@ -69,6 +74,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      {recog && <Recognize onClose={() => setRecog(false)} go={go} />}
       {toast && <div className="toast app-toast">{toast}</div>}
     </>
   );

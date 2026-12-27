@@ -95,6 +95,16 @@ export async function searchPage(q: string, limit = 10, offset = 0): Promise<{ i
   return { items: (d?.tracks.items || []).filter(Boolean).map(toTrack), total: d?.tracks.total || 0 };
 }
 
+/** Body of /me/player/currently-playing → Track (null when nothing plays or it is a podcast). */
+export function parseNowPlaying(d: { item?: RawTrack | null; currently_playing_type?: string } | null): Track | null {
+  const t = d?.item;
+  if (!t || (d!.currently_playing_type && d!.currently_playing_type !== 'track') || !t.artists || !t.album) return null;
+  return toTrack(t);
+}
+export async function nowPlaying(): Promise<Track | null> {
+  return parseNowPlaying(await api<{ item: RawTrack | null; currently_playing_type: string }>('/me/player/currently-playing'));
+}
+
 const TRACK_CACHE = 'pianoflow.tracks';
 export function cachedTrack(key: string): Track | undefined { try { return JSON.parse(localStorage.getItem(TRACK_CACHE) || '{}')[key]; } catch { return undefined; } }
 export function cacheTrack(key: string, t: Track) {
