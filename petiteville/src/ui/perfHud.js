@@ -54,6 +54,7 @@ function report() {
         .join(' · ') || 'aucune'
     }`,
     `Pire saccade : ${P.worst.ms.toFixed(0)} ms (${P.worst.txt || '-'})`,
+    `Démarrage : jeu prêt en ${P.play ? (P.play / 1000).toFixed(1) : '?'} s · 15 premières s : ${P.early.n} saccades, ${(P.early.sum / 1000).toFixed(1)} s perdues, pire ${P.early.worst.toFixed(0)} ms`,
     `Partie : ${Math.round((performance.now() - P.t0) / 1000)} s`,
   ].join('\n');
 }
@@ -128,6 +129,12 @@ export function perfFrame(t0) {
     work = now - t0,
     gap = now - P.last;
   P.last = now;
+  if (!P.play) P.play = now; /* 1re image de jeu (écran de chargement retiré) */
+  else if (now - P.play < 15000 && gap > 50) {
+    P.early.n++;
+    P.early.sum += gap;
+    P.early.worst = Math.max(P.early.worst, gap);
+  }
   P.calls = renderer.info.render.calls;
   P.tris = renderer.info.render.triangles;
   P.n++;
@@ -245,6 +252,8 @@ export function init() {
     parts: '',
     fk: {},
     hc: {},
+    play: 0,
+    early: { n: 0, sum: 0, worst: 0 },
     worst: { ms: 0, txt: '' },
   });
 }
