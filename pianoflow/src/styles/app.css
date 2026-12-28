@@ -268,3 +268,4 @@ code{background:#0d0829;border:1px solid var(--line);border-radius:6px;padding:1
 .hub-input{text-align:center;color:var(--mute);font-size:14px;margin:4px 0 0}
 .hub-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .linkbtn{appearance:none;background:none;border:0;padding:0;color:var(--cyan);font:inherit;text-decoration:underline;cursor:pointer}
+.lv-play{width:min(220px,70%);margin:8px auto 0;height:8px}

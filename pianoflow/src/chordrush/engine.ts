@@ -88,6 +88,7 @@ const MARKUP = `<header class="top">
   <div class="chord" id="chordName">C</div>
   <div class="tones" id="tones"></div>
   <div class="hear" id="hear">J'entends : —</div>
+  <div class="lv lv-play" id="lvPlay"><i id="lvPlayFill"></i></div>
   <div class="count" id="countIn" hidden></div>
  </div>
  <div class="lane" id="lane"></div>
@@ -133,7 +134,7 @@ function toast(msg,ms){const t=$('#toast'); t.textContent=msg; t.hidden=false; c
 
 /* audio */
 let AC=null, deafUntil=0;
-function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}} if(AC&&AC.state==='suspended')AC.resume(); return AC;}
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}} if(AC&&AC.state!=='running'&&AC.state!=='closed')AC.resume().catch(()=>{}); return AC;}
 function tone(f,t0,dur,type,vol){const c=ac(); if(!c)return; const o=c.createOscillator(),g=c.createGain(); o.type=type; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t0); g.gain.linearRampToValueAtTime(vol,t0+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur); o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0+dur+0.05);}
 const mf=m=>440*Math.pow(2,(m-69)/12);
 function playChord(midis){const c=ac(); if(!c)return; const t=c.currentTime; midis.forEach((m,i)=>{tone(mf(m),t+i*0.012,1.3,'triangle',0.16/Math.sqrt(midis.length));tone(mf(m)*2,t+i*0.012,0.7,'sine',0.03);}); deafUntil=performance.now()+1700;}
@@ -143,15 +144,29 @@ function sfxMiss(){const c=ac(); if(!c)return; const t=c.currentTime; tone(180,t
 function click(acc){const c=ac(); if(!c)return; tone(acc?2000:1500,c.currentTime,0.05,'square',0.05);}
 
 /* input engines */
+let micStream=null, micSrc=null;
 let inMode=S.set.input||'mic', micOn=false, an=null, fbuf=null, midiOK=false, midiMsg='';
 const heldMidi=new Set(), screenHeld=new Set(), dbHist=[]; let lastOnsetAt=0;
+// iOS coupe le micro (piste « ended »/« muted ») et fige l'audio (« interrupted ») quand on change d'app
+// ou qu'un autre micro s'ouvre : on vérifie avant chaque partie et on rouvre au besoin.
+function micAlive(){
+  const t=micStream&&micStream.getAudioTracks()[0];
+  return !!(micOn&&an&&t&&t.readyState==='live'&&!t.muted&&AC&&AC.state==='running');
+}
+function stopMic(){
+  try{micSrc&&micSrc.disconnect();}catch(e){}
+  try{micStream&&micStream.getTracks().forEach(t=>t.stop());}catch(e){}
+  micStream=null; micSrc=null; an=null; micOn=false;
+}
 async function startMic(){
-  if(micOn) return true;
+  const c0=ac(); if(c0&&c0.state!=='running'){try{await c0.resume();}catch(e){}}
+  if(micAlive()) return true;
+  stopMic();
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('no');
     const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     const c=ac(); if(!c) throw new Error('no');
-    const src=c.createMediaStreamSource(st); an=c.createAnalyser(); an.fftSize=16384; an.smoothingTimeConstant=0.5; an.minDecibels=-110; an.maxDecibels=-10;
+    micStream=st; const src=c.createMediaStreamSource(st); micSrc=src; an=c.createAnalyser(); an.fftSize=16384; an.smoothingTimeConstant=0.5; an.minDecibels=-110; an.maxDecibels=-10;
     src.connect(an); fbuf=new Float32Array(an.frequencyBinCount); micOn=true; return true;
   }catch(e){micOn=false; return false;}
 }
@@ -175,14 +190,14 @@ async function startMidi(){
   }catch(e){midiOK=false; midiMsg='MIDI indisponible ici'; return false;}
 }
 async function ensureInput(){
-  if(inMode==='mic'&&!micOn){ if(!(await startMic())){ setInput('screen'); toast("Micro refusé ou indisponible. Je passe au clavier à l'écran. Ouvre le fichier HTML téléchargé dans Chrome pour utiliser le micro.",6000);} }
+  if(inMode==='mic'){ if(!(await startMic())){ setInput('screen'); toast("Micro refusé ou indisponible. Je passe au clavier à l'écran. Ouvre le fichier HTML téléchargé dans Chrome pour utiliser le micro.",6000);} }
   else if(inMode==='midi'&&!midiOK){ if(!(await startMidi())){ setInput('screen'); toast("Aucun clavier MIDI accessible. Je passe au clavier à l'écran.",5000);} }
   updateInputUI();
 }
 function setInput(m){inMode=m; S.set.input=m; save(); updateInputUI();}
 function updateInputUI(){
   $$('#inSeg .segb').forEach(b=>b.classList.toggle('on',b.dataset.in===inMode));
-  const go=$('#inGo'); go.hidden=inMode==='screen';
+  const go=$('#inGo'); go.hidden=inMode==='screen'; $('#lvPlay').hidden=inMode!=='mic';
   go.textContent=inMode==='mic'?(micOn?'Micro actif':'Activer le micro'):(midiOK?'Clavier connecté':'Connecter le clavier');
   setText('#inStatus',inMode==='mic'?(micOn?'Micro actif. Joue un accord.':'Micro inactif'):inMode==='midi'?(midiMsg||'Clavier MIDI non connecté'):"Touche les notes à l'écran pour former l'accord");
   $('#lvGate').style.left=Math.max(0,Math.min(100,(S.set.gate+100)/70*100))+'%';
@@ -286,7 +301,7 @@ function loop(now){
   requestAnimationFrame(loop);
   if(root.offsetParent===null) return;
   let mic=null;
-  if(inMode==='mic'&&micOn&&an){mic=micFrame(now); $('#lvFill').style.width=Math.max(0,Math.min(100,(mic.mx+100)/70*100))+'%';} else $('#lvFill').style.width='0%';
+  if(inMode==='mic'&&micOn&&an){mic=micFrame(now); const lw=Math.max(0,Math.min(100,(mic.mx+100)/70*100))+'%'; $('#lvFill').style.width=lw; $('#lvPlayFill').style.width=lw;} else {$('#lvFill').style.width='0%'; $('#lvPlayFill').style.width='0%';}
   drawFx();
   if(!G||G.done||$('#play').hidden) return;
   const T=G.target, thr=S.set.strict/100;
@@ -407,9 +422,11 @@ function wire(){
 }
 buildKb(); buildCm(); sizeFx(); wire(); renderPlayer(); renderSong(); renderSongs(); renderEx(); renderFree(); syncSettings(); updateInputUI(); tab('blitz'); show('home');
 requestAnimationFrame(loop);
+const onVis=async()=>{ if(document.hidden||!alive) return; ac(); if(inMode==='mic'&&micOn&&!micAlive()&&G&&!G.done&&!$('#play').hidden){ await startMic(); updateInputUI(); } };
+document.addEventListener('visibilitychange',onVis);
 function loadSong(syms,title){
   tab('song'); $('#songTitle').value=title||'Ma chanson'; $('#songText').value='| '+syms.join(' | ')+' |'; renderSong();
   root.scrollIntoView({block:'start'});
 }
-return { loadSong, destroy(){ alive=false; G=null; window.removeEventListener('resize',sizeFx); root.innerHTML=''; } };
+return { loadSong, destroy(){ alive=false; G=null; document.removeEventListener('visibilitychange',onVis); stopMic(); window.removeEventListener('resize',sizeFx); root.innerHTML=''; } };
 }
