@@ -18,3 +18,15 @@ describe('parseUgSearch', () => {
     expect(parseUgSearch(page([]))).toBeNull();
   });
 });
+
+import { ugContentToSheet } from '../src/lib/ugtab';
+describe('ugContentToSheet', () => {
+  it('turns UG markup into ChordPro with capo', () => {
+    const out = ugContentToSheet('[Verse 1]\n[tab]  [ch]C[/ch]                 [ch]Am[/ch]\nI heard there was a secret chord[/tab]', 1);
+    expect(out.startsWith('{comment: Capo 1}')).toBe(true);
+    expect(out).toContain('[C]');
+    expect(out).toContain('[Am]');
+    expect(out).toContain('secret chord');
+    expect(out).not.toContain('[ch]');
+  });
+});

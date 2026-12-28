@@ -67,8 +67,8 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
           <div className="recog-hit">
             {track.imageSmall ? <img src={track.imageSmall} alt="" width={64} height={64} /> : <div className="recog-noimg"><Icon n="piano" size={28} /></div>}
             <div className="recog-meta"><b>{track.name}</b><span>{track.artist}</span></div>
-            <UgLink artist={track.artist} title={track.name} label="Ouvrir dans UG" className="btn cyan recog-ug" size={18} />
-            <button className="btn lime sm recog-ug" onClick={() => practice(track)}><Icon n="piano" size={16} /> Pratiquer dans PianoFlow</button>
+            <button className="btn lime recog-ug" onClick={() => practice(track)}><Icon n="piano" size={18} /> Voir les accords</button>
+            <UgLink artist={track.artist} title={track.name} label="Ouvrir dans l'app UG" className="btn ghost sm recog-ug" />
           </div>
         )}
 

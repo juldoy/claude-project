@@ -235,3 +235,6 @@ code{background:#0d0829;border:1px solid var(--line);border-radius:6px;padding:1
 #audd{scroll-margin-top:90px}
 .worker-code{width:100%;font:12px/1.4 ui-monospace,Menlo,monospace;background:#0d0926;color:var(--cyan);border:1px solid var(--line);border-radius:12px;padding:10px;resize:vertical}
 #relay{scroll-margin-top:90px}
+.ug-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;color:var(--cyan);padding:18px 0;animation:recogblink 1.2s ease-in-out infinite}
+@keyframes recogblink{50%{opacity:.45}}
+.ug-note{display:flex;align-items:center;gap:6px;margin:0 0 8px}

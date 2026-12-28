@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cleanTitle, ugSearchUrl } from './recognize';
+import { ugToChordPro } from './chordpro';
 
 /**
  * Lien direct vers une partition UG (…/tab/artiste/chanson-chords-123).
@@ -22,7 +23,7 @@ export const setRelay = (u: string) => {
 const relays = () => PUBLIC_RELAYS;
 
 /** Code du Worker Cloudflare à coller. Passe par l'API de l'app UG (le site web bloque Cloudflare). */
-export const workerCode = (origin: string) => `// Relais PianoFlow v2 : trouve la partition d'accords Ultimate Guitar
+export const workerCode = (origin: string) => `// Relais PianoFlow v3 : trouve la partition d'accords Ultimate Guitar et son contenu
 const ALLOWED = [${JSON.stringify(origin)}, 'http://localhost:5173', 'http://localhost:4173'];
 const slug = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const norm = s => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -30,15 +31,19 @@ async function md5(s) {
   const h = await crypto.subtle.digest('MD5', new TextEncoder().encode(s));
   return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-async function search(params) {
+async function ugHeaders() {
   const dev = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
   const d = new Date();
   const key = await md5(dev + d.toISOString().slice(0, 10) + ':' + d.getUTCHours() + 'createLog()');
-  const r = await fetch('https://api.ultimate-guitar.com/api/v1/tab/search?' + new URLSearchParams({ ...params, page: '1' }) + '&type[]=300', {
-    headers: { 'User-Agent': 'UGT_ANDROID/7.6.0 (Pixel 7; Android 14)', 'X-UG-CLIENT-ID': dev, 'X-UG-API-KEY': key, Accept: 'application/json' },
-  });
+  return { 'User-Agent': 'UGT_ANDROID/7.6.0 (Pixel 7; Android 14)', 'X-UG-CLIENT-ID': dev, 'X-UG-API-KEY': key, Accept: 'application/json' };
+}
+async function ug(path) {
+  const r = await fetch('https://api.ultimate-guitar.com/api/v1/' + path, { headers: await ugHeaders() });
   if (!r.ok) throw new Error('UG ' + r.status);
-  return (await r.json()).tabs || [];
+  return r.json();
+}
+async function search(params) {
+  return (await ug('tab/search?' + new URLSearchParams({ ...params, page: '1' }) + '&type[]=300')).tabs || [];
 }
 function tabUrl(t) {
   const ascii = /^[\\x20-\\x7e]*$/.test(t.artist_name + t.song_name);
@@ -49,9 +54,14 @@ export default {
   async fetch(req) {
     const origin = req.headers.get('Origin') || '';
     const headers = { 'Access-Control-Allow-Origin': ALLOWED.includes(origin) ? origin : ALLOWED[0], 'Vary': 'Origin', 'Content-Type': 'application/json' };
-    const q = new URL(req.url).searchParams, a = (q.get('a') || '').slice(0, 100), t = (q.get('t') || '').slice(0, 150);
-    if (!t) return new Response(JSON.stringify({ ok: true, version: 2 }), { headers });
+    const q = new URL(req.url).searchParams, a = (q.get('a') || '').slice(0, 100), t = (q.get('t') || '').slice(0, 150), id = q.get('id') || '';
+    const cache = { ...headers, 'Cache-Control': 'public, max-age=86400' };
     try {
+      if (/^\\d{1,10}$/.test(id)) {
+        const x = await ug('tab/info?' + new URLSearchParams({ tab_id: id, tab_access_type: 'public' }));
+        return new Response(JSON.stringify({ id: x.id, artist: x.artist_name, title: x.song_name, capo: x.capo || 0, tonality: x.tonality_name || '', content: x.content || '' }), { headers: cache });
+      }
+      if (!t) return new Response(JSON.stringify({ ok: true, version: 3 }), { headers });
       let tabs = [];
       for (const p of [{ title: t, artist: a }, { title: a + ' ' + t }, { title: t }]) {
         tabs = (await search(p)).filter(x => x.type === 'Chords');
@@ -60,7 +70,7 @@ export default {
       const wanted = norm(a.split(',')[0]);
       const score = x => (x.votes || 0) * Math.max(0.1, (x.rating || 0) - 3) * (wanted && norm(x.artist_name).includes(wanted) ? 1000 : 1);
       const best = tabs.sort((x, y) => score(y) - score(x))[0];
-      return new Response(JSON.stringify({ url: best ? tabUrl(best) : null, artist: best?.artist_name, title: best?.song_name }), { headers: { ...headers, 'Cache-Control': 'public, max-age=86400' } });
+      return new Response(JSON.stringify({ url: best ? tabUrl(best) : null, id: best?.id, artist: best?.artist_name, title: best?.song_name }), { headers: cache });
     } catch (e) {
       return new Response(JSON.stringify({ url: null, error: String(e.message || e) }), { status: 502, headers });
     }
@@ -83,6 +93,24 @@ async function askPersonal(artist: string, title: string): Promise<string | null
   return undefined;
 }
 
+/** UG tab content → ChordPro (capo noted at the top). */
+export function ugContentToSheet(content: string, capo = 0): string {
+  const body = ugToChordPro(content.replace(/\r/g, '')).trim();
+  return (capo ? `{comment: Capo ${capo}}\n` : '') + body;
+}
+
+/** Accords UG complets via le relais personnel (null = rien trouvé ou pas de relais). */
+export async function fetchUgSheet(artist: string, title: string): Promise<{ sheet: string; url: string } | null> {
+  if (!getRelay()) return null;
+  const get = async (u: string) => { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+  const hit = await get(personalUrl(artist, title));
+  if (!hit?.id) return null;
+  if (hit.url) store(ugSearchUrl(artist, title), hit.url);
+  const tab = await get(getRelay() + '/?id=' + hit.id);
+  if (!tab?.content) return null;
+  return { sheet: ugContentToSheet(tab.content, tab.capo), url: hit.url };
+}
+
 /** Teste le relais personnel et explique ce qui ne va pas. */
 export async function testRelay(): Promise<{ ok: boolean; msg: string }> {
   let home: Response;
@@ -90,6 +118,7 @@ export async function testRelay(): Promise<{ ok: boolean; msg: string }> {
   catch { return { ok: false, msg: "Le relais ne répond pas. Vérifie l'adresse (elle finit par .workers.dev) et que tu as cliqué Deploy." }; }
   const txt = await home.text();
   if (/relay OK/.test(txt)) return { ok: false, msg: "C'est l'ancien code. Dans Cloudflare : Edit code → efface tout → colle le nouveau code (bouton Copier le code ci-dessus) → Deploy, puis reteste." };
+  if (/"version":2/.test(txt)) return { ok: false, msg: "C'est l'ancienne version (v2). Recolle le nouveau code (bouton Copier le code), puis Deploy." };
   if (!/"version"/.test(txt)) return { ok: false, msg: "Ce n'est pas le code PianoFlow. Recolle le code au complet, puis Deploy." };
   try {
     const r = await fetch(personalUrl('Jeff Buckley', 'Hallelujah'), { signal: AbortSignal.timeout(15000) });
