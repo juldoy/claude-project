@@ -35,7 +35,7 @@ const MARKUP = `<header class="top">
   <h2>Défi éclair</h2>
   <p>60 secondes. Un accord s'affiche, tu le joues, le suivant arrive. Chaque série de 5 accords multiplie tes points et ajoute 2 secondes.</p>
   <div class="chips" id="poolChips">
-   <button class="chip" data-pool="easy">Débutant</button><button class="chip" data-pool="majors">12 majeurs</button><button class="chip" data-pool="minors">12 mineurs</button><button class="chip" data-pool="all">Tout (60 accords)</button>
+   <button class="chip" data-pool="easy">Débutant</button><button class="chip" data-pool="majors">12 majeurs</button><button class="chip" data-pool="minors">12 mineurs</button><button class="chip" data-pool="triads">Majeurs + mineurs (24)</button><button class="chip" data-pool="all">Tout (60 accords)</button>
   </div>
   <p class="small" id="poolInfo"></p>
   <div class="row"><div class="stat"><small>Record</small><b id="bestBlitz">0</b></div><button class="btn pink big" id="goBlitz">Jouer</button></div>
@@ -215,7 +215,7 @@ function setStage(s){const e=$('#stage'); if(e.dataset.s!==s){e.dataset.s=s; set
 /* game */
 let G=null, lastCfg=null, presentPcs=new Set(), chS=new Float32Array(12), chView=new Float32Array(12), lastLevelDb=-120;
 function show(w){$('#home').hidden=w!=='home'; $('#play').hidden=w!=='play';}
-function poolSyms(p){if(p==='easy')return ['C','F','G','Am','Dm','Em']; const o=[]; for(let r=0;r<12;r++){if(p==='majors')o.push(DISP[r]); else if(p==='minors')o.push(DISP[r]+'m'); else ['','m','7','maj7','m7'].forEach(q=>o.push(DISP[r]+q));} return o;}
+function poolSyms(p){if(p==='easy')return ['C','F','G','Am','Dm','Em']; const o=[]; for(let r=0;r<12;r++){if(p==='majors')o.push(DISP[r]); else if(p==='minors')o.push(DISP[r]+'m'); else if(p==='triads'){o.push(DISP[r]); o.push(DISP[r]+'m');} else ['','m','7','maj7','m7'].forEach(q=>o.push(DISP[r]+q));} return o;}
 const pick=(a,not)=>{let c,n=0; do{c=a[Math.floor(Math.random()*a.length)];n++;}while(not&&c===not&&n<12); return c;};
 async function launch(cfg){lastCfg=cfg; ac(); await ensureInput(); if(inMode==='mic'&&opts.onMicGame)opts.onMicGame(); startGame(cfg);}
 function startGame(cfg){
@@ -364,7 +364,7 @@ function tab(t){
 }
 function syncSettings(){
   $$('#poolChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.pool===S.set.pool));
-  const info={easy:'6 accords : C, F, G, Am, Dm, Em',majors:'Les 12 accords majeurs',minors:'Les 12 accords mineurs',all:'12 racines × majeur, mineur, 7, maj7, m7'}; setText('#poolInfo',info[S.set.pool]);
+  const info={easy:'6 accords : C, F, G, Am, Dm, Em',majors:'Les 12 accords majeurs',minors:'Les 12 accords mineurs',triads:'12 majeurs + 12 mineurs, sans accords de 7e',all:'12 racines × majeur, mineur, 7, maj7, m7'}; setText('#poolInfo',info[S.set.pool]);
   $$('#modeSeg .segb').forEach(b=>b.classList.toggle('on',(b.dataset.rh==='1')===!!S.set.rhythm));
   $$('#beatSeg .segb').forEach(b=>b.classList.toggle('on',+b.dataset.beats===S.set.beats));
   $$('.bpmIn').forEach(i=>i.value=S.set.bpm); $$('.bpmV').forEach(e=>e.textContent=S.set.bpm);
