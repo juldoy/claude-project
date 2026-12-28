@@ -10,7 +10,7 @@ import { PEOPLE, walkAnim } from './characters.js';
 import { running, tackleT, updateRiposte } from './combat.js';
 import { startReturn, updateReturn, walkerAvoid } from './npcs/walkers.js';
 import { jx, jy, keys } from './controls.js';
-import { $, PI, camera, renderer, scene, sky, sun } from './core/engine.js';
+import { $, PI, camera, liteTree, renderer, scene, sky, sun } from './core/engine.js';
 import { adaptRes, renderNear, skipFrame, updateRoomLights } from './core/perf.js';
 import { batchNow, updateBatches } from './core/batch.js';
 import { colliders, rnd, steps } from './core/textures.js';
@@ -1255,6 +1255,7 @@ export function start(d) {
   /* regroupement des objets et premières images sous l'écran de chargement (Jul, 27 déc. 2026 : « petit sacadement »
      ~1 s après le départ). Avant, le regroupement se faisait 2 s après le départ (~0,6 s de gel) et les 2 premières
      images (envoi au GPU, ombres, PNJ habillés) coûtaient ~0,4 s chacune, en plein premier pas du joueur. */
+  liteTree(scene); /* graphismes allégés : matériaux changés après coup (o.material = …) aussi */
   batchNow(() => {
     PV.t += 0.05;
     update(0.05);

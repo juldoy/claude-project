@@ -990,3 +990,17 @@ button {
 #dlrdn:active {
   transform: translateY(3px);
 }
+#mapbar #mgfx {
+  font-size: 14px;
+  padding: 6px 8px;
+  line-height: 1.1;
+}
+@media (max-width: 440px) {
+  #mapbar {
+    gap: 6px;
+    font-size: 16px;
+  }
+  #mapbar button {
+    padding: 8px 10px;
+  }
+}

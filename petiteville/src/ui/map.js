@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
-import { $, renderer, scene } from '../core/engine.js';
+import { $, LITE, renderer, scene } from '../core/engine.js';
+import { saveGame } from '../save.js';
 import { PEOPLE } from '../characters.js';
 import { B } from '../places/city.js';
 import { mapLabels } from '../places/zoo.js';
@@ -211,6 +212,24 @@ export function init() {
     openMap();
   };
   $('mcl').onclick = () => $('mapv').classList.remove('on');
+  /* graphismes complets / allégés (engine.js) : le lissage ne change qu'au lancement → on sauvegarde et on recharge */
+  $('mgfx').textContent = LITE ? '⚙️ Allégé' : '⚙️ Complet';
+  $('mgfx').onclick = () => {
+    const to = LITE ? 'full' : 'lite';
+    if (
+      !confirm(
+        (LITE
+          ? 'Passer aux graphismes complets (plus beaux, plus lourds) ?'
+          : 'Passer aux graphismes allégés (plus fluides) ?') + '\nLe jeu va se recharger ; ta partie est sauvegardée.',
+      )
+    )
+      return;
+    try {
+      localStorage.setItem('pv_gfx', to);
+    } catch (e) {}
+    saveGame();
+    location.reload();
+  };
   $('mzi').onclick = () => mapZoom(1.4);
   $('mzo').onclick = () => mapZoom(1 / 1.4);
   $('mme').onclick = () => {

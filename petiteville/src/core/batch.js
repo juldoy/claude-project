@@ -109,7 +109,8 @@ function matKey(m) {
   if (!c || c.r > 1 || c.g > 1 || c.b > 1) k = null;
   if (k)
     for (const p of Object.keys(m)) {
-      if (SKIP[p] || (rm && (p === 'roughness' || p === 'metalness'))) continue;
+      /* Lambert (graphismes allégés, engine.js liteMat) : rugosité et métal ignorés au rendu → ne séparent pas les lots */
+      if (SKIP[p] || ((rm || m.isMeshLambertMaterial) && (p === 'roughness' || p === 'metalness'))) continue;
       const v = m[p];
       if (typeof v === 'function') {
         k = null;
