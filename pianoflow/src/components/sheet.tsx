@@ -26,7 +26,11 @@ export function LyricsView({ lyrics, trackActive }: { lyrics: Lyrics; trackActiv
   const idx = synced && trackActive ? lineAt(synced, positionNow() + 250) : -1;
   useEffect(() => {
     const el = box.current?.querySelector<HTMLElement>('.ly.on');
-    if (el && box.current) box.current.scrollTo({ top: el.offsetTop - box.current.clientHeight / 2.6, behavior: 'smooth' });
+    const b = box.current;
+    if (!el || !b) return;
+    // position de la ligne DANS la boîte des paroles (offsetTop dépend d'un autre parent)
+    const y = el.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop;
+    b.scrollTo({ top: Math.max(0, y - b.clientHeight / 3), behavior: 'smooth' });
   }, [idx]);
   if (lyrics.instrumental) return <p className="empty">Morceau instrumental : pas de paroles.</p>;
   return (
