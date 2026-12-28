@@ -5,10 +5,12 @@ import { Library } from './screens/Library';
 import { Settings } from './screens/Settings';
 import { Icon } from './components/ui';
 import { Recognize } from './components/Recognize';
+import { ChordsHub, type CrPanel } from './components/ChordsHub';
+import { sheetChords } from './lib/chordpro';
 import { mountChordRush, type ChordRushApi } from './chordrush/engine';
 import { pauseIfPlaying, usePlayerSync } from './lib/player';
 import * as sp from './lib/spotify';
-import { initCatalog } from './lib/store';
+import { initCatalog, songById, useApp } from './lib/store';
 
 const TABS = [
   { id: 'discover', label: 'Découvrir', icon: 'compass' },
@@ -23,6 +25,8 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [, bump] = useState(0);
   const [recog, setRecog] = useState(false);
+  const [crPanel, setCrPanel] = useState<CrPanel | null>(null);
+  const [showInput, setShowInput] = useState(false);
   const crRoot = useRef<HTMLDivElement>(null);
   const cr = useRef<ChordRushApi | null>(null);
   usePlayerSync();
@@ -46,10 +50,24 @@ export default function App() {
 
   const train = (chords: string[], title: string) => {
     if (!chords.length) { setToast('Aucun accord reconnu dans cette feuille.'); return; }
-    go('chords');
+    go('chords'); setCrPanel('song');
     setTimeout(() => cr.current?.loadSong(chords, title), 0);
   };
 
+  const app = useApp();
+  const cur = songById(app, app.currentId);
+  const curChords = cur && app.sheets[cur.id] ? sheetChords(app.sheets[cur.id], app.transpose[cur.id] || 0) : [];
+  const inputLabel = (tab === 'chords' && crRoot.current?.querySelector('#inSeg .segb.on')?.textContent) || 'Micro';
+  const pick = (p: CrPanel | 'mine') => {
+    const root = crRoot.current;
+    if (!root) return;
+    if (p === 'mine') { if (cur && curChords.length) train(curChords, cur.title); return; }
+    setCrPanel(p);
+    const t = p === 'weak' ? 'ex' : p;
+    (root.querySelector(`[data-tab="${t}"]`) as HTMLButtonElement | null)?.click();
+    if (p === 'weak') (root.querySelector('#goWeak') as HTMLButtonElement | null)?.click();
+    window.scrollTo({ top: 0 });
+  };
   return (
     <>
       <div className="bg" /><div className="grid" />
@@ -65,7 +83,11 @@ export default function App() {
         {tab === 'practice' && <Practice go={go} train={train} />}
         {tab === 'library' && <Library go={go} />}
         {tab === 'settings' && <Settings onChange={() => bump(x => x + 1)} />}
-        <div ref={crRoot} className="cr-root" hidden={tab !== 'chords'} />
+        <div className={'chords-wrap ' + (crPanel ? 'panel' : 'hub-on') + (showInput ? ' inp' : '')} hidden={tab !== 'chords'}>
+          {!crPanel && <ChordsHub song={cur && curChords.length ? { title: cur.title, chords: curChords } : null} input={inputLabel} onPick={pick} onChangeInput={() => setShowInput(v => !v)} />}
+          {crPanel && <div className="hub-bar"><button className="btn ghost sm hub-back" onClick={() => { setCrPanel(null); window.scrollTo({ top: 0 }); }}>← Exercices</button><button className="linkbtn" onClick={() => setShowInput(v => !v)}>Je joue avec : {inputLabel}</button></div>}
+          <div ref={crRoot} className="cr-root" />
+        </div>
       </main>
       <nav className="tabbar">
         {TABS.map(t => (

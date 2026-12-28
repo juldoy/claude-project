@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cover, Icon, Stars, UgLink } from '../components/ui';
 import { ChordSheet, LyricsView } from '../components/sheet';
 import { ChordPlacer } from '../components/ChordPlacer';
@@ -6,7 +6,7 @@ import { PROGRESSIONS } from '../data/progressions';
 import { rankLabel } from '../data/catalog';
 import { saveSheet, setStatus, setTranspose, songById, toggleFav, useApp } from '../lib/store';
 import { fetchLyrics, type Lyrics } from '../lib/lyrics';
-import { uniqueChords, sheetChords } from '../lib/chordpro';
+import { parseChordPro, timeSheet, uniqueChords, sheetChords } from '../lib/chordpro';
 import { fetchUgSheet, getRelay } from '../lib/ugtab';
 import * as sp from '../lib/spotify';
 import { cycleLoop, fmt, playTrack, positionNow, seekBy, seekTo, setTrack, togglePlay, usePlayer, useTicker, clearError } from '../lib/player';
@@ -67,6 +67,10 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
   const [stand, setStand] = useState(false);
   const [size, setSize] = useState(1);
   const p = usePlayer();
+  const sheetSrc = song ? s.sheets[song.id] || '' : '';
+  const syncedLrc = lyrics && lyrics !== 'loading' ? lyrics.synced : null;
+  const times = useMemo(() => sheetSrc ? timeSheet(parseChordPro(sheetSrc), syncedLrc, track?.durationMs || 0) : undefined, [sheetSrc, syncedLrc, track?.durationMs]);
+  const [follow, setFollow] = useState(() => localStorage.getItem('pianoflow.follow') !== '0');
   const [ug, setUg] = useState<'' | 'loading' | 'done' | 'none' | 'error'>('');
   const cur = useRef(song?.id);
   cur.current = song?.id;
@@ -120,6 +124,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
   const chords = sheet ? uniqueChords(sheet, tr) : [];
   const grid = PROGRESSIONS[song.id];
   const trackActive = !!track && p.st?.trackId === track.id;
+  const playing = trackActive && !!p.st?.playing;
 
   return (
     <div className="screen">
@@ -157,12 +162,13 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
                 <button className="iconbtn sm" onClick={() => setSize(x => Math.max(0.7, x - 0.1))} aria-label="Plus petit">A-</button>
                 <button className="iconbtn sm" onClick={() => setSize(x => Math.min(2, x + 0.1))} aria-label="Plus grand">A+</button>
               </div>
+              <button className={'segb follow' + (follow ? ' on' : '')} onClick={() => { localStorage.setItem('pianoflow.follow', follow ? '0' : '1'); setFollow(!follow); }} aria-pressed={follow}>Défilement auto</button>
               <button className="iconbtn" onClick={() => setEdit(true)} aria-label="Modifier les accords"><Icon n="edit" /></button>
               <button className="iconbtn" onClick={() => setStand(!stand)} aria-label={stand ? 'Quitter le mode pupitre' : 'Mode pupitre'}><Icon n={stand ? 'close' : 'expand'} /></button>
             </div>
             {ug === 'done' && <p className="small hint-msg ug-note"><Icon n="guitar" size={14} /> Accords chargés depuis Ultimate Guitar</p>}
             <div className="pills">{chords.map(c => <span key={c} className="pill">{c}</span>)}</div>
-            <ChordSheet src={sheet} transpose={tr} size={size * (stand ? 1.3 : 1)} />
+            <ChordSheet src={sheet} transpose={tr} size={size * (stand ? 1.3 : 1)} times={times} active={playing} follow={follow} />
             {stand && <div className="stand-bar"><button className="btn pink sm" onClick={() => togglePlay()}><Icon n={p.st?.playing ? 'pause' : 'play'} size={16} /></button><button className="btn ghost sm" onClick={() => seekBy(-10000)}>-10 s</button><button className="btn ghost sm" onClick={cycleLoop}>A-B</button></div>}
             {!stand && <div className="btnrow" style={{ marginTop: 16 }}>
               <button className="btn fire" onClick={() => train(sheetChords(sheet, tr), song.title)}><Icon n="bolt" size={18} /> Entraîner ces accords</button>

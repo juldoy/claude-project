@@ -227,3 +227,65 @@ export function chordAtTime(lines: PLine[], ms: number): [number, number] | null
   const frac = Math.max(0, Math.min(0.999, (ms - l.t!) / Math.max(1, end - l.t!)));
   return [i, Math.floor(frac * l.words.length)];
 }
+
+/* ---------- Feuille synchronisée avec la chanson ---------- */
+const words = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const similarity = (a: string[], b: string[]) => {
+  if (!a.length || !b.length) return 0;
+  const bag = new Map<string, number>();
+  for (const w of b) bag.set(w, (bag.get(w) || 0) + 1);
+  let common = 0;
+  for (const w of a) { const n = bag.get(w); if (n) { common++; bag.set(w, n - 1); } }
+  return (2 * common) / (a.length + b.length);
+};
+
+/**
+ * Heure (ms) de chaque ligne de la feuille, d'après les paroles synchronisées LRCLIB.
+ * Correspondance approximative dans l'ordre ; les lignes sans correspondance (accords seuls, etc.)
+ * sont interpolées. Sans paroles synchronisées : réparties sur la durée de la chanson.
+ */
+export function timeSheet(lines: SheetLine[], synced: { t: number; text: string }[] | null, durationMs = 0): (number | undefined)[] {
+  const idx = lines.map((l, i) => (l.kind === 'line' ? i : -1)).filter(i => i >= 0);
+  const out: (number | undefined)[] = lines.map(() => undefined);
+  if (!idx.length) return out;
+  const known = new Map<number, number>();
+  if (synced?.length) {
+    const lrc = synced.map(s => words(s.text));
+    let k = 0;
+    for (const i of idx) {
+      const l = lines[i] as Extract<SheetLine, { kind: 'line' }>;
+      const w = words(l.segs.map(s => s.text).join(''));
+      if (w.length < 2) continue;
+      let best = -1, score = 0.5;
+      for (let j = k; j < Math.min(lrc.length, k + 10); j++) {
+        const sc = similarity(w, lrc[j]) - (j - k) * 0.01;
+        if (sc > score) { score = sc; best = j; }
+      }
+      if (best >= 0) { known.set(i, synced[best].t); k = best + 1; }
+    }
+  }
+  if (!known.size) {
+    if (!durationMs) return out;
+    idx.forEach((i, n) => { out[i] = (n / idx.length) * durationMs; });
+    return out;
+  }
+  // interpolation entre les lignes connues (en rang de ligne)
+  const anchors = [...known.entries()];
+  const endT = Math.max(durationMs, anchors[anchors.length - 1][1] + 4000);
+  idx.forEach((i, n) => {
+    if (known.has(i)) { out[i] = known.get(i); return; }
+    const prev = [...anchors].reverse().find(([j]) => j < i), next = anchors.find(([j]) => j > i);
+    const rank = (j: number) => idx.indexOf(j);
+    if (prev && next) out[i] = prev[1] + ((next[1] - prev[1]) * (n - rank(prev[0]))) / (rank(next[0]) - rank(prev[0]));
+    else if (next) out[i] = (next[1] * n) / Math.max(1, rank(next[0]));
+    else if (prev) out[i] = prev[1] + ((endT - prev[1]) * (n - rank(prev[0]))) / Math.max(1, idx.length - rank(prev[0]));
+  });
+  return out;
+}
+
+/** Index of the sheet line being played at `ms` (-1 before the first). */
+export function lineAtTime(times: (number | undefined)[], ms: number): number {
+  let cur = -1;
+  times.forEach((t, i) => { if (t !== undefined && t <= ms && (cur < 0 || t >= times[cur]!)) cur = i; });
+  return cur;
+}
