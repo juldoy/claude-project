@@ -14,15 +14,18 @@ import { angDiff } from '../player/player.js';
 import { toast } from '../ui/hud.js';
 
 /* ---------- PARC FANTASIA : files d'attente, nouveaux manèges, manège intérieur ---------- */
-/* file d'attente en zigzag : (bx,bz) = point d'embarquement, ang = direction vers l'entrée de la file */
-export function queueLine(bx, bz, ang, name, spotRef, lat = 1) {
+/* gens qui attendent dans les files (s'écartent contre la corde pour laisser passer le joueur) */
+export const QUEUES = [];
+/* file d'attente en zigzag : (bx,bz) = point d'embarquement, ang = direction vers l'entrée de la file.
+   Couloirs de 1,45 m : un PNJ collé à la corde (0,3 m) + le joueur (0,9 m) y passent côte à côte. */
+export function queueLine(bx, bz, ang, name, spotRef, lat = 1, b0 = -0.6) {
   const fx = Math.sin(ang),
     fz = Math.cos(ang),
     rx = Math.cos(ang) * lat,
     rz = -Math.sin(ang) * lat,
     L = 6,
     lanes = 3,
-    W = 1.15;
+    W = 1.45;
   const pm = M(0xb0bec5, 0.3, 0.8),
     rm = M(0xc62828, 0.5);
   const P = (a, b) => [bx + fx * a + rx * b, bz + fz * a + rz * b];
@@ -49,20 +52,21 @@ export function queueLine(bx, bz, ang, name, spotRef, lat = 1) {
     });
   };
   for (let l = 0; l <= lanes; l++) {
-    const b = -0.6 + l * W;
+    const b = b0 + l * W;
     for (let a = 1; a <= L; a += 1.25) post(a, b);
     if (l === 0 || l === lanes) rope(1, b, L, b);
     else if (l % 2) rope(1, b, L - 1.2, b);
     else rope(2.2, b, L, b);
   }
-  rope(1, -0.6 + W, 1, -0.6 + W * lanes);
-  rope(L, -0.6, L, -0.6 + W * lanes - W);
+  rope(1, b0 + W, 1, b0 + W * lanes);
+  rope(L, b0, L, b0 + W * lanes - W);
   const fl = new THREE.Mesh(new THREE.BoxGeometry(W * lanes, 0.02, L), M(0x90a4ae, 0.95));
   fl.rotation.y = ang;
-  const [cx, cz] = P(0.5 + L / 2, -0.6 + (W * lanes) / 2);
+  const [cx, cz] = P(0.5 + L / 2, b0 + (W * lanes) / 2);
   fl.position.set(cx, 0.03, cz);
   scene.add(fl);
-  const [ex, ez] = P(L + 0.6, -0.6 + W * (lanes - 0.5));
+  /* pancarte plantée sur la corde extérieure, à côté de l'entrée (avant : son poteau était au milieu de l'entrée et la bloquait) */
+  const [ex, ez] = P(L - 0.35, b0 + W * lanes);
   const sg = label("FILE D'ATTENTE", '#2e7d32', '#ffffff', 2.4, 0.5);
   sg.position.set(ex, 2.2, ez);
   sg.rotation.y = ang;
@@ -80,9 +84,12 @@ export function queueLine(bx, bz, ang, name, spotRef, lat = 1) {
   const sg3 = label('EMBARQUEMENT', '#c62828', '#ffffff', 2.2, 0.45);
   sg3.position.set(ox2, 2.4, oz2);
   sg3.rotation.y = ang;
+  const Q = { x: P(L / 2, 0.9)[0], z: P(L / 2, 0.9)[1], ppl: [], P, L, W, lanes, b0 };
+  QUEUES.push(Q);
   for (let k = 0; k < 3; k++) {
     const a = 1.8 + k * 1.4,
-      b = -0.6 + W * (k % lanes) + W / 2,
+      l = k % lanes,
+      b = b0 + W * l + W / 2,
       [x, z] = P(a, b);
     const p = person(
       [0xe53935, 0x43a047, 0xfdd835, 0x1e88e5][k % 4],
@@ -92,12 +99,28 @@ export function queueLine(bx, bz, ang, name, spotRef, lat = 1) {
       k % 2 === 0,
     );
     p.position.set(x, 0, z);
-    p.rotation.y = ang + PI + (k % 2 ? 0.3 : -0.2);
-    /* on ne traverse pas les gens dans la file */
-    colliders.push({ x0: x - 0.25, x1: x + 0.25, z0: z - 0.25, z1: z + 0.25, h: 99 });
+    const rot = ang + PI + (k % 2 ? 0.3 : -0.2);
+    p.rotation.y = rot;
+    /* on ne traverse pas les gens dans la file : collider qui suit le PNJ quand il s'écarte.
+       Côté où il se colle : la corde du bord extérieur de la file (couloirs 0 et 2) ou côté entrée (couloir 1). */
+    const side = l === 0 ? -1 : 1,
+      off = W / 2 - 0.23,
+      c = { x0: x - 0.25, x1: x + 0.25, z0: z - 0.25, z1: z + 0.25, h: 99 };
+    colliders.push(c);
+    Q.ppl.push({
+      g: p,
+      x,
+      z,
+      rot,
+      c,
+      s: 0,
+      sx: rx * side * off,
+      sz: rz * side * off,
+      face: Math.atan2(-rx * side, -rz * side),
+    });
   }
   if (spotRef) {
-    const [sx, sz] = P(L + 0.4, -0.6 + W * (lanes - 0.5));
+    const [sx, sz] = P(L + 0.4, b0 + W * (lanes - 0.5));
     spots.push({ x: sx, z: sz, r: 1.6, where: -1, label: spotRef.label, act: spotRef.act });
   }
 }
@@ -118,7 +141,7 @@ export function buildFantasia2() {
   const sp = l => spots.find(s => s.where === -1 && s.label === l);
   /* files d'attente des manèges existants */
   /* montagne russe : file le long du quai de la station (entrée à l'est, près de l'allée) */
-  queueLine(-179.4, -101.2, PI / 2, '', null, -1);
+  queueLine(-179.4, -101.2, PI / 2, '', null, -1, -1.1); /* décalée vers la station : ne touche pas l'allée z -97,5 */
   /* grande roue : file au sud du quai d'embarquement, entrée sur l'allée du bateau pirate */
   queueLine(-116.1, -125.6, 0, '', null);
   seg(-112.8, -118, -104, -118, 3);
@@ -474,7 +497,15 @@ export function buildFantasia2() {
     const s0 = { x: C.x, z: C.z + AD / 2 + 1.4, r: 2, where: -1, label: 'Conduire une auto tamponneuse', act };
     spots.push(s0);
     /* file couchée le long de la piste (avant : elle débordait sur l'allée nord) */
-    queueLine(C.x - 0.6, C.z + AD / 2 + 1.7, PI / 2, '', null, -1);
+    queueLine(
+      C.x - 0.6,
+      C.z + AD / 2 + 1.7,
+      PI / 2,
+      '',
+      null,
+      -1,
+      -1,
+    ); /* couloirs élargis : décalée pour rester hors de l'allée z -97,5 */
   }
   /* ===== MANÈGE INTÉRIEUR : MISSION GALACTIQUE ===== */
   {
@@ -1052,8 +1083,32 @@ export function buildFantasia2() {
   }
   PV.curWhere = cw;
 }
+/* les gens de la file s'écartent contre la corde quand le joueur arrive, se tournent de côté, puis reprennent leur place */
+function updateQueues(dt, P) {
+  for (const Q of QUEUES) {
+    if (Math.abs(P.x - Q.x) > 14 || Math.abs(P.z - Q.z) > 14) continue;
+    for (const q of Q.ppl) {
+      const d = Math.hypot(P.x - q.x, P.z - q.z);
+      const want = d < 1.7 ? 1 : d > 2.1 ? 0 : q.s > 0.5 ? 1 : 0;
+      if (want === q.s) continue;
+      q.s = want > q.s ? Math.min(1, q.s + dt * 3.5) : Math.max(0, q.s - dt * 2);
+      const x = q.x + q.sx * q.s,
+        z = q.z + q.sz * q.s;
+      q.g.position.set(x, 0, z);
+      q.g.rotation.y = q.rot + angDiff(q.rot, q.face) * Math.min(1, q.s * 1.5);
+      /* collé à la corde, de côté : 0,3 m d'épaisseur dans le couloir */
+      const hx = 0.25 - Math.abs(q.sx / (Math.abs(q.sx) + Math.abs(q.sz) || 1)) * 0.1 * q.s,
+        hz = 0.25 - Math.abs(q.sz / (Math.abs(q.sx) + Math.abs(q.sz) || 1)) * 0.1 * q.s;
+      q.c.x0 = x - hx;
+      q.c.x1 = x + hx;
+      q.c.z0 = z - hz;
+      q.c.z1 = z + hz;
+    }
+  }
+}
 export function updateFantasia2(dt) {
   const P = PV.player.position;
+  if (PV.inside < 0) updateQueues(dt, P);
   const near = PV.inside < 0 && P.x < -60 && P.x > -230 && P.z < 10 && P.z > -170;
   const PS = PARK.pirate;
   if (PS && (near || (RIDE && RIDE.kind === 'pirate'))) {
