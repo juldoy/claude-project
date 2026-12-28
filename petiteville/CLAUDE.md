@@ -280,6 +280,11 @@ Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pix
   netteté au plus ×1,5 sur téléphone, **cadence fixe 30** (`skipFrame`/`PR.half`, perf.js) quand l'appareil est à la
   netteté minimum et sous ~45 images/s. Ne pas les retirer sans mesure `?perf` sur l'appareil. En test headless,
   Playwright `hasTouch` donne `maxTouchPoints = 1` : le simuler à 5 pour tester ces chemins.
+- **Graphismes allégés** (`LITE`, engine.js ; bouton ⚙️ de la carte, `localStorage.pv_gfx`, `?gfx=lite|full`) : d'office sur
+  iPad 10,2 po (écran 810×1080, dpr 2, tactile), au choix ailleurs. MeshStandard → Lambert **sur place** (`liteMat`, même objet :
+  couleurs animées et lots intacts ; patch de `Object3D.add` + `liteTree(scene)` avant `batchNow`), sans reflets PMREM,
+  ombres ±20 m, sans lissage (fixé à la création du contexte → changer de mode recharge la page après `saveGame()`).
+  Matériaux à `onBeforeCompile` propre (eau, lots) non touchés. Tester un nouveau lieu aussi avec `?gfx=lite`.
 - Un rapport `?perf` se compare au même endroit, iPad reposé (la chaleur double tous les temps après quelques minutes) ;
   un test qui enchaîne des réglages doit tenir compte de la stabilisation du jeu (le 1er réglage paraît toujours plus lent).
 

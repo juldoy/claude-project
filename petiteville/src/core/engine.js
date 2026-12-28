@@ -5,6 +5,47 @@ export let renderer, scene, camera, sky, sun;
 export let KIDS = [];
 /* brouillard (début, fin) : il fixe aussi la distance de dessin (renderNear). Plus court sur écran tactile, voir init */
 export let FOG = [60, 170];
+/* graphismes allégés (Jul, 28 déc. 2026) : par défaut sur l'iPad 10,2 po (iPad 7/8/9), au choix du joueur ailleurs
+   (bouton « Graphismes » de la carte, `localStorage.pv_gfx` = 'lite' | 'full'). Matériaux plus simples (Lambert au lieu
+   de PBR, voir liteMat), sans reflets du ciel, ombres près du joueur seulement, sans lissage des bords (fixé à la création
+   du contexte WebGL : changer de mode recharge la page). La carte graphique de l'iPad 9 limitait le jeu à 30 images/s :
+   le coût par pixel dominait, pas le nombre d'objets. */
+export let LITE = false;
+export function liteAuto() {
+  const a = Math.min(screen.width, screen.height),
+    b = Math.max(screen.width, screen.height);
+  return navigator.maxTouchPoints > 1 && devicePixelRatio === 2 && a === 810 && b === 1080;
+}
+function liteWanted() {
+  let v = null;
+  try {
+    v = localStorage.getItem('pv_gfx');
+  } catch (e) {}
+  const q = /[?&]gfx=(lite|full)\b/.exec(location.search);
+  if (q) v = q[1];
+  return v === 'lite' ? true : v === 'full' ? false : liteAuto();
+}
+/* mode allégé : change le matériau PBR en Lambert SUR PLACE (même objet : le code qui anime sa couleur ou son émissif
+   continue de marcher, et le regroupement ne le voit pas changer). Sauf les matériaux à shader modifié (eau). */
+export function liteMat(m) {
+  if (!LITE || !m || !m.isMeshStandardMaterial || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile)
+    return;
+  Object.setPrototypeOf(m, THREE.MeshLambertMaterial.prototype);
+  m.type = 'MeshLambertMaterial';
+  m.isMeshStandardMaterial = m.isMeshPhysicalMaterial = false;
+  m.isMeshLambertMaterial = true;
+  m.combine = THREE.MultiplyOperation;
+  m.reflectivity = 1;
+  m.refractionRatio = 0.98;
+  m.specularMap = null;
+  m.needsUpdate = true;
+}
+export function liteTree(o) {
+  if (LITE)
+    o.traverse(c => {
+      if (c.material) for (const m of [].concat(c.material)) liteMat(m);
+    });
+}
 export const $ = id => document.getElementById(id);
 export const PI = Math.PI;
 export const SKY = 0xcfe6f7,
@@ -38,7 +79,16 @@ export function skyMesh() {
 
 export function init() {
   THREE.ColorManagement.legacyMode = false;
-  renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+  LITE = liteWanted();
+  renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !LITE });
+  if (LITE) {
+    /* tout objet ajouté plus tard (PNJ habillés, autos achetées, intérieurs) passe aussi en matériaux simples */
+    const add = THREE.Object3D.prototype.add;
+    THREE.Object3D.prototype.add = function (...a) {
+      for (const o of a) if (o && o.isObject3D) liteTree(o);
+      return add.apply(this, a);
+    };
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -61,7 +111,7 @@ export function init() {
   sky = skyMesh();
   sky.renderOrder = -1;
   scene.add(sky);
-  {
+  if (!LITE) {
     const es = new THREE.Scene();
     es.add(skyMesh());
     const s = new THREE.Mesh(new THREE.SphereGeometry(18, 16, 8), new THREE.MeshBasicMaterial({ color: 0xfff2d0 }));
@@ -79,6 +129,8 @@ export function init() {
   sun.shadow.mapSize.setScalar(touch ? 1024 : 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 160 });
+  /* allégé : ombres seulement dans ~20 m autour du joueur (moins d'objets dans la passe d'ombres) */
+  const sr = LITE ? 20 : 45;
+  Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, far: 160 });
   scene.add(sun, sun.target);
 }
