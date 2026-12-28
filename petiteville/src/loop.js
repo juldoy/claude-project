@@ -31,7 +31,7 @@ import { updateChocoOut } from './places/chocolaterie.js';
 import { B, buildCity, cars, coins, npcs, spots, spreadWalkers } from './places/city.js';
 import { enter, exitTo, setIndoor } from './places/doors.js';
 import { PARK, RIDE, updatePark, updateRide } from './places/fantasia.js';
-import { updateFantasia2 } from './places/fantasia2.js';
+import { QUEUES, updateFantasia2 } from './places/fantasia2.js';
 import { updateFantasia3 } from './places/fantasia3.js';
 import { animalCar, updateCorn } from './places/farm.js';
 import { updateUsine } from './places/industrie.js';
@@ -1321,6 +1321,7 @@ export function start(d) {
         return RIDE;
       },
       PARK,
+      QUEUES,
       AQ,
       get CAMFN() {
         return PV.CAMFN;
