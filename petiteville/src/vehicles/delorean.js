@@ -62,8 +62,10 @@ function decoDelorean(g, S, bodyMat, bx) {
     W = S.W,
     rot = (o, x = 0, y = 0, z = 0) => (o.rotation.set(x, y, z), o);
   /* pare-chocs avant/arrière et bande de protection noire sur les côtés */
-  bx(W + 0.02, 0.2, 0.16, blk, 0, 0.42, 2.12);
-  bx(W + 0.02, 0.24, 0.16, blk, 0, 0.44, -2.14);
+  /* la carrosserie extrudée (biseau de 12 cm) va de z -2,27 à +2,29 : pare-chocs et feux posés au moins 2 cm
+     devant ses faces et devant les feux de base de makeCar, sinon les faces se chevauchent et scintillent en roulant */
+  bx(W + 0.02, 0.18, 0.1, blk, 0, 0.41, 2.3);
+  bx(W + 0.02, 0.18, 0.1, blk, 0, 0.39, -2.26);
   for (const s of [-1, 1]) {
     bx(0.03, 0.05, 3.2, blk, s * (W / 2 + 0.01), 0.56, 0);
     /* joints des portes papillon + poignée */
@@ -74,50 +76,51 @@ function decoDelorean(g, S, bodyMat, bx) {
     bx(0.14, 0.08, 0.1, blk, s * (W / 2 - 0.02), 0.98, 0.82);
   }
   /* calandre noire et phares carrés doubles, logo DMC */
-  bx(1.3, 0.16, 0.04, blk, 0, 0.55, 2.165);
+  bx(1.3, 0.16, 0.03, blk, 0, 0.58, 2.305);
   for (const s of [-1, 1])
-    for (const k of [0, 1]) bx(0.17, 0.12, 0.03, emit(0xfff6d5), s * (0.5 + k * 0.2), 0.55, 2.18);
-  bx(0.18, 0.05, 0.02, M(0xe0e0e0, 0.3, 0.8), 0, 0.55, 2.19);
-  /* persiennes de la lunette arrière (pente toit → coffre) */
+    for (const k of [0, 1]) bx(0.17, 0.12, 0.03, emit(0xfff6d5), s * (0.5 + k * 0.2), 0.58, 2.32);
+  bx(0.18, 0.05, 0.02, M(0xe0e0e0, 0.3, 0.8), 0, 0.58, 2.325);
+  /* persiennes de la lunette arrière (pente toit → coffre), 3 cm au-dessus de la vitre (son biseau la grossit de 6 cm) :
+     avant, elles étaient dedans et scintillaient */
   const sl = Math.atan2(1.14 - 0.9, -0.5 + 1.85);
   for (let k = 0; k < 8; k++) {
     const t = (k + 0.5) / 8,
       x = -0.55 - t * 1.25,
-      y = 1.13 - t * 0.23 + 0.03;
-    rot(bx(W - 0.4, 0.025, 0.1, blk, 0, y, x), sl);
+      y = 1.14 - (-0.5 - x) * Math.tan(sl) + 0.06 / Math.cos(sl) + 0.045;
+    rot(bx(W - 0.4, 0.03, 0.12, blk, 0, y, x), sl);
   }
   /* arrière : feux noirs nervurés, plaque OUTATIME */
-  for (const s of [-1, 1]) bx(0.62, 0.2, 0.03, M(0x8a1414, 0.35), s * 0.6, 0.7, -2.17);
+  for (const s of [-1, 1]) bx(0.62, 0.19, 0.03, emit(0xd8121a), s * 0.6, 0.575, -2.29);
   const pl = label('OUTATIME', '#f2f2f2', '#1a3a8a', 0.5, 0.12, g);
-  pl.position.set(0, 0.47, -2.23);
+  pl.position.set(0, 0.42, -2.32);
   pl.rotation.y = PI;
   /* Mr. Fusion sur le capot moteur */
   const mf = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.24, 14), M(0xf2f2f2, 0.35));
-  mf.position.set(0, 1.0, -1.98);
+  mf.position.set(0, 1.12, -1.98);
   g.add(mf);
   const mt = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 6, 0, PI * 2, 0, PI / 2), M(0xe8e8e8, 0.3, 0.3));
-  mt.position.set(0, 1.12, -1.98);
+  mt.position.set(0, 1.24, -1.98);
   g.add(mt);
   /* évents du réacteur (gros cylindres) et serpentins à l'arrière */
   const vg = new THREE.CylinderGeometry(0.09, 0.09, 0.3, 12);
   vg.rotateX(PI / 2);
   for (const s of [-1, 1]) {
-    bx(0.5, 0.22, 0.12, dk, s * 0.55, 0.98, -2.0);
+    bx(0.5, 0.22, 0.12, dk, s * 0.55, 1.12, -2.0);
     for (const k of [-1, 1]) {
       const v = new THREE.Mesh(vg, M(0x2b2b2b, 0.4, 0.7));
-      v.position.set(s * 0.55 + k * 0.13, 0.98, -2.12);
+      v.position.set(s * 0.55 + k * 0.13, 1.12, -2.12);
       g.add(v);
     }
     /* serpentins (bobines) le long des ailes arrière */
     for (let k = 0; k < 3; k++) {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8), M(0x6d4c41, 0.5, 0.6));
       c.rotation.x = PI / 2;
-      c.position.set(s * (W / 2 - 0.18 - k * 0.07), 0.94, -1.55);
+      c.position.set(s * (W / 2 - 0.18 - k * 0.07), 1.07, -1.55);
       g.add(c);
     }
   }
-  /* condensateur de flux : lueur derrière les sièges */
-  const fc = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.06), emit(0xfff1a8));
+  /* condensateur de flux derrière les sièges (sans lueur : elle brillait à travers la lunette arrière) */
+  const fc = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.06), M(0x8d8f93, 0.4, 0.6));
   fc.position.set(0, 0.95, -0.52);
   fc.rotation.x = -0.25;
   g.add(fc);
