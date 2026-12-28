@@ -4,7 +4,7 @@
    On masque, le temps d'un rendu, les enfants directs de la scène entièrement au-delà du brouillard
    (et on saute leurs matrices). Rien ne change pour la logique du jeu : `visible` est remis tout de suite. */
 import * as THREE from 'three';
-import { camera, renderer, scene, sun } from './engine.js';
+import { LITE, camera, renderer, scene, sun } from './engine.js';
 import { BATCHED } from './batch.js';
 
 let tmpBox, tmpV, tmpQ;
@@ -360,8 +360,19 @@ export function adaptRes() {
     const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 500;
     PR.max = Math.min(devicePixelRatio || 1, phone ? 1.5 : 1.75, Math.sqrt(2.4e6 / area));
     PR.min = Math.min(1, Math.sqrt(1.3e6 / area));
-    PR.cur = PR.max;
     PR.touch = navigator.maxTouchPoints > 1;
+    /* départ à la netteté retenue à la partie précédente (`pv_res`), sinon au maximum (au minimum en graphismes allégés).
+       iPad 9 (Jul, 28 déc. 2026 : « lent quand j'entre, pas fluide ensuite ») : départ à ×1,73 = 3 fois trop de pixels
+       pour sa carte graphique (~10 images/s), puis 3 paliers de 2 s et 3 redimensionnements du canevas avant ×1. */
+    let mem = null;
+    try {
+      mem = JSON.parse(localStorage.getItem('pv_res') || 'null');
+    } catch (e) {}
+    PR.cur = mem && mem.l === LITE && mem.r > 0 ? Math.min(PR.max, Math.max(PR.min, mem.r)) : LITE ? PR.min : PR.max;
+    if (mem && mem.l === LITE && mem.h && PR.touch && PR.cur <= PR.min) {
+      PR.half = true; /* cadence fixe 30 dès le départ si la partie précédente y était (réessai 60 après 60 s) */
+      PR.halfAt = now;
+    }
     renderer.setPixelRatio(PR.cur);
     PR.t0 = now + 3000; /* on ignore le démarrage (compilation des shaders) */
     PR.last = now;
@@ -380,10 +391,13 @@ export function adaptRes() {
   /* tablette/téléphone déjà à la netteté minimum et encore sous ~45 images/s : cadence fixe de 30 images/s (une image
      sur deux). La carte graphique de l'iPad 9 ratait une image sur ~30 (saccades de 50 ms « hors boucle ») ; un rythme
      régulier paraît plus fluide (choix de Jul, 26 déc. 2026). On réessaie 60 images/s toutes les 60 s. */
-  if (PR.half && now - PR.halfAt > 60000) PR.half = false;
-  else if (!PR.half && PR.touch && avg > 22 && PR.cur <= PR.min) {
+  if (PR.half && now - PR.halfAt > 60000) {
+    PR.half = false;
+    resMemo();
+  } else if (!PR.half && PR.touch && avg > 22 && PR.cur <= PR.min) {
     PR.half = true;
     PR.halfAt = now;
+    resMemo();
   }
   if (PR.half) return;
   if (avg > 22) {
@@ -403,5 +417,11 @@ export function adaptRes() {
   if (next !== PR.cur) {
     PR.cur = next;
     renderer.setPixelRatio(next);
+    resMemo();
   }
+}
+function resMemo() {
+  try {
+    localStorage.setItem('pv_res', JSON.stringify({ r: PR.cur, h: PR.half, l: LITE }));
+  } catch (e) {}
 }

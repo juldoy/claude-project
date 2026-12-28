@@ -285,6 +285,8 @@ Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pix
   couleurs animées et lots intacts ; patch de `Object3D.add` + `liteTree(scene)` avant `batchNow`), sans reflets PMREM,
   ombres ±20 m, sans lissage (fixé à la création du contexte → changer de mode recharge la page après `saveGame()`).
   Matériaux à `onBeforeCompile` propre (eau, lots) non touchés. Tester un nouveau lieu aussi avec `?gfx=lite`.
+- **Netteté retenue** (`pv_res`, perf.js) : la partie suivante repart à la netteté et à la cadence (30 fixe) de la précédente ;
+  sans mémoire, départ au minimum en allégé. Le rapport `?perf` donne le temps de démarrage et les saccades des 15 premières s.
 - Un rapport `?perf` se compare au même endroit, iPad reposé (la chaleur double tous les temps après quelques minutes) ;
   un test qui enchaîne des réglages doit tenir compte de la stabilisation du jeu (le 1er réglage paraît toujours plus lent).
 
