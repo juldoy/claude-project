@@ -5,7 +5,7 @@ import { PI } from '../core/engine.js';
 import { M, T, TM, checker, emit } from '../core/textures.js';
 import { bathMats, crShower, crSink, crSuiteBath, crToilet } from './bathroom.js';
 import { panel } from './casino.js';
-import { CRUISE, CR_DECKS, CR_ORDER, crDeck, crDeckDone, crLookCam, crPlan, leaveShip } from './cruise.js';
+import { CRUISE, CR_DECKS, CR_ORDER, crDeck, crDeckDone, crLookCam, crPlan, cruiseLift, leaveShip } from './cruise.js';
 import { duelMenu, DUEL } from './cruisePiano.js';
 import { lounger, reclineOn } from './lounger.js';
 import { buildCruiseShops } from './cruiseShops.js';
@@ -714,7 +714,7 @@ export function crReception() {
   crPick('Réception · Étoile Boréale', [
     ...CR_ORDER.map(k => [
       CR_DECKS[k][0] + ' · ' + CR_DECKS[k][1],
-      () => toast("Prends l'ascenseur au fond du hall pour changer de pont."),
+      () => toast("Prends l'ascenseur du hall, à côté de la sortie, pour changer de pont."),
     ]),
     ['Réserver une excursion', () => toast('Excursion réservée : tour en bateau autour de Party Island!')],
     ['Appel de réveil', () => toast('Réveil demandé pour 7 h. Bonne nuit!')],
@@ -891,6 +891,14 @@ export function buildCruisePromenade() {
   seat(5.55, 18.6, 0, 0.42, [5.55, 19.6], 'Sofa du hall');
   crPlant(S, -9.8, 15, true);
   crPlant(S, 9.8, 34.8, true);
+  /* ascenseurs du hall (tribord, près de l'arrivée) : avant, il fallait traverser tout le pont jusqu'à la poupe */
+  for (const z of [23.6, 27]) {
+    f(0.3, 2.8, 2.4, 0xb0bec5, 10.8, z, 0, true);
+    f(0.04, 2.2, 0.95, 0xd4af37, 10.63, z - 0.5, 0, false);
+    f(0.04, 2.2, 0.95, 0xd4af37, 10.63, z + 0.5, 0, false);
+    spot(9.8, z, "Prendre l'ascenseur", cruiseLift, 0.9);
+  }
+  lab('ASCENSEURS', '#0d1b3d', '#f2c27b', 2.2, 0.36, 10.62, 2.6, 25.3, -PI / 2);
   /* sortie vers le quai : porte vitrée sur la passerelle (tribord, z ≈ 18) */
   lab('SORTIE · QUAI', '#2e7d32', '#ffffff', 1.6, 0.3, 10.85, 2.6, CRUISE.gz - CRUISE.cz, -PI / 2);
   spot(10, CRUISE.gz - CRUISE.cz, 'Descendre sur le quai', leaveShip, 1.2);
