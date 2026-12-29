@@ -290,12 +290,31 @@ export function init() {
   ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach(ev =>
     addEventListener(ev, unlockAudio, { passive: true, capture: true }),
   );
+  /* arrière-plan : on coupe tout (Jul, 29 déc. 2026 : en quittant Safari pour l'accueil, le son restait ouvert et
+     gênait le micro d'une autre appli). L'<audio> muet en boucle + session « playback » gardaient la session audio
+     d'iOS active. Au retour, on reprend ; si iOS refuse hors geste, le prochain toucher (unlockAudio) relance. */
+  const away = () => {
+    try {
+      if (_el && !_el.paused) _el.pause();
+    } catch (e) {}
+    try {
+      if (AC && AC.state === 'running') AC.suspend().catch(() => {});
+    } catch (e) {}
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'auto';
+    } catch (e) {}
+  };
   const back = () => {
-    if (document.hidden || !AC) return;
+    if (document.hidden) return away();
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch (e) {}
+    if (!AC) return;
     _ctW = performance.now();
     if (AC.state !== 'running') AC.resume().catch(() => {});
     if (_el && _el.paused) _el.play().catch(() => {});
   };
   document.addEventListener('visibilitychange', back);
+  addEventListener('pagehide', away);
   addEventListener('pageshow', back);
 }
