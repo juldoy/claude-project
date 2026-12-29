@@ -67,7 +67,7 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   `policeKit()` (chemise bleu pâle rentrée, ceinturon collé au corps, insigne/radio/étui/écussons = pièces rigides
   fixées aux os, « POLICE » dans le dos). Foules (InstancedMesh) non concernées.
   Silhouettes (`shapeGeo`, body.js) : adultes (`hs ≥ 0.8`) par défaut `look.shape` = selon la carrure `'muscled'`/`'athletic'`/`'natural'` (hommes) / `'curvy'`
-  (femmes, sablier ; jupe/robe élargies par `HIP_K`) ; `'toned'` sur l'île Paradis ; fillettes `'girl'` (torse aplati : le modèle féminin a une poitrine ; règle de Jul : jamais de poitrine aux enfants, ni bikini ni seins nus si `h < 0.8`), garçons sans forme.
+  (femmes, sablier ; poitrine au hasard `'curvy'` max, `'curvyM'`, `'curvyS'` moyenne ; île Paradis seins nus = `'curvy'` car mamelons à position fixe ; jupe/robe élargies par `HIP_K`) ; `'toned'` sur l'île Paradis ; fillettes `'girl'` (torse aplati : le modèle féminin a une poitrine ; règle de Jul : jamais de poitrine aux enfants, ni bikini ni seins nus si `h < 0.8`), garçons sans forme.
 - **Démarrage** : pas d'écran d'accueil (retiré à la demande de Jul) ; « Chargement de la ville… » disparaît au départ.
   Argent à ramasser = liasses de billets (`addCoin` dans `islands.js`, nom historique).
 - **Sauvegarde** (`save.js`, localStorage `pv_save`, écrit toutes les 4 s si changé + en quittant l'onglet) : argent,

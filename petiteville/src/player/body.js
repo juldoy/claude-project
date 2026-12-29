@@ -151,8 +151,12 @@ function dominant(SI, SW, v) {
    les coques de vêtements suivent (cache par géométrie). Le déplacement est pondéré par les poids de peau des os
    concernés, donc continu d'une zone à l'autre. Adultes par défaut (characters.js) : hommes selon la carrure 'muscled' (musclé), 'athletic' (torse,
    épaules et bras un peu plus pleins, taille affinée) et 'curvy' (femmes : sablier, poitrine, taille marquée,
-   hanches et fessiers arrondis). 'natural' : homme ordinaire (relief effacé, bras moins gros). */
-const HIP_K = { curvy: [1.08, 1.06] }; /* élargissement des hanches (x, z) : jupe et robe suivent */
+   hanches et fessiers arrondis ; poitrine : 'curvy' = la plus forte, 'curvyM' intermédiaire, 'curvyS' moyenne). 'natural' : homme ordinaire (relief effacé, bras moins gros). */
+const HIP_K = {
+  curvy: [1.08, 1.06],
+  curvyM: [1.08, 1.06],
+  curvyS: [1.08, 1.06],
+}; /* élargissement des hanches (x, z) : jupe et robe suivent */
 let SHAPES = null;
 function shapeGeo(g0, src, shape) {
   SHAPES = SHAPES || new Map();
@@ -354,7 +358,9 @@ function shapeGeo(g0, src, shape) {
     const sg = 0.04 * H,
       sgUp = 0.05 * H,
       sgLo = 0.026 * H,
-      A = 0.022 * H;
+      A =
+        { curvy: 0.022, curvyM: 0.005, curvyS: -0.014 }[shape] *
+        H; /* variété demandée par Jul : de moyenne à l'actuelle */
     for (let i = 0; i < P.count; i++) {
       const a = w(i),
         c = ap[P.getX(i) < 0 ? 0 : 1];
