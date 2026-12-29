@@ -1091,7 +1091,9 @@ export function update(dt) {
       PV.CAMLOOK = r.l;
       /* manège : glisser le doigt tourne la tête à gauche/droite autour de la caméra, puis le regard revient */
       if ((RIDE && RIDE.camFn) || cf.look) {
-        if (PV.t - PV.lastDrag > 2.5) PV.rideLook *= Math.max(0, 1 - dt * 2);
+        /* glissades : le regard revient vite vers la descente */
+        const slide = (RIDE && RIDE.kind === 'slide') || (PV.pose && PV.pose.extra === 'aqslide');
+        if (PV.t - PV.lastDrag > (slide ? 1 : 2.5)) PV.rideLook *= Math.max(0, 1 - dt * (slide ? 4 : 2));
         PV.rideLook = Math.max(-2.6, Math.min(2.6, PV.rideLook));
         if (Math.abs(PV.rideLook) > 0.001) {
           const dx = r.l.x - r.p.x,
@@ -1102,7 +1104,12 @@ export function update(dt) {
           PV.CAMLOOK = rideLk;
         }
       } else PV.rideLook = 0;
-    } else arenaCamClamp(want);
+    } else {
+      /* hors manège, glisser le doigt tourne aussi PV.rideLook (controls.js) : sans remise à zéro, ce reste faisait
+         partir la caméra d'une glissade ou d'un manège tournée vers l'arrière (jusqu'à 150°) */
+      PV.rideLook = 0;
+      arenaCamClamp(want);
+    }
   }
   if (big && B[PV.inside].W) {
     const bi = B[PV.inside];

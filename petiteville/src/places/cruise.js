@@ -290,7 +290,7 @@ export function leaveShip() {
 }
 export function boardShip() {
   shipHorn();
-  cruiseGo(1, 0, 26.5, 0); /* pont 1 (promenade), face à la réception (choix de Jul) */
+  cruiseGo(1, 5, 26.5, 0); /* pont 1 (promenade), face à la réception (choix de Jul), à côté des ascenseurs du hall */
   toast("Bienvenue à bord de l'Étoile Boréale!");
 }
 /* ---------- écran géant : une suite de vidéos dessinées dans un canvas ---------- */
@@ -759,6 +759,7 @@ export const CR_PLAN = [
     ['Bonbons', 1.6, 11, 2, 12, '#f8bbd0'],
     ['Atrium · réception', -11, 11, 14, 36, '#fff59d'],
     ['Sortie quai', 9, 11, 16, 20, '#66bb6a'],
+    ['Asc.', 9.5, 11, 22.4, 28.2, '#90a4ae'],
   ],
   [
     ['Ascenseurs', -11, 11, -36, -31, '#90a4ae'],
