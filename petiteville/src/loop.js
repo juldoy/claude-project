@@ -50,6 +50,7 @@ import { updatePlaces } from './places/park.js';
 import { updateZoo } from './places/zoo.js';
 import { armMouth, ease, fxs, updateEat, updateParts } from './player/eat.js';
 import { BODY, updateBody, updateNpcBodies } from './player/body.js';
+import { updateMulti } from './net/multi.js';
 import { BARN, baseY, endEmote, updateEmote, updateFireworks, updatePoolDive } from './player/emotes.js';
 import { updateJump } from './player/jump.js';
 import { angDiff, makePlayer, rebuildPlayer, standUp, updatePose } from './player/player.js';
@@ -1197,6 +1198,7 @@ export function loop() {
   perfMark('regroupement');
   adaptRes();
   updateRoomLights(PV.player.position);
+  updateMulti();
   updateBody(PV.player);
   updateNpcBodies(PEOPLE, camera.position);
   perfMark('pnj');
