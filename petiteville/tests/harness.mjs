@@ -22,7 +22,7 @@ export const PERF_VIEWS = {
   stade: [250, -20, 365, 710], // (290, 566 k)
 }; // [x, z, budget dessins, budget triangles (k)]
 export const PERF_BUDGET = {
-  shaders: 70, // (58) programmes compilés au départ : une nouvelle lampe permanente ou un matériau exotique en ajoute
+  shaders: 130, // (108 : 58 + 50 variantes « écran filmé » précompilées, 28 déc. 2026) une nouvelle lampe permanente ou un matériau exotique en ajoute
   lamps: 0, // PointLight/SpotLight visibles au départ (chaque lampe coûte sur chaque pixel de la ville)
   gpuGeos: 2150, // (1 716) géométries gardées au GPU après la tournée de toutes les actions (fuite si ça grimpe)
   gpuTex: 330, // (264) textures gardées au GPU après la tournée

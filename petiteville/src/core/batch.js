@@ -366,6 +366,15 @@ function makeBatches() {
   items = null;
   /* les lots à couleurs dans les sommets utilisent d'autres shaders : on les compile tout de suite (sinon saccade) */
   renderer.compile(scene, camera);
+  /* écrans filmés (jumbotron du stade, aréna) : le rendu dans une texture utilise d'autres shaders (sortie linéaire).
+     Jul, 28 déc. 2026 : « petit lag quand je passe près du zoo » = le jumbotron se met à filmer à 140 m du stade et
+     compilait ~25 shaders d'un coup (1 à 3 s de gel sur l'iPad). On les compile ici, sous l'écran de chargement. */
+  const old = renderer.getRenderTarget(),
+    rt = new THREE.WebGLRenderTarget(1, 1);
+  renderer.setRenderTarget(rt);
+  renderer.compile(scene, camera);
+  renderer.setRenderTarget(old);
+  rt.dispose();
 }
 
 /* l'objet a changé : il sort du lot et redevient dessiné tel quel. Ses triangles sont rendus dégénérés dans le lot
