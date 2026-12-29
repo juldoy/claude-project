@@ -79,6 +79,59 @@ export async function identify(blob: Blob, token = getAuddToken() || DEMO_TOKEN)
   return hit;
 }
 
+/**
+ * Écoute progressive : un premier essai après `stages[0]` ms ; si la chanson n'est pas reconnue,
+ * l'enregistrement continue et un nouvel essai part à chaque palier (jusqu'à 12 s par défaut).
+ */
+export async function listenAndIdentify(stages = [6000, 12000], onTick?: (sec: number, stage: number) => void): Promise<Hit> {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined')
+    throw new RecognizeError('unsupported', "Ce navigateur ne permet pas d'enregistrer le son.");
+  let stream: MediaStream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch { throw new RecognizeError('mic', "Accès au micro refusé. Autorise le micro pour PianoFlow dans les réglages du téléphone."); }
+  const mime = pickMime(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const chunks: Blob[] = [];
+  let waiter: (() => void) | null = null;
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); waiter?.(); waiter = null; };
+  const snapshot = () => new Promise<Blob>(res => {
+    waiter = () => res(new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' }));
+    rec.requestData();
+  });
+  const t0 = Date.now();
+  let stage = 0;
+  const iv = setInterval(() => onTick?.(Math.floor((Date.now() - t0) / 1000), stage), 250);
+  const cleanup = () => { clearInterval(iv); try { if (rec.state !== 'inactive') rec.stop(); } catch { /* */ } stream.getTracks().forEach(t => t.stop()); };
+  rec.start();
+  try {
+    for (stage = 0; stage < stages.length; stage++) {
+      const wait = stages[stage] - (Date.now() - t0);
+      if (wait > 0) await new Promise(r => setTimeout(r, wait));
+      const clip = await snapshot();
+      try { const hit = await identify(clip); cleanup(); return hit; }
+      catch (e) { if (!(e instanceof RecognizeError && e.code === 'nomatch') || stage === stages.length - 1) throw e; }
+    }
+    throw new RecognizeError('nomatch', 'Chanson non reconnue.');
+  } finally { cleanup(); }
+}
+
+/** Texte partagé par Shazam (ou « Titre - Artiste ») → titre + artiste. */
+export function parseShareText(raw: string): { title: string; artist: string } | null {
+  const text = (raw || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  const clean = (s: string) => s.replace(/^["«“\s]+|["»”.!\s]+$/g, '').trim();
+  const pats = [
+    /d[ée]couv(?:rir|ert)\s+(.+?)\s+(?:(?:de|par)\s+|d['’])(.+?)(?:\s+(?:avec|sur|grâce)\s.*)?\.?$/i,
+    /discover(?:ed)?\s+(.+?)\s+by\s+(.+?)(?:\s+(?:with|on|using)\b.*)?\.?$/i,
+  ];
+  for (const re of pats) { const m = text.match(re); if (m) return { title: clean(m[1]), artist: clean(m[2]) }; }
+  const dash = text.split(/\s+[-–—]\s+/);
+  if (dash.length === 2) return { title: clean(dash[0]), artist: clean(dash[1]) };
+  const by = text.match(/^(.+?)\s+(?:by|de|par)\s+(.+)$/i);
+  if (by) return { title: clean(by[1]), artist: clean(by[2]) };
+  return null;
+}
+
 export const hitToTrack = (h: Hit): Track => ({ id: h.spotifyId || '', uri: h.spotifyId ? 'spotify:track:' + h.spotifyId : '', name: h.title, artist: h.artist, album: h.album || '', image: h.image || '', imageSmall: h.image || '', durationMs: 0, year: h.year || 0 });
 
 export function trackToSong(t: Track, genre?: Genre): Song {

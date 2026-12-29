@@ -61,7 +61,14 @@ export default {
         const x = await ug('tab/info?' + new URLSearchParams({ tab_id: id, tab_access_type: 'public' }));
         return new Response(JSON.stringify({ id: x.id, artist: x.artist_name, title: x.song_name, capo: x.capo || 0, tonality: x.tonality_name || '', content: x.content || '' }), { headers: cache });
       }
-      if (!t) return new Response(JSON.stringify({ ok: true, version: 3 }), { headers });
+      const qq = (q.get('q') || '').slice(0, 150).trim();
+      if (qq) {
+        const seen = new Set(), out = [];
+        const all = (await search({ title: qq })).filter(x => x.type === 'Chords').sort((x, y) => (y.votes || 0) - (x.votes || 0));
+        for (const x of all) { const k = norm(x.artist_name) + '|' + norm(x.song_name); if (seen.has(k)) continue; seen.add(k); out.push({ id: x.id, artist: x.artist_name, title: x.song_name }); if (out.length >= 8) break; }
+        return new Response(JSON.stringify({ results: out }), { headers: cache });
+      }
+      if (!t) return new Response(JSON.stringify({ ok: true, version: 4 }), { headers });
       let tabs = [];
       for (const p of [{ title: t, artist: a }, { title: a + ' ' + t }, { title: t }]) {
         tabs = (await search(p)).filter(x => x.type === 'Chords');
@@ -198,4 +205,15 @@ export function useUgLink(artist: string, title: string) {
   }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = state.key === search;
   return { href: (fresh && state.href) || search, direct: fresh && !!state.href, loading: !fresh || state.loading };
+}
+
+export interface UgSong { id: number; artist: string; title: string }
+/** Recherche libre (titre et/ou artiste) via le relais personnel : chansons distinctes ayant des accords. */
+export async function searchSongs(q: string): Promise<UgSong[]> {
+  const r = getRelay(); if (!r || !q.trim()) return [];
+  const res = await fetch(r + '/?' + new URLSearchParams({ q: q.trim() }));
+  if (!res.ok) throw new Error('Recherche impossible pour le moment.');
+  const d = await res.json();
+  if (!Array.isArray(d.results)) throw new Error('Relais à mettre à jour (Réglages).');
+  return d.results;
 }
