@@ -16,8 +16,6 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
   const [sec, setSec] = useState(0);
   const [stage, setStage] = useState(0);
   const [limit, setLimit] = useState(false);
-  const [help, setHelp] = useState(false);
-  const [pasteBox, setPasteBox] = useState(false);
   const [q, setQ] = useState('');
   const [results, setResults] = useState<UgSong[] | null>(null);
   const [qMsg, setQMsg] = useState('');
@@ -41,17 +39,10 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
     setTrack(t); setPhase('idle');
   };
 
-  const fromText = async (txt: string) => {
-    const hit = parseShareText(txt);
-    if (!hit) { setMsg("Je n'ai pas trouvé de titre dans ce texte. Dans Shazam : Partager → Copier, puis réessaie."); setPasteBox(true); return; }
-    setMsg(''); setPasteBox(false); setHelp(false);
-    await showHit(bare(hit.title, hit.artist));
-  };
-
-  const pasteShazam = async () => {
-    setMsg(''); setTrack(null);
-    try { await fromText(await navigator.clipboard.readText()); }
-    catch { setPasteBox(true); setMsg('Touche le champ ci-dessous, puis « Coller ».'); }
+  const onType = (v: string) => {
+    // Si on colle quand même un partage Shazam dans le champ, on en tire le titre tout seul.
+    if (/shazam/i.test(v)) { const hit = parseShareText(v); if (hit) { setQ(''); showHit(bare(hit.title, hit.artist)); return; } }
+    setQ(v);
   };
 
   const listen = async () => {
@@ -88,60 +79,47 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
 
   const busy = phase !== 'idle';
   return (
-    <Modal title="Reconnaître" onClose={onClose}>
+    <Modal title="Trouver une chanson" onClose={onClose}>
       <div className="recog">
-        <button className={'recog-mic' + (phase === 'listen' ? ' on' : '')} onClick={listen} disabled={busy} aria-label="Écouter la chanson">
-          <Icon n="mic" size={54} />
-        </button>
-        <p className="recog-status">
-          {phase === 'listen' ? (stage === 0 ? <>J'écoute… <b>{sec}</b> s</> : <>J'écoute encore… <b>{sec}</b> s</>) : phase === 'search' ? 'Je cherche la chanson…' : phase === 'tab' ? 'Je trouve les accords…' : 'Touche le micro pendant que la chanson joue'}
-        </p>
-        {msg && <p className="small hint-msg">{msg}</p>}
-        {limit && <button className="btn ghost sm" onClick={() => { go('settings'); onClose(); setTimeout(() => document.getElementById('audd')?.scrollIntoView({ behavior: 'smooth' }), 50); }}>Ajouter mon jeton gratuit</button>}
-
-        {track && (
+        {track ? (
           <div className="recog-hit">
             {track.imageSmall ? <img src={track.imageSmall} alt="" width={64} height={64} /> : <div className="recog-noimg"><Icon n="piano" size={28} /></div>}
             <div className="recog-meta"><b>{track.name}</b><span>{track.artist}</span></div>
             <button className="btn lime recog-ug" onClick={() => practice(track)}><Icon n="piano" size={18} /> Voir les accords</button>
             <UgLink artist={track.artist} title={track.name} label="Ouvrir dans l'app UG" className="btn ghost sm recog-ug" />
+            <button className="recog-help-btn" onClick={() => { setTrack(null); setMsg(''); }}>Chercher une autre chanson</button>
           </div>
-        )}
+        ) : (<>
+          {hasRelay ? (
+            <div className="recog-search">
+              <input type="search" placeholder="Tape le titre ou l'artiste" value={q} onChange={e => onType(e.target.value)} enterKeyHint="search" autoComplete="off" />
+              {qMsg && <p className="small mute">{qMsg}</p>}
+              {results && results.length > 0 && (
+                <ul className="recog-results">
+                  {results.map(r => (
+                    <li key={r.id}><button onClick={() => practice(bare(r.title, r.artist))}><b>{r.title}</b><span>{r.artist}</span></button></li>
+                  ))}
+                </ul>
+              )}
+              {!q && <p className="small mute recog-tip">Elle joue sur ton iPhone ? Touche <b>Shazam</b> dans le Centre de contrôle pour connaître le titre, puis tape 3-4 lettres ici.</p>}
+            </div>
+          ) : <p className="small mute">Configure ton relais dans Réglages pour chercher par titre.</p>}
 
-        <button className="recog-help-btn" onClick={() => setHelp(h => !h)}>La musique joue sur cet iPhone ?</button>
-        {help && (
-          <div className="recog-help">
-            <p className="small">Le micro ne peut pas entendre le son de ton propre iPhone (iOS coupe la musique). Utilise le Shazam intégré, il entend tout et la musique continue :</p>
-            <ol>
-              <li>Glisse du coin en haut à droite → <b>Centre de contrôle</b> → touche <b>Shazam</b> <span className="mute">(logo S)</span>.</li>
-              <li>Touche le résultat → <b>Partager</b> → <b>Copier</b>.</li>
-              <li>Reviens ici et touche :</li>
-            </ol>
-            <button className="btn lime" onClick={pasteShazam} disabled={busy}>Coller le résultat Shazam</button>
-            <p className="small mute">Pas de bouton Shazam ? Réglages → Centre de contrôle → ajoute « Reconnaissance de musique ».</p>
-          </div>
-        )}
-        {pasteBox && <textarea className="recog-paste" rows={2} placeholder="Colle ici le texte copié de Shazam" onPaste={e => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); fromText(t); } }} onChange={e => e.target.value.length > 8 && fromText(e.target.value)} />}
-
-        <div className="recog-or"><span>ou tape le titre</span></div>
-        {hasRelay ? (
-          <div className="recog-search">
-            <input type="search" placeholder="Titre ou artiste" value={q} onChange={e => setQ(e.target.value)} enterKeyHint="search" />
-            {qMsg && <p className="small mute">{qMsg}</p>}
-            {results && results.length > 0 && (
-              <ul className="recog-results">
-                {results.map(r => (
-                  <li key={r.id}><button onClick={() => practice(bare(r.title, r.artist))}><b>{r.title}</b><span>{r.artist}</span></button></li>
-                ))}
-              </ul>
+          {!q && (<>
+            <div className="recog-or"><span>ou fais-la écouter</span></div>
+            <button className={'recog-mic sm' + (phase === 'listen' ? ' on' : '')} onClick={listen} disabled={busy} aria-label="Écouter la chanson">
+              <Icon n="mic" size={36} />
+            </button>
+            <p className="recog-status">
+              {phase === 'listen' ? (stage === 0 ? <>J'écoute… <b>{sec}</b> s</> : <>J'écoute encore… <b>{sec}</b> s</>) : phase === 'tab' ? 'Je trouve les accords…' : phase === 'spotify' ? 'Recherche…' : 'Musique autour de toi (radio, auto, autre appareil)'}
+            </p>
+            {msg && <p className="small hint-msg">{msg}</p>}
+            {limit && <button className="btn ghost sm" onClick={() => { go('settings'); onClose(); setTimeout(() => document.getElementById('audd')?.scrollIntoView({ behavior: 'smooth' }), 50); }}>Ajouter mon jeton gratuit</button>}
+            {sp.isConnected() && (
+              <button className="btn ghost" onClick={fromSpotify} disabled={busy}><Icon n="spotify" size={20} /> Ce qui joue sur Spotify</button>
             )}
-          </div>
-        ) : <p className="small mute">Configure ton relais dans Réglages pour chercher par titre.</p>}
-
-        <div className="recog-or"><span>ou</span></div>
-        <button className="btn ghost" onClick={fromSpotify} disabled={busy}>
-          <Icon n="spotify" size={20} /> {phase === 'spotify' ? 'Recherche…' : 'Ce qui joue sur Spotify'}
-        </button>
+          </>)}
+        </>)}
       </div>
     </Modal>
   );
