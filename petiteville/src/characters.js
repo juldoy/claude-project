@@ -972,7 +972,8 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       /* silhouette du corps réaliste des adultes : sablier (femmes) ; hommes selon la carrure (musclé, athlétique, normal) */
       shape:
         hs >= 0.8
-          ? o.shape || (fem ? 'curvy' : { muscle: 'muscled', fit: 'athletic' }[build] || 'natural')
+          ? o.shape ||
+            (fem ? pick(['curvy', 'curvyM', 'curvyS']) : { muscle: 'muscled', fit: 'athletic' }[build] || 'natural')
           : fem
             ? 'girl' /* enfant : torse plat (le modèle féminin de base a une poitrine) */
             : null,
