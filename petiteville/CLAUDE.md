@@ -74,6 +74,15 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   banque, dernier endroit sûr à pied (dans un bâtiment : devant sa porte, `exitPos`), autos achetées chez Cassy Auto
   (`userData.hy`, `restoreHyundais`). Relue dans `start()` quand il n'y a pas de reprise à chaud. Look à part (`pv_look`,
   `rebuildPlayer`) ; tenue de travail = `rebuildPlayer(true)` (pas gardée au prochain lancement).
+- **Multijoueur** (`src/net/multi.js`, serveur `server/worker.js`) : 4 joueurs max par partie, code de 4 lettres (bouton 👥 de la
+  carte, pastille `#mpb`). Chaque appareil garde ses passants/missions/argent ; on relaie position, rotation, look (`plook`),
+  les 18 rotations du squelette de commande (bras, avant-bras, jambes : gestes et danses suivent seuls) et l'auto conduite
+  (type + couleur, `makeCar`). Avatars = `person()` ordinaires (habillés par `updateNpcBodies`, `npcFarOk`), affichés
+  0,2 s en retard (interpolation), seulement dans le même intérieur (`PV.inside`). Solides via `peerBlocked` (physics.js).
+  8 envois/s au plus, 1 toutes les 2 s immobile. `pv_mp` = nom, code, reconnexion auto si Safari recharge l'onglet.
+  Serveur : Cloudflare Worker `petiteville-multi` + Durable Object `Room` (SQLite, forfait gratuit, hibernation),
+  `wss://petiteville-multi.doyon-julien.workers.dev/room/<CODE>`. Tester en local : `npx wrangler dev --port 8799` dans
+  `server/` puis `?mp=ws://127.0.0.1:8799`. Pas encore partagés : bateaux, avions, manèges (l'avatar suit quand même la pose).
 - **Joueur** : `player`, `face` (orientation), `camYaw`, `pose`/`setPose`/`standUp`, `emote`/`startEmote`/`endEmote`.
 - **Bâtiments** : `B[]`, `placeBld(i,cx,cz,rot,w,d,build)` et `shell(i,W,D,wallC,floor,h)` ; intérieurs à `ox=1000+i*50`.
   `enter(i)` / `exitTo` / `setIndoor`, `inside` = index du bâtiment (−1 dehors). Murs de coque `h:99` (non sautables).

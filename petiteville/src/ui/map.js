@@ -7,6 +7,7 @@ import { B } from '../places/city.js';
 import { mapLabels } from '../places/zoo.js';
 import { PAR } from '../places/paradise.js';
 import { renderNear } from '../core/perf.js';
+import { mpPanel } from '../net/multi.js';
 
 /* ---------- carte ---------- */
 export const mapS = { z: 1, px: 0, py: 0, W: 0, H: 0, b: null, sc: 1 };
@@ -229,6 +230,10 @@ export function init() {
     } catch (e) {}
     saveGame();
     location.reload();
+  };
+  $('mmp').onclick = () => {
+    $('mapv').classList.remove('on');
+    mpPanel();
   };
   $('mzi').onclick = () => mapZoom(1.4);
   $('mzo').onclick = () => mapZoom(1 / 1.4);

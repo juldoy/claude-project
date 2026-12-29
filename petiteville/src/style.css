@@ -990,7 +990,8 @@ button {
 #dlrdn:active {
   transform: translateY(3px);
 }
-#mapbar #mgfx {
+#mapbar #mgfx,
+#mapbar #mmp {
   font-size: 14px;
   padding: 6px 8px;
   line-height: 1.1;
@@ -1003,4 +1004,22 @@ button {
   #mapbar button {
     padding: 8px 10px;
   }
+}
+/* multijoueur : code de la partie et nombre de joueurs (touche = panneau) */
+#mpb {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 104px);
+  right: 10px;
+  z-index: 30;
+  font:
+    15px 'Lilita One',
+    sans-serif;
+  color: #fff;
+  background: rgba(20, 30, 60, 0.72);
+  border: 0;
+  border-radius: 14px;
+  padding: 5px 10px;
+}
+#mpb[hidden] {
+  display: none;
 }

@@ -1,0 +1,14 @@
+# Serveur multijoueur de Petiteville. Mise en ligne : `npx wrangler deploy` dans ce dossier
+# (ou l'API Cloudflare : voir server/README.md).
+name = "petiteville-multi"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# forfait gratuit : Durable Objects avec stockage SQLite obligatoire
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
