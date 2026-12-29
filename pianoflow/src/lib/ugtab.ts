@@ -23,7 +23,7 @@ export const setRelay = (u: string) => {
 const relays = () => PUBLIC_RELAYS;
 
 /** Code du Worker Cloudflare à coller. Passe par l'API de l'app UG (le site web bloque Cloudflare). */
-export const workerCode = (origin: string) => `// Relais PianoFlow v3 : trouve la partition d'accords Ultimate Guitar et son contenu
+export const workerCode = (origin: string) => `// Relais PianoFlow v5 : accords Ultimate Guitar, chanson en cours SiriusXM, jeton Apple Music
 const ALLOWED = [${JSON.stringify(origin)}, 'http://localhost:5173', 'http://localhost:4173'];
 const slug = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const norm = s => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -50,13 +50,47 @@ function tabUrl(t) {
   return ascii ? 'https://tabs.ultimate-guitar.com/tab/' + slug(t.artist_name) + '/' + slug(t.song_name) + '-chords-' + t.id
                : 'https://tabs.ultimate-guitar.com/tab/' + t.id;
 }
+async function sxm(path) {
+  const r = await fetch('https://xmplaylist.com/api/' + path, { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' } });
+  if (!r.ok) throw new Error('SiriusXM ' + r.status);
+  return r.json();
+}
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=+$/, '').replace(/[+]/g, '-').replace(/[/]/g, '_');
+const b64uStr = o => b64u(new TextEncoder().encode(JSON.stringify(o)));
+let amTok = null, amExp = 0;
+async function appleToken(env) {
+  if (!env || !env.APPLE_KEY || !env.APPLE_TEAM || !env.APPLE_KID) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (amTok && amExp - now > 86400) return amTok;
+  const pem = env.APPLE_KEY.replace(/-----[^-]+-----/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
+  const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  amExp = now + 60 * 60 * 24 * 90;
+  const data = b64uStr({ alg: 'ES256', kid: env.APPLE_KID, typ: 'JWT' }) + '.' + b64uStr({ iss: env.APPLE_TEAM, iat: now, exp: amExp, origin: ALLOWED });
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(data));
+  amTok = data + '.' + b64u(sig);
+  return amTok;
+}
 export default {
-  async fetch(req) {
+  async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
     const headers = { 'Access-Control-Allow-Origin': ALLOWED.includes(origin) ? origin : ALLOWED[0], 'Vary': 'Origin', 'Content-Type': 'application/json' };
     const q = new URL(req.url).searchParams, a = (q.get('a') || '').slice(0, 100), t = (q.get('t') || '').slice(0, 150), id = q.get('id') || '';
     const cache = { ...headers, 'Cache-Control': 'public, max-age=86400' };
     try {
+      const ch = q.get('sxm') || '';
+      if (ch === 'list') {
+        const d = await sxm('station');
+        return new Response(JSON.stringify({ results: (d.results || []).map(x => ({ name: x.name, number: x.number, deeplink: x.deeplink, genres: x.genres || [] })) }), { headers: cache });
+      }
+      if (/^[a-z0-9_-]{2,60}$/i.test(ch)) {
+        const d = await sxm('station/' + ch);
+        return new Response(JSON.stringify({ results: (d.results || []).slice(0, 3).map(x => ({ timestamp: x.timestamp, track: x.track, spotify: x.spotify ? { id: x.spotify.id, albumImageSmall: x.spotify.albumImageSmall, albumImageLarge: x.spotify.albumImageLarge } : null })) }), { headers: { ...headers, 'Cache-Control': 'no-store' } });
+      }
+      if (q.has('amtoken')) {
+        const tok = await appleToken(env);
+        return new Response(JSON.stringify({ token: tok }), { status: tok ? 200 : 404, headers });
+      }
       if (/^\\d{1,10}$/.test(id)) {
         const x = await ug('tab/info?' + new URLSearchParams({ tab_id: id, tab_access_type: 'public' }));
         return new Response(JSON.stringify({ id: x.id, artist: x.artist_name, title: x.song_name, capo: x.capo || 0, tonality: x.tonality_name || '', content: x.content || '' }), { headers: cache });
@@ -68,7 +102,7 @@ export default {
         for (const x of all) { const k = norm(x.artist_name) + '|' + norm(x.song_name); if (seen.has(k)) continue; seen.add(k); out.push({ id: x.id, artist: x.artist_name, title: x.song_name }); if (out.length >= 8) break; }
         return new Response(JSON.stringify({ results: out }), { headers: cache });
       }
-      if (!t) return new Response(JSON.stringify({ ok: true, version: 4 }), { headers });
+      if (!t) return new Response(JSON.stringify({ ok: true, version: 5, apple: !!(env && env.APPLE_KEY && env.APPLE_TEAM && env.APPLE_KID) }), { headers });
       let tabs = [];
       for (const p of [{ title: t, artist: a }, { title: a + ' ' + t }, { title: t }]) {
         tabs = (await search(p)).filter(x => x.type === 'Chords');

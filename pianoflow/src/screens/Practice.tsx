@@ -9,6 +9,8 @@ import { fetchLyrics, type Lyrics } from '../lib/lyrics';
 import { parseChordPro, timeSheet, uniqueChords, sheetChords } from '../lib/chordpro';
 import { fetchUgSheet, getRelay } from '../lib/ugtab';
 import * as sp from '../lib/spotify';
+import { getSxmChannel, sxmNow } from '../lib/nowplaying';
+import { openTrack } from '../components/Recognize';
 import { cycleLoop, fmt, playTrack, positionNow, seekBy, seekTo, setTrack, togglePlay, usePlayer, useTicker, clearError } from '../lib/player';
 
 function PlayerCard({ track, go }: { track: sp.Track | null; go: (t: string) => void }) {
@@ -143,6 +145,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
       </section>
 
       <PlayerCard track={track} go={go} />
+      <SxmNext currentTitle={song.title} />
 
       <div className="seg viewseg">
         <button className={'segb' + (view === 'chords' ? ' on' : '')} onClick={() => setView('chords')}>Accords</button>
@@ -213,6 +216,29 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
       )}
 
       {edit && <ChordPlacer title={song.title} initial={sheet} lyrics={lyrics === 'loading' ? null : lyrics} grid={grid} trackActive={trackActive} onSave={t => saveSheet(song.id, t)} onClose={() => setEdit(false)} />}
+    </div>
+  );
+}
+
+/** Raccourci : ouvre la chanson qui joue en ce moment sur la chaîne SiriusXM choisie. */
+function SxmNext({ currentTitle }: { currentTitle: string }) {
+  const chan = getSxmChannel();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  if (!chan || !getRelay()) return null;
+  const go = async () => {
+    setBusy(true); setMsg('');
+    try {
+      const t = await sxmNow(chan);
+      if (t.name.toLowerCase() === currentTitle.toLowerCase()) setMsg('Toujours la même chanson sur ' + chan.name + '.');
+      else { openTrack(t); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    } catch (e) { setMsg((e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <div className="sxm-next">
+      <button className="btn ghost sm" onClick={go} disabled={busy}>{busy ? 'Je regarde…' : `Ce qui joue sur SiriusXM (${chan.number})`}</button>
+      {msg && <span className="small mute">{msg}</span>}
     </div>
   );
 }

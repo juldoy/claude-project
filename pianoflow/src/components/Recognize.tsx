@@ -2,14 +2,22 @@ import { useEffect, useState } from 'react';
 import * as sp from '../lib/spotify';
 import { RecognizeError, findInCatalog, hitToTrack, listenAndIdentify, parseShareText, trackToSong } from '../lib/recognize';
 import { findTabUrl, getRelay, searchSongs, type UgSong } from '../lib/ugtab';
-import { addCustom, allSongs, openSong, useApp } from '../lib/store';
+import { addCustom, allSongs, getState, openSong } from '../lib/store';
+import { appleAvailable, appleNow, getSxmChannel, setSxmChannel, sxmChannels, sxmNow, type SxmChannel } from '../lib/nowplaying';
 import { Icon, Modal, UgLink } from './ui';
 
 const STAGES = [6000, 12000];
 const bare = (name: string, artist: string): sp.Track => ({ id: '', uri: '', name, artist, album: '', image: '', imageSmall: '', durationMs: 0, year: 0 });
 
+/** Ouvre (ou crée) la chanson correspondant à une piste reconnue. */
+export function openTrack(t: sp.Track) {
+  let song = findInCatalog(t, allSongs(getState()));
+  if (!song) { song = trackToSong(t); addCustom(song); }
+  if (t.id) sp.cacheTrack(song.id, t);
+  openSong(song.id);
+}
+
 export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string) => void }) {
-  const s = useApp();
   const [track, setTrack] = useState<sp.Track | null>(null);
   const [msg, setMsg] = useState('');
   const [phase, setPhase] = useState<'idle' | 'listen' | 'search' | 'tab' | 'spotify'>('idle');
@@ -20,6 +28,29 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
   const [results, setResults] = useState<UgSong[] | null>(null);
   const [qMsg, setQMsg] = useState('');
   const hasRelay = !!getRelay();
+  const [chan, setChan] = useState<SxmChannel | null>(getSxmChannel);
+  const [picking, setPicking] = useState(false);
+  const [chList, setChList] = useState<SxmChannel[] | null>(null);
+  const [chQ, setChQ] = useState('');
+  const [apple, setApple] = useState(false);
+  useEffect(() => { appleAvailable().then(setApple); }, []);
+
+  const nowOn = async (c: SxmChannel) => {
+    setMsg(''); setTrack(null); setPhase('spotify');
+    try { await showHit(await sxmNow(c)); return; } catch (e) { setMsg((e as Error).message); }
+    setPhase('idle');
+  };
+  const openPicker = async () => {
+    setPicking(true); setChQ(''); setMsg('');
+    try { setChList(await sxmChannels()); } catch (e) { setMsg((e as Error).message); setPicking(false); }
+  };
+  const pickChannel = (c: SxmChannel) => { setSxmChannel(c); setChan(c); setPicking(false); nowOn(c); };
+  const fromSxm = () => (chan ? nowOn(chan) : openPicker());
+  const fromApple = async () => {
+    setMsg(''); setTrack(null); setPhase('spotify');
+    try { await showHit(await appleNow()); return; } catch (e) { setMsg((e as Error).message); }
+    setPhase('idle');
+  };
 
   useEffect(() => {
     const term = q.trim();
@@ -71,10 +102,7 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
   };
 
   const practice = (t: sp.Track) => {
-    let song = findInCatalog(t, allSongs(s));
-    if (!song) { song = trackToSong(t); addCustom(song); }
-    if (t.id) sp.cacheTrack(song.id, t);
-    openSong(song.id); go('practice'); onClose();
+    openTrack(t); go('practice'); onClose();
   };
 
   const busy = phase !== 'idle';
@@ -89,7 +117,28 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
             <UgLink artist={track.artist} title={track.name} label="Ouvrir dans l'app UG" className="btn ghost sm recog-ug" />
             <button className="recog-help-btn" onClick={() => { setTrack(null); setMsg(''); }}>Chercher une autre chanson</button>
           </div>
+        ) : picking ? (
+          <div className="recog-search">
+            <p className="small">Choisis ta chaîne SiriusXM (une seule fois) :</p>
+            <input type="search" placeholder="Nom ou numéro de chaîne" value={chQ} onChange={e => setChQ(e.target.value)} autoComplete="off" />
+            {!chList && <p className="small mute">Chargement…</p>}
+            <ul className="recog-results ch-list">
+              {(chList || []).filter(c => { const k = chQ.trim().toLowerCase(); return !k || c.name.toLowerCase().includes(k) || c.number === k; }).slice(0, 60).map(c => (
+                <li key={c.deeplink}><button onClick={() => pickChannel(c)}><b>{c.number} · {c.name}</b>{c.genres[0] && <span>{c.genres[0]}</span>}</button></li>
+              ))}
+            </ul>
+            <button className="recog-help-btn" onClick={() => setPicking(false)}>Annuler</button>
+          </div>
         ) : (<>
+          {msg && <p className="small hint-msg">{msg}</p>}
+          {hasRelay && !q && (
+            <div className="np-box">
+              <button className="btn lime np-btn" onClick={fromSxm} disabled={busy}>{phase === 'spotify' ? 'Je regarde…' : 'Ce qui joue sur SiriusXM'}</button>
+              <p className="small mute">{chan ? <>Chaîne <b>{chan.number} · {chan.name}</b> · <button className="linkbtn" onClick={openPicker}>changer</button></> : 'Tu choisis ta chaîne une seule fois.'}</p>
+              {apple && <button className="btn ghost" onClick={fromApple} disabled={busy}>Ce qui joue sur Apple Music</button>}
+            </div>
+          )}
+          {hasRelay && !q && <div className="recog-or"><span>ou cherche</span></div>}
           {hasRelay ? (
             <div className="recog-search">
               <input type="search" placeholder="Tape le titre ou l'artiste" value={q} onChange={e => onType(e.target.value)} enterKeyHint="search" autoComplete="off" />
@@ -101,7 +150,6 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
                   ))}
                 </ul>
               )}
-              {!q && <p className="small mute recog-tip">Elle joue sur ton iPhone ? Touche <b>Shazam</b> dans le Centre de contrôle pour connaître le titre, puis tape 3-4 lettres ici.</p>}
             </div>
           ) : <p className="small mute">Configure ton relais dans Réglages pour chercher par titre.</p>}
 
@@ -113,7 +161,6 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
             <p className="recog-status">
               {phase === 'listen' ? (stage === 0 ? <>J'écoute… <b>{sec}</b> s</> : <>J'écoute encore… <b>{sec}</b> s</>) : phase === 'tab' ? 'Je trouve les accords…' : phase === 'spotify' ? 'Recherche…' : 'Musique autour de toi (radio, auto, autre appareil)'}
             </p>
-            {msg && <p className="small hint-msg">{msg}</p>}
             {limit && <button className="btn ghost sm" onClick={() => { go('settings'); onClose(); setTimeout(() => document.getElementById('audd')?.scrollIntoView({ behavior: 'smooth' }), 50); }}>Ajouter mon jeton gratuit</button>}
             {sp.isConnected() && (
               <button className="btn ghost" onClick={fromSpotify} disabled={busy}><Icon n="spotify" size={20} /> Ce qui joue sur Spotify</button>
