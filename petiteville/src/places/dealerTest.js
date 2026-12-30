@@ -32,7 +32,7 @@ const esParcours = () => [
         lim: 40,
         x: 0,
         z: -12,
-        msg: 'Zone 40 km/h',
+        msg: 'Zone 40 km/h : ne dépasse pas',
       },
       { k: 'cp', x: 0, z: 30, r: 6, msg: 'Va au rond-point' },
       { k: 'cp', x: -5.2, z: 37, r: 3.2, msg: 'Tour du rond-point' },
@@ -59,7 +59,7 @@ const esParcours = () => [
         gap: 12,
         off: 2.1,
         half: 1.75,
-        msg: 'Slalom entre les cônes',
+        msg: 'Slalom : passe entre les cônes',
       },
       { k: 'radar', ax: 'z', dir: -1, at: -318, x: 0, msg: 'Plein gaz au radar!' },
       { k: 'cp', x: 0, z: -337, r: 8, msg: 'Demi-tour' },
@@ -80,9 +80,9 @@ const esParcours = () => [
         lim: 30,
         x: -152,
         z: 0,
-        msg: 'Zone scolaire 30 km/h',
+        msg: 'Zone scolaire : max 30 km/h',
       },
-      { k: 'cp', x: -200, z: 0, r: 7, chrono: 1, msg: 'Chrono! Porte 1' },
+      { k: 'cp', x: -200, z: 0, r: 7, chrono: 1, msg: 'Chrono! Fonce aux 3 portes' },
       { k: 'cp', x: -250, z: 0, r: 7, msg: 'Porte 2' },
       { k: 'cp', x: -300, z: 0, r: 7, chrono: 2, msg: 'Porte 3' },
       { k: 'cp', x: -332, z: 0, r: 8, msg: 'Demi-tour' },
@@ -96,7 +96,7 @@ const esParcours = () => [
         gap: 13,
         off: 1.9,
         half: 1.6,
-        msg: 'Slalom entre les cônes',
+        msg: 'Slalom : passe entre les cônes',
       },
       { k: 'stop', ax: 'x', dir: 1, trig: -220, line: -182, lane: 1.9, msg: 'Vers la ville… attention!' },
       { k: 'cp', x: 0, z: -40, r: 9, msg: 'Remonte vers le nord' },
@@ -239,7 +239,7 @@ export function startTest(k) {
   };
   tone(880, 0.12, 0, 'sine', 0.07);
   tone(1175, 0.18, 0.14, 'sine', 0.07);
-  nextStep('Essai ' + P.n + '! ');
+  nextStep('Essai ' + P.n + ' : suis le faisceau. ');
 }
 function esHud(R) {
   /* affiché dans la pastille du lieu (en haut à droite), remise par hud() à la fin */
@@ -541,7 +541,7 @@ function stopStep(R, st, x, z, kmh, dt) {
     ball.visible = true;
     tone(1568, 0.1, 0, 'square', 0.06);
     tone(1568, 0.1, 0.15, 'square', 0.06);
-    toast('⚠ FREINE!', 3000);
+    toast('⚠ Un ballon! Freine avant la ligne rouge!', 3500);
     return;
   }
   S.t += dt;
