@@ -14,6 +14,8 @@ export function indoorAt(x, z) {
   return null;
 }
 export function indoorShove(o, dx, dz, mag) {
+  /* PNJ scripté (directeur de la banque) : solide, mais ne se retourne pas vers le joueur quand on le frôle */
+  if (o.g.userData.noShove) return;
   if (PV.t - (o.shT || 0) < 0.45) return;
   o.shT = PV.t;
   const fixed = Math.abs(o.g.userData.legs[0].rotation.x) > 0.5 || o.g.position.y > 0.15 || o.g.rotation.x !== 0;
