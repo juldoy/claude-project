@@ -12,12 +12,12 @@ import { crLookCam } from './cruise.js';
 import { hpChair, hpSitNpc } from './hospital.js';
 import { hold } from '../player/eat.js';
 import { setPose } from '../player/player.js';
-import { toggleCar } from '../physics.js';
 import { hud, toast } from '../ui/hud.js';
 import { closeMenu } from '../ui/menus.js';
 import { makeCar } from '../vehicles/car.js';
 import { HY_COLORS, HY_MODELS, hyundaiCars } from '../vehicles/hyundai.js';
 import { propPole, propSign } from '../world/props.js';
+import { buildTestProps, driveLot, pickParcours, startTest, testTick } from './dealerTest.js';
 
 /* ---------- CASSY AUTO : concessionnaire Hyundai, au nord de la Boulangerie St-Méthode ----------
    Bâtiment x -48..-28, z -199..-167 (porte à l'est, face à la route de l'aéroport). Lot extérieur : toute la gamme
@@ -51,11 +51,6 @@ const SLOTS = [
   [-21.5, -199.8],
   [-21.5, -166.5],
   [-21.5, -161],
-];
-const ROUTE = [
-  [0, -262, "Monte vers le nord sur la route de l'aéroport"],
-  [0, -116, 'Redescends vers la zone industrielle'],
-  [-21.5, -183, 'Reviens chez Cassy Auto, devant la porte'],
 ];
 function hex(c) {
   return '#' + c.toString(16).padStart(6, '0');
@@ -208,14 +203,14 @@ function cassyGrounds() {
     r: 1.3,
     where: -1,
     label: 'Essai routier Hyundai',
-    act: () => modelList('Essai routier · choisis un modèle', mi => driveLot(mi)),
+    act: () => modelList('Essai routier · choisis un modèle', mi => pickParcours(mi, driveLot)),
   });
   /* faisceau de l'essai routier (caché hors essai), déjà à sa place */
   const bc = new THREE.Mesh(
     new THREE.CylinderGeometry(0.9, 0.9, 26, 16, 1, true),
     new THREE.MeshBasicMaterial({ color: 0x29b6f6, transparent: true, opacity: 0.3, depthWrite: false }),
   );
-  bc.position.set(ROUTE[0][0], 13, ROUTE[0][1]);
+  bc.position.set(0, 13, -196);
   bc.visible = false;
   bc.userData.noGrid = 1;
   scene.add(bc);
@@ -689,8 +684,10 @@ function modelPanel(mi, tt) {
       if (a === 'siege') return sitIn(tt);
       if (a === 'plateau') return feature(mi);
       if (a === 'essai') {
-        closeMenu();
-        return exitTo(CASSY.i, () => driveLot(mi));
+        return pickParcours(mi, m2 => {
+          closeMenu();
+          exitTo(CASSY.i, () => driveLot(m2));
+        });
       }
       if (a === 'nego') return nego(mi);
       if (a === 'buy') return buyHyundai(mi, m.price);
@@ -747,7 +744,7 @@ function nego(mi) {
   const m = HY_MODELS[mi];
   let D = CASSY.deal;
   if (!D || D.mi !== mi) {
-    const fl = m.price * (0.84 + Math.random() * 0.06) * (CASSY.tested[mi] ? 0.95 : 1);
+    const fl = m.price * (0.84 + Math.random() * 0.06) * (1 - (CASSY.tested[mi] || 0));
     D = CASSY.deal = { mi, ask: m.price, floor: Math.round(fl), pat: 3, price: 0, last: false };
     negoPanel(
       'Cassy : « La ' + m.n + "? Excellent choix! Le prix affiché, c'est " + m.price + ' $. Fais-moi une offre! »',
@@ -818,7 +815,7 @@ const MARC = [
   'La IONIQ 5 N a un mode qui imite les changements de vitesse. Essaie-la sur la route de l’aéroport!',
   'Le Palisade, c’est 8 places : parfait pour aller au parc Fantasia avec toute la gang.',
   'La NEXO roule à l’hydrogène : juste de la vapeur d’eau qui sort du tuyau!',
-  'Fais un essai routier : Cassy donne 5 % de rabais à ceux qui l’essaient.',
+  'Fais un essai routier : médaille de bronze, argent ou or, et Cassy te donne jusqu’à 10 % de rabais!',
   'La Santa Cruz, c’est une camionnette qui se conduit comme une auto.',
   'L’IONIQ 6 est la plus aérodynamique de la gamme : regarde sa forme de goutte d’eau!',
 ];
@@ -906,70 +903,6 @@ export function restoreHyundais(list) {
   for (const [mi, col, x, z, h] of list || [])
     if (HY_MODELS[mi] && HY_COLORS[col] && isFinite(x) && isFinite(z)) deliver(mi, col, [x, z, +h || 0]);
 }
-/* ---------- essai routier ---------- */
-function driveLot(mi) {
-  closeMenu();
-  const k = CASSY.lot[mi];
-  if (!k || PV.driving) return;
-  const [x, z, h] = k.userData.spawn,
-    u = k.userData;
-  k.position.set(x, 0, z);
-  k.rotation.set(0, h, 0);
-  u.h = h;
-  u.vx = u.vz = u.w = u.vf = 0;
-  u.testDone = false;
-  PV.player.position.set(x, 0, z);
-  toggleCar();
-}
-function startTest(k) {
-  const mi = k.userData.lot;
-  CASSY.test = { k, mi, step: 0, t0: PV.t, away: 0 };
-  const [x, z, msg] = ROUTE[0];
-  CASSY.beam.position.set(x, 13, z);
-  CASSY.beam.visible = true;
-  tone(880, 0.12, 0, 'sine', 0.07);
-  toast('Essai routier de la ' + HY_MODELS[mi].n + '! ' + msg + ' : suis le faisceau bleu.');
-}
-function endTest(ok) {
-  const R = CASSY.test;
-  CASSY.test = null;
-  CASSY.beam.visible = false;
-  R.k.userData.testDone = true;
-  if (!ok) return toast('Essai routier annulé. L’auto retourne dans le lot.');
-  const dt = Math.round(PV.t - R.t0),
-    m = HY_MODELS[R.mi];
-  CASSY.tested[R.mi] = true;
-  if (CASSY.deal && CASSY.deal.mi === R.mi && !CASSY.deal.price) CASSY.deal = null;
-  kaching();
-  toast(
-    'Essai terminé en ' +
-      dt +
-      ' s! Cassy : « Pis, la ' +
-      m.n +
-      ', elle te plaît? Viens me voir, je t’offre 5 % de rabais. »',
-    9000,
-  );
-}
-function testTick(dt) {
-  const R = CASSY.test,
-    k = R.k,
-    inIt = PV.driving && PV.car === k;
-  if (!inIt) {
-    R.away += dt;
-    if (R.away > 15) endTest(false);
-    return;
-  }
-  R.away = 0;
-  const [x, z] = ROUTE[R.step];
-  if (Math.hypot(k.position.x - x, k.position.z - z) < (R.step === ROUTE.length - 1 ? 6 : 10)) {
-    R.step++;
-    if (R.step >= ROUTE.length) return endTest(true);
-    const [nx, nz, msg] = ROUTE[R.step];
-    CASSY.beam.position.set(nx, 13, nz);
-    tone(988, 0.12, 0, 'sine', 0.07);
-    toast('Point ' + R.step + '/' + (ROUTE.length - 1) + ' ✓ ' + msg + '.');
-  }
-}
 /* ---------- service ---------- */
 function serviceMenu() {
   const k = PV.car;
@@ -1029,6 +962,7 @@ export function buildCassy() {
   cassyGrounds();
   cassyLot();
   cassyShowroom(i);
+  buildTestProps();
   /* bonshommes gonflables : pose de départ (jamais d'objet laissé à l'origine) */
   updateTubes();
 }

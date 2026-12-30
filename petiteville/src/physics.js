@@ -60,6 +60,8 @@ export function carCircles(k) {
 export function impact(sp) {
   if (sp < 3) return;
   PV.shake = Math.max(PV.shake, Math.min(1, sp / 16));
+  PV.bumpT = PV.t;
+  PV.bumpSp = sp;
 }
 export function knock(P, vx, vz) {
   if (P.down) return;
