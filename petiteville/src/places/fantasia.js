@@ -14,6 +14,7 @@ import { hud, toast } from '../ui/hud.js';
 import { propPole, propSign } from '../world/props.js';
 import { buildParkFood } from './parkFood.js';
 import { buildCoaster, updateCoaster } from './coaster.js';
+import { buildClaw, updateClaw } from './clawMachine.js';
 
 export let _rv, _rq, _ro;
 
@@ -1008,8 +1009,8 @@ export function buildFantasia() {
   /* ===== JEUX : GAGNER DES TOUTOUS ===== */
   const kinds = ['panda', 'ours', 'lapin', 'licorne', 'chat'],
     kN = { panda: 'panda', ours: 'ourson', lapin: 'lapin', licorne: 'licorne', chat: 'chat' };
-  const win = () => {
-    const k = kinds[Math.floor(Math.random() * kinds.length)];
+  const win = kind => {
+    const k = kind || kinds[Math.floor(Math.random() * kinds.length)];
     PARK.toutous++;
     hold('toutou_' + k);
     kaching();
@@ -1121,74 +1122,8 @@ export function buildFantasia() {
       }, 500);
     });
   }
-  {
-    const cx = -142,
-      cz = -29;
-    box(2.4, 0.9, 2.4, 0x8e24aa, cx, 0, cz, { col: true });
-    const gl = new THREE.Mesh(
-      new THREE.BoxGeometry(2.3, 2, 2.3),
-      new THREE.MeshStandardMaterial({ color: 0xe1f5fe, transparent: true, opacity: 0.25, depthWrite: false }),
-    );
-    gl.position.set(cx, 1.9, cz);
-    scene.add(gl);
-    box(2.5, 0.4, 2.5, 0x8e24aa, cx, 2.9, cz);
-    for (let k = 0; k < 14; k++) {
-      const tt = toutouItem(kinds[k % 5]);
-      tt.scale.setScalar(3);
-      tt.position.set(cx - 0.8 + (k % 4) * 0.5, 1.05 + Math.floor(k / 4) * 0.15, cz - 0.7 + ((k * 7) % 5) * 0.35);
-      tt.rotation.y = k;
-      scene.add(tt);
-    }
-    const claw = new THREE.Group();
-    const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 4), M(0x9e9e9e, 0.3, 0.8));
-    cb.position.y = 0.5;
-    claw.add(cb);
-    for (let k = 0; k < 3; k++) {
-      const f2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.25, 0.04), M(0xb0bec5, 0.3, 0.8));
-      const a = (k / 3) * PI * 2;
-      f2.position.set(Math.cos(a) * 0.08, -0.1, Math.sin(a) * 0.08);
-      f2.rotation.z = 0.4 * Math.cos(a);
-      f2.rotation.x = -0.4 * Math.sin(a);
-      claw.add(f2);
-    }
-    claw.position.set(cx, 2.6, cz);
-    scene.add(claw);
-    {
-      const l = label('PINCE À TOUTOUS (1 $)', '#8e24aa', '#ffffff', 2.6, 0.45);
-      l.position.set(cx, 3.4, cz + 1.27);
-    }
-    spots.push({
-      x: cx,
-      z: cz + 1.9,
-      r: 1.5,
-      where: -1,
-      label: 'Pince à toutous (1 $)',
-      act: () => {
-        if (PV.money < 1) return toast('Il te faut 1 $.');
-        PV.money -= 1;
-        hud();
-        const ok = Math.random() < 0.35,
-          t0 = PV.t,
-          tx = cx - 0.6 + Math.random() * 1.2,
-          tz = cz - 0.5 + Math.random() * 1;
-        tone(500, 0.4, 0, 'square', 0.04);
-        const step = () => {
-          const u = (PV.t - t0) / 3;
-          if (u < 0.33) {
-            claw.position.x = cx + (tx - cx) * u * 3;
-            claw.position.z = cz + (tz - cz) * u * 3;
-          } else if (u < 0.6) claw.position.y = 2.6 - ((u - 0.33) / 0.27) * 1.3;
-          else if (u < 1) claw.position.y = 1.3 + ((u - 0.6) / 0.4) * 1.3;
-          if (u < 1) requestAnimationFrame(step);
-          else {
-            claw.position.set(cx, 2.6, cz);
-            ok ? win() : toast('La pince a lâché le toutou… zut!');
-          }
-        };
-        step();
-      },
-    });
-  }
+  /* pince à toutous pilotée au joystick (places/clawMachine.js) */
+  buildClaw(-142, -29, kinds, toutouItem, win);
   {
     const l = label("JEUX D'ADRESSE · GAGNE DES TOUTOUS!", '#ff6f00', '#ffffff', 8, 0.8);
     l.position.set(-150, 4.6, -24.4);
@@ -1326,6 +1261,7 @@ export function updatePark(dt) {
   const P = PV.player.position;
   const near = PV.inside < 0 && P.x < -60 && P.x > -230 && P.z < 10 && P.z > -170;
   updateCoaster(dt, near);
+  updateClaw(dt, near);
   /* grande roue */
   const W = PARK.wheel;
   if (W && (near || RIDE)) {
