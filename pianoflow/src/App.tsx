@@ -4,7 +4,8 @@ import { Practice } from './screens/Practice';
 import { Library } from './screens/Library';
 import { Settings } from './screens/Settings';
 import { Icon } from './components/ui';
-import { Recognize } from './components/Recognize';
+import { Recognize, bare, openTrack } from './components/Recognize';
+import { takeShazamHit } from './lib/nowsong';
 import { ChordsHub, type CrPanel } from './components/ChordsHub';
 import { sheetChords } from './lib/chordpro';
 import { mountChordRush, type ChordRushApi } from './chordrush/engine';
@@ -20,6 +21,8 @@ const TABS = [
   { id: 'settings', label: 'Réglages', icon: 'gear' }
 ];
 
+const shazamHit = takeShazamHit();
+
 export default function App() {
   const [tab, setTab] = useState(() => sessionStorage.getItem('pf.tab') || 'discover');
   const [toast, setToast] = useState('');
@@ -33,7 +36,11 @@ export default function App() {
 
   const go = (t: string) => { setTab(t); sessionStorage.setItem('pf.tab', t); window.scrollTo({ top: 0 }); };
 
-  useEffect(() => { initCatalog(); }, []);
+  useEffect(() => {
+    const open = () => { if (shazamHit) { openTrack(bare(shazamHit.title, shazamHit.artist)); go('practice'); } };
+    initCatalog().then(open, open);
+    if (shazamHit === null) { setToast('Chanson non reconnue. Monte un peu le son et réessaie.'); setRecog(true); }
+  }, []);
   useEffect(() => {
     sp.handleRedirect().then(r => {
       if (!r) return;

@@ -287,3 +287,4 @@ code{background:#0d0829;border:1px solid var(--line);border-radius:6px;padding:1
 .linkbtn{background:none;border:0;padding:0;color:var(--cyan);text-decoration:underline;font:inherit;cursor:pointer}
 .ch-list{max-height:46vh;overflow:auto;-webkit-overflow-scrolling:touch}
 .sxm-next{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:center;margin:-4px 0 12px}
+.np-btn{display:block;text-decoration:none;text-align:center}

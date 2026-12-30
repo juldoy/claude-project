@@ -143,7 +143,9 @@ export function ugContentToSheet(content: string, capo = 0): string {
 /** Accords UG complets via le relais personnel (null = rien trouvé ou pas de relais). */
 export async function fetchUgSheet(artist: string, title: string): Promise<{ sheet: string; url: string } | null> {
   if (!getRelay()) return null;
-  const get = async (u: string) => { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+  const once = async (u: string) => { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+  // Le relais ou UG rate parfois une réponse : un 2e essai avant d'afficher une erreur.
+  const get = (u: string) => once(u).catch(() => new Promise(r => setTimeout(r, 600)).then(() => once(u)));
   const hit = await get(personalUrl(artist, title));
   if (!hit?.id) return null;
   if (hit.url) store(ugSearchUrl(artist, title), hit.url);

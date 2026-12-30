@@ -4,10 +4,11 @@ import { RecognizeError, findInCatalog, hitToTrack, listenAndIdentify, parseShar
 import { findTabUrl, getRelay, searchSongs, type UgSong } from '../lib/ugtab';
 import { addCustom, allSongs, getState, openSong } from '../lib/store';
 import { appleAvailable, appleNow, getSxmChannel, setSxmChannel, sxmChannels, sxmNow, type SxmChannel } from '../lib/nowplaying';
+import { INSTALL_URL, RUN_URL, shortcutReady } from '../lib/nowsong';
 import { Icon, Modal, UgLink } from './ui';
 
 const STAGES = [6000, 12000];
-const bare = (name: string, artist: string): sp.Track => ({ id: '', uri: '', name, artist, album: '', image: '', imageSmall: '', durationMs: 0, year: 0 });
+export const bare = (name: string, artist: string): sp.Track => ({ id: '', uri: '', name, artist, album: '', image: '', imageSmall: '', durationMs: 0, year: 0 });
 
 /** Ouvre (ou crée) la chanson correspondant à une piste reconnue. */
 export function openTrack(t: sp.Track) {
@@ -131,9 +132,17 @@ export function Recognize({ onClose, go }: { onClose: () => void; go: (t: string
           </div>
         ) : (<>
           {msg && <p className="small hint-msg">{msg}</p>}
+          {!q && (
+            <div className="np-box">
+              <a className="btn lime np-btn" href={RUN_URL}>Quelle chanson joue ?</a>
+              {shortcutReady()
+                ? <p className="small mute">Apple Music, SiriusXM, YouTube… · <a className="linkbtn" href={INSTALL_URL}>réinstaller</a></p>
+                : <p className="small">Première fois : <a className="linkbtn" href={INSTALL_URL}>ajoute le raccourci</a> (il s'appelle « input », ne change pas son nom), puis reviens toucher le bouton.</p>}
+            </div>
+          )}
           {hasRelay && !q && (
             <div className="np-box">
-              <button className="btn lime np-btn" onClick={fromSxm} disabled={busy}>{phase === 'spotify' ? 'Je regarde…' : 'Ce qui joue sur SiriusXM'}</button>
+              <button className="btn ghost" onClick={fromSxm} disabled={busy}>{phase === 'spotify' ? 'Je regarde…' : 'Ce qui joue sur SiriusXM'}</button>
               <p className="small mute">{chan ? <>Chaîne <b>{chan.number} · {chan.name}</b> · <button className="linkbtn" onClick={openPicker}>changer</button></> : 'Tu choisis ta chaîne une seule fois.'}</p>
               {apple && <button className="btn ghost" onClick={fromApple} disabled={busy}>Ce qui joue sur Apple Music</button>}
             </div>
