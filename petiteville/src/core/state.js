@@ -86,6 +86,7 @@ export const PV = {
   lyreI: 0,
   // player/swim
   swimming: false,
+  heavy: 1, // facteur de vitesse à pied (lingots volés à la banque, bankHeist.js)
   swimTilt: 0,
   lastSpl: 0,
   dive: null,

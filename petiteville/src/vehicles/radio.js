@@ -137,7 +137,11 @@ export function updateRadio() {
     polLights.forEach((m, i) => (m.visible = i % 2 === on));
     for (const k of cars) {
       const fl = k.userData.flash;
-      if (fl) fl.forEach((m, i) => (m.visible = !(PV.siren && k === PV.car) || (i + Math.floor(PV.t * 6)) % 2 === 0));
+      if (fl)
+        fl.forEach(
+          (m, i) =>
+            (m.visible = !((PV.siren && k === PV.car) || k.userData.pursuit) || (i + Math.floor(PV.t * 6)) % 2 === 0),
+        );
     }
   }
   if (PV.t - PV.polSlide < 1.1 && PV.inside >= 0) {
