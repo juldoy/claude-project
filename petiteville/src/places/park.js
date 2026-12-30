@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
-import { kaching, noise } from '../audio.js';
+import { kaching, noise, tone } from '../audio.js';
 import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, T, TM, blob, box, chrome, colliders, label } from '../core/textures.js';
@@ -8,6 +8,8 @@ import { propSign } from '../world/props.js';
 import { gymFx, insideAnims, parkFx } from './buildings.js';
 import { spots } from './city.js';
 import { crumbs } from '../player/eat.js';
+import { ripple, splash, waterZones } from '../player/swim.js';
+import { carCol } from './beach.js';
 import { startEmote } from '../player/emotes.js';
 import { setPose } from '../player/player.js';
 import { hud, toast } from '../ui/hud.js';
@@ -131,29 +133,57 @@ export function buildPark() {
       r.scale.y = 0.6;
       scene.add(r);
     }
-    colliders.push({ x0: px - 3.3, x1: px + 3.3, z0: pz - 3.3, z1: pz + 3.3 });
+    /* on peut entrer dans l'étang (et y sauter) : bord peu profond, on nage au milieu ; les autos restent bloquées */
+    carCol.push({ x0: px - 3.3, x1: px + 3.3, z0: pz - 3.3, z1: pz + 3.3 });
+    parkFx.pond = { x: px, z: pz };
+    parkFx.bread = [];
+    waterZones.push(q => {
+      const r = Math.hypot(q.x - px, q.z - pz);
+      if (r > 4) return null;
+      return { depth: Math.min(1.5, (4 - r) * 0.75), surf: 0.06 + Math.sin(PV.t * 1.5 + q.x) * 0.01 };
+    });
     for (let k = 0; k < 4; k++) {
       const d = new THREE.Group();
+      const col = k ? 0xffffff : 0x6d4c41;
       const b = new THREE.Mesh(
         gc('duckb', () => new THREE.SphereGeometry(0.22, 10, 8)),
-        M(k ? 0xffffff : 0x6d4c41, 0.6),
+        M(col, 0.6),
       );
       b.scale.set(1, 0.75, 1.4);
       d.add(b);
-      const h = new THREE.Mesh(
-        gc('duckh', () => new THREE.SphereGeometry(0.12, 10, 8)),
-        M(k ? 0xffffff : 0x2e7d32, 0.6),
-      );
+      const h = new THREE.Group();
       h.position.set(0, 0.2, 0.24);
       d.add(h);
+      h.add(
+        new THREE.Mesh(
+          gc('duckh', () => new THREE.SphereGeometry(0.12, 10, 8)),
+          M(k ? 0xffffff : 0x2e7d32, 0.6),
+        ),
+      );
       const bk = new THREE.Mesh(
         gc('beak', () => new THREE.ConeGeometry(0.05, 0.14, 6).rotateX(PI / 2)),
         M(0xff9800, 0.5),
       );
-      bk.position.set(0, 0.18, 0.38);
-      d.add(bk);
+      bk.position.set(0, -0.02, 0.14);
+      h.add(bk);
+      const wings = [-1, 1].map(s => {
+        const w = new THREE.Group();
+        w.position.set(s * 0.17, 0.06, 0);
+        const wm = new THREE.Mesh(
+          gc('duckw', () => new THREE.SphereGeometry(0.16, 8, 6)),
+          M(k ? 0xf2f2f2 : 0x5d4037, 0.6),
+        );
+        wm.scale.set(0.25, 0.4, 1);
+        wm.position.x = s * 0.03;
+        w.add(wm);
+        d.add(w);
+        return w;
+      });
+      const a = k * 1.6,
+        r = 1.5 + k * 0.6;
+      d.position.set(px + Math.cos(a) * r, 0.1, pz + Math.sin(a) * r);
       scene.add(d);
-      parkFx.ducks.push({ d, a: k * 1.6, r: 1.5 + k * 0.6, cx: px, cz: pz });
+      parkFx.ducks.push({ d, h, wings, a, r, cx: px, cz: pz, vx: 0, vz: 0, peckT: 0, wakeT: 0, quackT: 0 });
     }
     spots.push({
       x: px - 5,
@@ -162,7 +192,10 @@ export function buildPark() {
       where: -1,
       label: 'Nourrir les canards',
       act: () => {
-        parkFx.feedT = PV.t + 6;
+        const P = PV.player.position;
+        PV.face = Math.atan2(px - P.x, pz - P.z);
+        parkFx.throwN = 3;
+        parkFx.nextThrow = PV.t;
         toast('Coin coin! Les canards arrivent.');
       },
     });
@@ -278,20 +311,7 @@ export function buildPark() {
 export function updatePlaces(dt) {
   if (insideAnims[PV.inside]) insideAnims[PV.inside].forEach(fn => fn(dt));
   for (const s of parkFx.swings) if (!(PV.pose && PV.pose.sw === s)) s.rotation.x *= Math.exp(-dt * 0.8);
-  for (const d of parkFx.ducks) {
-    if (PV.t < parkFx.feedT) {
-      const tx = d.cx - 3.4,
-        tz = d.cz + (d.a % 1.5) - 0.7;
-      d.d.position.x += (tx - d.d.position.x) * dt * 0.8;
-      d.d.position.z += (tz - d.d.position.z) * dt * 0.8;
-      d.d.rotation.y = Math.atan2(tx - d.d.position.x, tz - d.d.position.z);
-    } else {
-      d.a += dt * 0.25 * (3 / d.r);
-      d.d.position.set(d.cx + Math.cos(d.a) * d.r, 0.08, d.cz + Math.sin(d.a) * d.r);
-      d.d.rotation.y = -d.a;
-    }
-    d.d.position.y = 0.1 + Math.sin(PV.t * 2 + d.r) * 0.02;
-  }
+  updateDucks(dt);
   const fo = parkFx.fountain;
   if (fo && Math.hypot(PV.player.position.x - fo.x, PV.player.position.z - fo.z) < 45 && Math.random() < 0.6) {
     const m = new THREE.Mesh(
@@ -304,4 +324,179 @@ export function updatePlaces(dt) {
     crumbs.push({ m, v: new THREE.Vector3(Math.cos(a) * 1.1, 2.2 + Math.random(), Math.sin(a) * 1.1), life: 1 });
   }
   if (gymFx.bag) gymFx.bag.rotation.x *= Math.exp(-dt * 2);
+}
+
+/* ---------- étang : pain lancé, canards qui accourent et picorent, plouf en sautant ---------- */
+const BREAD_T = 0.7;
+function throwBread() {
+  const P = PV.player.position,
+    pd = parkFx.pond;
+  parkFx.armT = PV.t;
+  let dx = P.x - pd.x,
+    dz = P.z - pd.z;
+  const L = Math.hypot(dx, dz) || 1;
+  dx /= L;
+  dz /= L;
+  const r = 2 + Math.random() * 1.2,
+    s = (Math.random() - 0.5) * 2.4,
+    tx = pd.x + dx * r - dz * s,
+    tz = pd.z + dz * r + dx * s;
+  const hand = new THREE.Vector3(0.3, 1.25, 0.35).applyMatrix4(PV.player.matrixWorld);
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(
+      gc('bread', () => new THREE.BoxGeometry(0.07, 0.05, 0.07)),
+      M(0xd7a96b, 0.9),
+    );
+    m.position.copy(hand);
+    scene.add(m);
+    const ex = tx + (Math.random() - 0.5) * 0.5,
+      ez = tz + (Math.random() - 0.5) * 0.5;
+    crumbs.push({
+      m,
+      v: new THREE.Vector3((ex - hand.x) / BREAD_T, (0.06 - hand.y) / BREAD_T + 4.5 * BREAD_T, (ez - hand.z) / BREAD_T),
+      life: BREAD_T,
+    });
+  }
+  parkFx.bread.push({ x: tx, z: tz, t: PV.t + BREAD_T, m: null, left: 4 });
+  noise(0.08, 1800, 0.05);
+}
+function quack(P, d) {
+  if (Math.hypot(P.x - d.d.position.x, P.z - d.d.position.z) > 28) return;
+  const f = 430 + Math.random() * 90;
+  tone(f, 0.09, 0, 'sawtooth', 0.05);
+  tone(f * 0.8, 0.12, 0.11, 'sawtooth', 0.045);
+}
+function updateDucks(dt) {
+  const pd = parkFx.pond;
+  if (!pd) return;
+  const P = PV.player.position,
+    near = Math.hypot(P.x - pd.x, P.z - pd.z);
+  /* lancers de pain */
+  if (parkFx.throwN > 0 && PV.t >= parkFx.nextThrow && !PV.driving) {
+    parkFx.throwN--;
+    parkFx.nextThrow = PV.t + 1.2;
+    throwBread();
+  }
+  const ak = (PV.t - (parkFx.armT || -9)) / 0.55;
+  if (ak < 1 && !PV.driving && !PV.pose && !PV.swimming) {
+    const arm = PV.player.userData.arms[1];
+    arm.rotation.x = ak < 0.35 ? (ak / 0.35) * 0.9 : 0.9 - ((ak - 0.35) / 0.65) * 2.6;
+  }
+  /* pain qui flotte */
+  for (let i = parkFx.bread.length; i--;) {
+    const b = parkFx.bread[i];
+    if (!b.m && PV.t >= b.t) {
+      b.m = new THREE.Group();
+      for (let j = 0; j < 5; j++) {
+        const c = new THREE.Mesh(
+          gc('bread', () => new THREE.BoxGeometry(0.07, 0.05, 0.07)),
+          M(0xd7a96b, 0.9),
+        );
+        c.position.set((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4);
+        c.rotation.y = Math.random() * 3;
+        b.m.add(c);
+      }
+      b.m.position.set(b.x, 0.07, b.z);
+      scene.add(b.m);
+      ripple(b.x, b.z, 0.8, 0.04);
+    }
+    if (b.m) b.m.position.y = 0.07 + Math.sin(PV.t * 2 + b.x) * 0.012;
+    if (b.left <= 0) {
+      if (b.m) scene.remove(b.m);
+      parkFx.bread.splice(i, 1);
+    }
+  }
+  for (const d of parkFx.ducks) {
+    const g = d.d,
+      dp = g.position;
+    let tx,
+      tz,
+      sp,
+      food = null;
+    for (const b of parkFx.bread) {
+      const dd = Math.hypot(b.x - dp.x, b.z - dp.z);
+      if (!food || dd < food.dd) food = { b, dd };
+    }
+    if (food) {
+      tx = food.b.x;
+      tz = food.b.z;
+      sp = food.dd > 1.2 ? 1.9 : 0.8;
+    } else {
+      d.a += dt * 0.25 * (3 / d.r);
+      tx = d.cx + Math.cos(d.a) * d.r;
+      tz = d.cz + Math.sin(d.a) * d.r;
+      sp = 0.55;
+    }
+    /* s'écartent du joueur qui nage dans l'étang */
+    let fx = 0,
+      fz = 0;
+    const pdist = Math.hypot(dp.x - P.x, dp.z - P.z);
+    if (near < 4.3 && pdist < 1.8 && PV.inside < 0) {
+      fx = ((dp.x - P.x) / (pdist || 1)) * 2.2;
+      fz = ((dp.z - P.z) / (pdist || 1)) * 2.2;
+      sp = 1.6;
+    }
+    let ux = tx - dp.x + fx,
+      uz = tz - dp.z + fz;
+    const ul = Math.hypot(ux, uz);
+    const eating = food && food.dd < 0.35 && food.b.m && !fx && !fz;
+    const want = eating || ul < 0.05 ? 0 : sp;
+    if (ul > 0.001) {
+      ux /= ul;
+      uz /= ul;
+    }
+    d.vx += (ux * want - d.vx) * Math.min(1, dt * 3);
+    d.vz += (uz * want - d.vz) * Math.min(1, dt * 3);
+    dp.x += d.vx * dt;
+    dp.z += d.vz * dt;
+    /* rester dans l'eau */
+    const cr = Math.hypot(dp.x - d.cx, dp.z - d.cz);
+    if (cr > 3.6) {
+      dp.x = d.cx + ((dp.x - d.cx) / cr) * 3.6;
+      dp.z = d.cz + ((dp.z - d.cz) / cr) * 3.6;
+    }
+    const v = Math.hypot(d.vx, d.vz);
+    if (v > 0.08) {
+      const yaw = Math.atan2(d.vx, d.vz);
+      let da = yaw - g.rotation.y;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      g.rotation.y += da * Math.min(1, dt * 6);
+    } else if (eating) {
+      const yaw = Math.atan2(food.b.x - dp.x, food.b.z - dp.z);
+      let da = yaw - g.rotation.y;
+      g.rotation.y += Math.atan2(Math.sin(da), Math.cos(da)) * Math.min(1, dt * 6);
+    }
+    /* ailes : battent quand le canard se presse */
+    const flap = v > 1.2 ? 0.9 + Math.sin(PV.t * 22 + d.r * 5) * 0.8 : 0;
+    d.wings[0].rotation.z += (-flap - d.wings[0].rotation.z) * Math.min(1, dt * 10);
+    d.wings[1].rotation.z += (flap - d.wings[1].rotation.z) * Math.min(1, dt * 10);
+    /* picorer : la tête plonge dans l'eau */
+    if (eating) {
+      const pk = (PV.t * 2.2 + d.r) % 1;
+      d.h.rotation.x = pk < 0.4 ? Math.sin((pk / 0.4) * PI) * 1.1 : 0;
+      d.h.position.y = 0.2 - (pk < 0.4 ? Math.sin((pk / 0.4) * PI) * 0.12 : 0);
+      if (PV.t - d.peckT > 0.45) {
+        d.peckT = PV.t;
+        ripple(dp.x + Math.sin(g.rotation.y) * 0.35, dp.z + Math.cos(g.rotation.y) * 0.35, 0.35, 0.04);
+        food.b.left -= 0.5;
+      }
+    } else {
+      d.h.rotation.x *= Math.exp(-dt * 8);
+      d.h.position.y += (0.2 - d.h.position.y) * Math.min(1, dt * 8);
+    }
+    /* sillage et coin-coin */
+    if (v > 0.4 && PV.t - d.wakeT > 0.5) {
+      d.wakeT = PV.t;
+      ripple(dp.x, dp.z, 0.45, 0.04);
+    }
+    if ((food || fx) && PV.t - d.quackT > 1.2 + d.r && Math.random() < dt * 1.5) {
+      d.quackT = PV.t;
+      quack(P, d);
+    }
+    g.rotation.x = v > 1.2 ? -0.15 : 0;
+    dp.y = 0.1 + Math.sin(PV.t * 2 + d.r) * 0.02;
+  }
+  /* sauter dans l'étang : gros plouf */
+  if (parkFx.wasJump && !PV.jumping && near < 3.9 && PV.inside < 0 && !PV.driving) splash(P, true, 0.06);
+  parkFx.wasJump = PV.jumping;
 }
