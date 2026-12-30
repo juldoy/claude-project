@@ -43,6 +43,7 @@ import { AQ, aqPeopleAt, updateAquapark } from './places/aquapark.js';
 import { updateAirport } from './places/airport.js';
 import { updateQuarry } from './places/quarry.js';
 import { updateHospital } from './places/hospital.js';
+import { updateHeist } from './places/bankHeist.js';
 import { updateCassy } from './places/dealer.js';
 import { FLY, updatePlanes } from './vehicles/plane.js';
 import { deloreanAct } from './vehicles/delorean.js';
@@ -144,6 +145,7 @@ export function update(dt) {
           wf *
           (PV.t < fxs.until ? fxs.speed : 1) *
           (running ? 1.75 : 1) *
+          PV.heavy *
           (PV.t - tackleT < 0.45 ? 0.3 : 1),
         p = PV.player.position;
       const nx = p.x + dx * sp,
@@ -394,6 +396,7 @@ export function update(dt) {
   updateAirport();
   updateQuarry(dt);
   updateHospital(dt);
+  updateHeist(dt);
   updateCassy(dt);
   updatePlanes(dt);
   updateRide();
@@ -965,7 +968,8 @@ export function update(dt) {
         (s.lh !== undefined && s.lh !== PV.lh) ||
         (s.roof !== undefined && s.roof !== PV.roof) ||
         (s.loft !== undefined && s.loft !== PV.loftOn) ||
-        (PV.loftOn && s.loft === undefined)
+        (PV.loftOn && s.loft === undefined) ||
+        (s.cond && !s.cond())
       )
         continue;
       const d = Math.hypot(p.x - s.x, p.z - s.z);

@@ -9,6 +9,7 @@ import { insideAnims } from './buildings.js';
 import { spots } from './city.js';
 import { fade } from './doors.js';
 import { buildHouse } from './houses.js';
+import { buildBankHeist } from './bankHeist.js';
 import { addCoin } from './islands.js';
 import { fridgeMenu, hold } from '../player/eat.js';
 import { outfit, setPose } from '../player/player.js';
@@ -33,7 +34,12 @@ export function buildInterior(i, b) {
   };
   const wmat = TM(T.paint(b.wall), 'pw' + b.wall);
   f(14, 0.1, 12, 0, 0, 0, -0.1, false, { mat: floors[b.k], shadow: false });
-  f(14.6, 2.6, 0.3, 0, 0, -6.15, 0, true, { mat: wmat });
+  if (b.k === 'banque') {
+    /* ouverture de la porte sécurisée (x 3.3 … 5.7) vers le corridor et le coffre (bankHeist.js) */
+    f(10.6, 2.6, 0.3, 0, -2, -6.15, 0, true, { mat: wmat });
+    f(1.6, 2.6, 0.3, 0, 6.5, -6.15, 0, true, { mat: wmat });
+    f(2.4, 0.1, 0.3, 0, 4.5, -6.15, 2.5, false, { mat: wmat });
+  } else f(14.6, 2.6, 0.3, 0, 0, -6.15, 0, true, { mat: wmat });
   f(0.3, 2.6, 12, 0, -7.15, 0, 0, true, { mat: wmat });
   f(0.3, 2.6, 12, 0, 7.15, 0, 0, true, { mat: wmat });
   f(6, 0.6, 0.3, 0, -4, 6.15, 0, true, { mat: wmat });
@@ -249,11 +255,6 @@ export function buildInterior(i, b) {
     f(10, 1.2, 1, 0x5d4037, 0, -2);
     f(10, 1, 0.06, 0xaed6f1, 0, -2, 1.2, false);
     npc(-2, -3.2, 0, 0x1d3c6e, true, { top: 'jacket' });
-    const v = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.3, 24), mat(0x95a5a6));
-    v.rotation.x = PI / 2;
-    v.position.set(ox + 4.5, 1.6, oz - 5.85);
-    scene.add(v);
-    f(0.2, 0.2, 0.4, 0x444444, 4.5, -5.6, 1.5, false);
     for (const dx of [-6.2, 6.2]) {
       f(0.6, 0.6, 0.6, 0x8d6e63, dx, 4.8);
       plant(dx, 4.8, 0.6);
@@ -262,11 +263,12 @@ export function buildInterior(i, b) {
     cust(2.5, -0.9, PI);
     cust(2.5, 0.3, PI);
     cust(2.6, 1.5, PI * 0.95);
-    cust(-5, 1.8, PI * 0.7, { browse: 1 });
+    cust(-3.2, 2.2, PI * 0.7, { browse: 1 });
     {
       const g = cust(5.8, 3.6, (-PI / 2) * 1.3, { uniform: 'police' });
     }
     spot(-2, -0.8, 'Guichet', () => openMenu('banque'));
+    buildBankHeist(i);
   } else {
     f(5, 0.02, 3.2, 0xf39c12, 0, 0, 0, false, { shadow: false });
     f(4.8, 0.025, 3, 0x444444, 0, 0, 0, false, { shadow: false });

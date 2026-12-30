@@ -104,6 +104,11 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     loto), garage + atelier de modifs d'autos (`wkPanel`, `carMods`), salon Coupe Chic, boutique Style Beauce,
     bibliothèque, gym Force, bar Le Tonneau, discothèque Le Néon, église et école Saint-Joseph, caserne de pompiers,
     poste de police (cellules), bijouterie, hôtel Petiteville (3 étages + 2 suites avec spa, `hotelLift`).
+  - Coup de la banque (`places/bankHeist.js`, `HST`) : derrière le hall de la banque, porte sécurisée → corridor (2 caméras
+    à cône balayé, panneau électrique = séquence de fils) → coffre (roue à 3 goupilles, liasses, lingots qui ralentissent
+    `PV.heavy`, vitrine de diamants). Le Renard (hall) lance le coup ; carte volée au directeur par derrière. Alarme →
+    autos de police pilotées (`userData.drive` dans physics.js, `userData.pursuit` = gyrophares) ; semer = > 130 m 8 s.
+    Spots conditionnels : `spot.cond()` (loop.js) cache l'action quand elle ne s'applique pas.
   - Cour d'école : ballon poire, marelle, balançoires, glissade, but de soccer, 16 enfants animés.
   - Ferme : grange, maison de la ferme, silo, animaux, labyrinthe de maïs (`buildCorn`). Loin à l'ouest au bout de la
     route de campagne (x≈-570..-650) : tout est décalé de `FARM_DX` (`farm.js`) ; sol et murs de limite prolongés jusqu'à x=-660.

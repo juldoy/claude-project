@@ -1029,3 +1029,88 @@ body:has(#bpm[style*='block']) #toast {
 #mpb[hidden] {
   display: none;
 }
+/* coup de la banque (bankHeist.js) : objectif compact en haut, mini-jeux sous l'objectif (l'action reste visible) */
+#heist {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 100px);
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  background: rgba(16, 20, 30, 0.72);
+  color: #fff;
+  border-radius: 12px;
+  padding: 5px 12px 6px;
+  text-align: center;
+  font:
+    14px 'Lilita One',
+    sans-serif;
+  max-width: 56vw;
+}
+#heist[hidden],
+#hmg[hidden] {
+  display: none;
+}
+#heist b {
+  display: block;
+  font-weight: normal;
+  color: #ffd54f;
+}
+#heist .hsus {
+  height: 5px;
+  margin-top: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+#heist .hsus i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffca28, #e53935);
+}
+#hmg {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 164px);
+  transform: translateX(-50%);
+  z-index: 6;
+  background: rgba(16, 20, 30, 0.72);
+  border-radius: 14px;
+  padding: 8px;
+  text-align: center;
+  color: #fff;
+  font:
+    14px 'Lilita One',
+    sans-serif;
+  touch-action: manipulation;
+}
+#hdial {
+  width: 104px;
+  height: 104px;
+}
+#hwires {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+#hwires button {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  opacity: 0.55;
+  touch-action: manipulation;
+}
+#hwires button.lit,
+#hwires button.cut {
+  opacity: 1;
+  border-color: #fff;
+  transform: scale(1.12);
+}
+#hmsg {
+  margin-top: 4px;
+}
+body.hmgOn #toast {
+  top: calc(env(safe-area-inset-top) + 350px);
+  font-size: 16px;
+}
