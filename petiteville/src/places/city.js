@@ -18,6 +18,7 @@ import {
   merged,
   rnd,
   solidMesh,
+  steps,
   uvScale,
 } from '../core/textures.js';
 import { buildBeach } from './beach.js';
@@ -217,6 +218,11 @@ export function buildBuilding(b, i) {
     box(W + 0.2, 0.25, D + 0.2, 0xece8df, 0, h - 0.4, 0, P);
     if (shop === 'banque') {
       box(W + 1, 0.4, 3, 0, 0, 0, F + 1.3, { ...P, mat: TM(T.stone(), 'stone'), ts: 3, shadow: false });
+      /* perron : marche où l'on monte (sinon on passe au travers), en coordonnées du monde (le groupe est tourné si s > 0) */
+      {
+        const zc = s * 15 + (s < 0 ? 1 : -1) * (F + 1.3);
+        steps.push({ x0: b.x - (W + 1) / 2, x1: b.x + (W + 1) / 2, z0: zc - 1.5, z1: zc + 1.5, h: 0.4 });
+      }
       for (const x of [-4.2, -2.3, 2.3, 4.2]) {
         const c = new THREE.Mesh(
           gc('col', () => new THREE.CylinderGeometry(0.32, 0.38, 4.6, 16)),
