@@ -22,6 +22,7 @@ const TABS = [
 ];
 
 const shazamHit = takeShazamHit();
+localStorage.removeItem('pianoflow.sxm'); // ancienne chaîne SiriusXM mémorisée
 
 export default function App() {
   const [tab, setTab] = useState(() => sessionStorage.getItem('pf.tab') || 'discover');

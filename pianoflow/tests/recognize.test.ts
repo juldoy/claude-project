@@ -43,15 +43,3 @@ describe('recognize', () => {
     expect(pickMime(() => false)).toBe('');
   });
 });
-
-import { parseShareText } from '../src/lib/recognize';
-describe('parseShareText', () => {
-  it('reads Shazam share texts (FR, EN) and simple forms', () => {
-    expect(parseShareText("J'ai utilisé Shazam pour découvrir Hallelujah de Jeff Buckley. https://www.shazam.com/track/123/hallelujah")).toEqual({ title: 'Hallelujah', artist: 'Jeff Buckley' });
-    expect(parseShareText('I used Shazam to discover Lose Control by Teddy Swims. https://shazam.com/x')).toEqual({ title: 'Lose Control', artist: 'Teddy Swims' });
-    expect(parseShareText("J’ai découvert Les étoiles filantes de Les Cowboys Fringants avec Shazam.")).toEqual({ title: 'Les étoiles filantes', artist: 'Les Cowboys Fringants' });
-    expect(parseShareText('Yellow - Coldplay')).toEqual({ title: 'Yellow', artist: 'Coldplay' });
-    expect(parseShareText('https://www.shazam.com/track/1')).toBeNull();
-    expect(parseShareText('')).toBeNull();
-  });
-});

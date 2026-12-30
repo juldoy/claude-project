@@ -115,23 +115,6 @@ export async function listenAndIdentify(stages = [6000, 12000], onTick?: (sec: n
   } finally { cleanup(); }
 }
 
-/** Texte partagé par Shazam (ou « Titre - Artiste ») → titre + artiste. */
-export function parseShareText(raw: string): { title: string; artist: string } | null {
-  const text = (raw || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
-  if (!text) return null;
-  const clean = (s: string) => s.replace(/^["«“\s]+|["»”.!\s]+$/g, '').trim();
-  const pats = [
-    /d[ée]couv(?:rir|ert)\s+(.+?)\s+(?:(?:de|par)\s+|d['’])(.+?)(?:\s+(?:avec|sur|grâce)\s.*)?\.?$/i,
-    /discover(?:ed)?\s+(.+?)\s+by\s+(.+?)(?:\s+(?:with|on|using)\b.*)?\.?$/i,
-  ];
-  for (const re of pats) { const m = text.match(re); if (m) return { title: clean(m[1]), artist: clean(m[2]) }; }
-  const dash = text.split(/\s+[-–—]\s+/);
-  if (dash.length === 2) return { title: clean(dash[0]), artist: clean(dash[1]) };
-  const by = text.match(/^(.+?)\s+(?:by|de|par)\s+(.+)$/i);
-  if (by) return { title: clean(by[1]), artist: clean(by[2]) };
-  return null;
-}
-
 export const hitToTrack = (h: Hit): Track => ({ id: h.spotifyId || '', uri: h.spotifyId ? 'spotify:track:' + h.spotifyId : '', name: h.title, artist: h.artist, album: h.album || '', image: h.image || '', imageSmall: h.image || '', durationMs: 0, year: h.year || 0 });
 
 export function trackToSong(t: Track, genre?: Genre): Song {

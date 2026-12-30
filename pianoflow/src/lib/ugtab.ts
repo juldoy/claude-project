@@ -242,14 +242,3 @@ export function useUgLink(artist: string, title: string) {
   const fresh = state.key === search;
   return { href: (fresh && state.href) || search, direct: fresh && !!state.href, loading: !fresh || state.loading };
 }
-
-export interface UgSong { id: number; artist: string; title: string }
-/** Recherche libre (titre et/ou artiste) via le relais personnel : chansons distinctes ayant des accords. */
-export async function searchSongs(q: string): Promise<UgSong[]> {
-  const r = getRelay(); if (!r || !q.trim()) return [];
-  const res = await fetch(r + '/?' + new URLSearchParams({ q: q.trim() }));
-  if (!res.ok) throw new Error('Recherche impossible pour le moment.');
-  const d = await res.json();
-  if (!Array.isArray(d.results)) throw new Error('Relais à mettre à jour (Réglages).');
-  return d.results;
-}
