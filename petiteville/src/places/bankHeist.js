@@ -135,6 +135,8 @@ export function buildBankHeist(i) {
   }
   HST.vdoorC = { x0: ox - 1.3, x1: ox + 1.3, z0: -11.3, z1: -11.0, h: 99 };
   colliders.push(HST.vdoorC);
+  /* porte ouverte : rabattue dans le corridor, contre le mur ouest de l'ouverture (solide) */
+  HST.vopenC = { x0: ox - 2.2, x1: ox - 1.1, z0: -11.0, z1: -8.7, h: 99 };
   /* caméras de surveillance + cône balayé au sol */
   HST.camO = CAMS.map(c => {
     const g = new THREE.Group();
@@ -289,7 +291,15 @@ export function buildBankHeist(i) {
   }
   /* le directeur et sa carte d'accès */
   {
-    const m = person(0x37474f, 0x263238, SKINS[1], 0x9e9e9e, false, { top: 'jacket', build: 'avg', hat: false });
+    const m = person(0x24365a, 0x24365a, SKINS[1], 0xb0b0b0, false, {
+      top: 'jacket',
+      build: 'avg',
+      style: 'slick',
+      boss: true,
+      plain: true,
+      belt: false,
+      shoe: 0x111111,
+    });
     m.position.set(ox + MGR_PATH[0][0], 0, MGR_PATH[0][1]);
     const card = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.02), M(0xffffff, 0.4));
     card.position.set(0.2, 0.95, -0.12);
@@ -383,12 +393,15 @@ ${best ? `<p class="gres">Ton record : ${best} $</p>` : ''}
     },
   );
 }
+function dropCol(c) {
+  const k = colliders.indexOf(c);
+  if (k >= 0) colliders.splice(k, 1);
+}
 function resetBank() {
   HST.sdoor.position.x = HST.ox + 4.5;
-  HST.sdoorC.dead = false;
   if (!colliders.includes(HST.sdoorC)) colliders.push(HST.sdoorC);
   HST.vpiv.rotation.y = 0;
-  HST.vdoorC.dead = false;
+  dropCol(HST.vopenC);
   if (!colliders.includes(HST.vdoorC)) colliders.push(HST.vdoorC);
   HST.led.material = emit(0xff1744);
   HST.piles.forEach(p => ((p.taken = false), (p.g.visible = true)));
@@ -510,7 +523,8 @@ function updateMgr(dt) {
 function openSDoor() {
   HST.phase = 'vault';
   HST.led.material = emit(0x00e676);
-  HST.sdoorC.dead = true;
+  /* retirer le collider tout de suite : physics() ne purge pas les colliders « dead » quand on est à pied à l'intérieur */
+  dropCol(HST.sdoorC);
   HST.doorAnim = PV.t;
   tone(1320, 0.08, 0, 'square', 0.05);
   tone(1760, 0.12, 0.1, 'square', 0.05);
@@ -686,7 +700,8 @@ function openVault() {
   HST.dial = null;
   showMg(false);
   HST.phase = 'loot';
-  HST.vdoorC.dead = true;
+  dropCol(HST.vdoorC);
+  colliders.push(HST.vopenC);
   HST.vAnim = PV.t;
   noise(1.2, 160, 0.5);
   raiseAlarm(false);
@@ -951,7 +966,7 @@ export function updateHeist(dt) {
     }
     if (HST.vAnim) {
       const k = Math.min(1, (PV.t - HST.vAnim) / 3);
-      HST.vpiv.rotation.y = 1.9 * k * k * (3 - 2 * k);
+      HST.vpiv.rotation.y = -1.9 * k * k * (3 - 2 * k);
       if (k >= 1) HST.vAnim = 0;
     }
   }

@@ -969,6 +969,7 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
       topless,
       uniform: o.uniform || null,
       party: !!o.party,
+      boss: !!o.boss /* complet-cravate (directeur de la banque, body.js bossKit) */,
       /* silhouette du corps réaliste des adultes : sablier (femmes) ; hommes selon la carrure (musclé, athlétique, normal) */
       shape:
         hs >= 0.8
