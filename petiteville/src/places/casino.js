@@ -200,7 +200,10 @@ export function buildCasinoInside(i) {
     const tb = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.85, 28, 1, false, -PI / 2, PI), M(0x5d2e0f, 0.5));
     tb.position.set(ox + bx2, 0.425, oz + bz);
     scene.add(tb);
-    const fl = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.03, 28, 1, false, -PI / 2, PI), M(0x0b6623, 0.9));
+    const fl = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.45, 1.45, 0.03, 28, 1, false, -PI / 2, PI),
+      M(0x0b6623, 0.9),
+    );
     fl.position.set(ox + bx2, 0.86, oz + bz);
     scene.add(fl);
     for (const [hw, dz] of [
