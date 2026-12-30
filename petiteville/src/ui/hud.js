@@ -5,7 +5,7 @@ import { mg } from '../places/barGames.js';
 import { bb } from '../places/basketball.js';
 import { vb } from '../places/beach.js';
 import { B } from '../places/city.js';
-import { golf } from '../places/minigolf.js';
+import { golf, golfCard, golfTotal } from '../places/minigolf.js';
 import { hold } from '../player/eat.js';
 import { boat, boating } from '../vehicles/boats.js';
 
@@ -22,7 +22,16 @@ export function hud() {
         : 'Billard · ' + mg.sunk + '/10 · ' + mg.shots + ' coups'
       : PV.inside < 0
         ? golf.on
-          ? 'Mini-putt · Trou ' + (golf.h + 1) + '/9 · ' + golf.st + ' coup' + (golf.st > 1 ? 's' : '')
+          ? 'Mini-putt · Trou ' +
+            (golf.h + 1) +
+            '/' +
+            golf.C.holes.length +
+            ' · ' +
+            golf.st +
+            ' coup' +
+            (golf.st > 1 ? 's' : '') +
+            ' · Total ' +
+            golfTotal().tot
           : PV.lh
             ? 'Sommet du phare'
             : PV.roof
@@ -35,6 +44,7 @@ export function hud() {
                     ? 'Petiteville, en ' + PV.car.userData.n.toLowerCase()
                     : 'Petiteville'
         : B[PV.inside].n;
+  golfCard();
 }
 /* durée d'affichage selon la longueur du texte (2,2 s pour un mot, jusqu'à 7 s pour une longue phrase), ou `ms` */
 export function toast(s, ms) {
