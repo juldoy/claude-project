@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PV } from '../core/state.js';
 import { gc, partsMesh } from '../characters.js';
-import { label } from '../core/textures.js';
+import { M, label } from '../core/textures.js';
 import { rebuildPlayer } from './player.js';
 
 export const BODY = { m: null, f: null, hair: null, ml: null, fl: null };
@@ -649,6 +649,85 @@ function policeKit(b, src, hy, HIP, add, root, bone, fem) {
     );
 }
 
+/* complet de directeur (banque) : plastron de chemise blanche, cravate et pochette, petites pièces rigides fixées au torse */
+function bossKit(b, src, hy, root, bone) {
+  const P = b.geometry.attributes.position,
+    cx = (src.all.min.x + src.all.max.x) / 2,
+    W = src.all.max.x - src.all.min.x,
+    side = x => (x - cx) / W;
+  const front = (sx, h) => {
+    let best = null,
+      bv = -1e9;
+    for (let v = 0; v < P.count; v++) {
+      const x = P.getX(v),
+        y = P.getY(v),
+        z = P.getZ(v);
+      if (Math.abs(side(x) - sx) > 0.03 || Math.abs(hy(y) - h) > 0.03) continue;
+      if (z > bv) [bv, best] = [z, new THREE.Vector3(x, y, z)];
+    }
+    return best;
+  };
+  const piece = (h, sx, w, hh, d, color, dz, rx = 0, rz = 0) => {
+    const at = front(sx, h);
+    if (!at) return;
+    const m = new THREE.Mesh(
+      gc('bk' + w + hh + d, () => new THREE.BoxGeometry(w, hh, d)),
+      M(color, 0.55),
+    );
+    m.position.copy(at).add(new THREE.Vector3(0, 0, dz));
+    m.rotation.set(rx, 0, rz);
+    attach(bone('spine_03'), m, root);
+  };
+  /* cravate : lame droite du col au ventre, décollée de la poitrine là où elle bombe ; col, nœud et plastron en V
+     posés par rapport au haut de la lame (sinon décalés : la peau du cou n'est pas centrée au même endroit) */
+  const top = front(0, 0.818),
+    bot = front(0, 0.635);
+  if (top && bot) {
+    let lift = 0;
+    for (const h of [0.7, 0.74, 0.78]) {
+      const q = front(0, h);
+      if (!q) continue;
+      const k = (q.y - bot.y) / (top.y - bot.y || 1);
+      lift = Math.max(lift, q.z - (bot.z + (top.z - bot.z) * k));
+    }
+    const len = top.distanceTo(bot),
+      tilt = Math.atan2(top.z - bot.z, top.y - bot.y),
+      put = (geo, color, sx, sy, sz, x, y, z, rx, rz = 0) => {
+        const m = new THREE.Mesh(geo, M(color, 0.55));
+        m.scale.set(sx, sy, sz);
+        m.position.set(top.x + x, top.y + y, top.z + z);
+        m.rotation.set(rx, 0, rz);
+        attach(bone('spine_03'), m, root);
+        return m;
+      },
+      cube = gc('bkcube', () => new THREE.BoxGeometry(1, 1, 1)),
+      blade = gc('bktie', () => {
+        const g = new THREE.BoxGeometry(1, 1, 1),
+          P2 = g.attributes.position;
+        for (let v = 0; v < P2.count; v++) P2.setX(v, P2.getX(v) * (P2.getY(v) < 0 ? 1.35 : 0.85));
+        return g;
+      });
+    put(cube, 0xf5f5f5, 0.075, 0.035, 0.01, 0, 0.012, 0.04, tilt); /* col */
+    put(cube, 0xf5f5f5, 0.035, 0.11, 0.01, -0.028, -0.035, 0.042, tilt, -0.32); /* plastron en V */
+    put(cube, 0xf5f5f5, 0.035, 0.11, 0.01, 0.028, -0.035, 0.042, tilt, 0.32);
+    const tb = put(
+      blade,
+      0xa31d1d,
+      0.04,
+      len,
+      0.014,
+      (bot.x - top.x) / 2,
+      (bot.y - top.y) / 2,
+      (bot.z - top.z) / 2 + lift + 0.05,
+      tilt,
+    );
+    tb.material = M(0xa31d1d, 0.55);
+    put(cube, 0x8e1b1b, 0.038, 0.032, 0.024, 0, 0.005, lift * 0.3 + 0.056, tilt); /* nœud */
+  }
+  piece(0.79, -0.085, 0.05, 0.022, 0.012, 0xf5f5f5, 0.048); /* pochette */
+  piece(0.79, 0.085, 0.06, 0.018, 0.012, 0xd4af37, 0.048); /* insigne doré */
+}
+
 /* coiffures du salon → coiffures réalistes ; les autres gardent la coiffure procédurale ajustée à la tête */
 /* coiffure Quaternius de base pour chaque style ; les styles marqués dans HAIR_EXTRA
    gardent en plus leurs pièces procédurales (queue, chignon, crête…) sans la calotte */
@@ -850,6 +929,7 @@ export function dressBody(p, L, lite = false) {
         'shoe',
       );
     if (L.uniform === 'police') policeKit(b, src, hy, HIP, add, root, bone, L.fem);
+    if (L.boss) bossKit(b, src, hy, root, bone);
   }
   /* jupe ou robe : cône autour des hanches, lié au squelette (bassin en haut, cuisses vers l'ourlet) : il suit
      les jambes en marchant, assis, en conduisant ou en dansant au lieu d'être traversé */
