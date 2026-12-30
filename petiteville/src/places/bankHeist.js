@@ -190,8 +190,8 @@ export function buildBankHeist(i) {
         sx * 2.35,
         z,
         1.0,
-        '💵 Remplir le sac (+35 $)',
-        () => takeLoot(pile, 35, 'Liasses dans le sac!'),
+        '💵 +35 $',
+        () => takeLoot(pile, 35, '💵'),
         () => HST.phase === 'loot' && !pile.taken,
       );
     }
@@ -214,13 +214,13 @@ export function buildBankHeist(i) {
     0,
     -13.5,
     1.1,
-    () => '🥇 Prendre un lingot (+80 $, lourd) · ' + HST.bars.filter(b => !b.taken).length,
+    () => '🥇 +80 $ (lourd) · ' + HST.bars.filter(b => !b.taken).length,
     () => {
       const b = HST.bars.find(q => !q.taken);
       if (!b || HST.phase !== 'loot') return;
       HST.gold++;
       PV.heavy = Math.max(0.64, 1 - 0.12 * HST.gold);
-      takeLoot(b, 80, 'Lingot dans le sac… il est lourd! Tu cours moins vite.');
+      takeLoot(b, 80, '🥇');
     },
     () => HST.phase === 'loot' && HST.bars.some(b => !b.taken),
   );
@@ -247,7 +247,7 @@ export function buildBankHeist(i) {
     0,
     -15.8,
     0.9,
-    '💎 Briser la vitrine (+150 $, police plus vite)',
+    '💎 +150 $',
     () => {
       if (HST.phase !== 'loot' || HST.gemsTaken) return;
       HST.gemsTaken = true;
@@ -256,7 +256,7 @@ export function buildBankHeist(i) {
       HST.loot += 150;
       HST.policeT -= 12;
       HST.stars = Math.min(4, HST.stars + 1);
-      toast('💎 Diamants! La vitre déclenche un 2e signal : la police arrive plus vite!');
+      toast('💎 Diamants! Police plus vite!');
     },
     () => HST.phase === 'loot' && !HST.gemsTaken,
   );
@@ -307,7 +307,7 @@ export function buildBankHeist(i) {
     /* se faire frôler ne doit pas le retourner vers le joueur (indoorShove), sinon on ne peut jamais être derrière lui */
     m.userData.noShove = 1;
     HST.mgr = { g: m, card, k: 1, wait: 1.5, look: 0, ph: 0 };
-    HST.mgrSpot = addSpot(0, 0, 1.7, "🤏 Voler la carte d'accès", stealCard, () => HST.phase === 'card' && behindMgr());
+    HST.mgrSpot = addSpot(0, 0, 1.7, '🤏 Voler la carte', stealCard, () => HST.phase === 'card' && behindMgr());
     HST.mgrSpot.x = m.position.x;
     HST.mgrSpot.z = m.position.z;
   }
@@ -327,7 +327,7 @@ export function buildBankHeist(i) {
     -4,
     -10.3,
     1.2,
-    () => (HST.wires ? '…' : '⚡ Couper les caméras'),
+    () => (HST.wires ? '…' : '⚡ Caméras'),
     startWires,
     () => (HST.phase === 'vault' || HST.phase === 'dial') && !HST.camsOff && !HST.alarm,
   );
@@ -335,7 +335,7 @@ export function buildBankHeist(i) {
     0,
     -10.4,
     1.3,
-    () => (HST.dial ? '🔩 STOP! (' + HST.dial.n + '/3)' : '🔩 Forcer la roue du coffre'),
+    () => (HST.dial ? '🔩 STOP! (' + HST.dial.n + '/3)' : '🔩 Roue du coffre'),
     dialPress,
     () => HST.phase === 'vault' || HST.phase === 'dial',
   );
@@ -367,26 +367,21 @@ function foxTalk() {
   if (HST.phase !== 'off')
     return toast(
       {
-        card: '🕶️ « La carte est à sa ceinture. Approche par derrière, jamais devant lui. »',
-        door: '🕶️ « La porte grise derrière le comptoir. Vite, avant qu’il remarque! »',
-        vault: '🕶️ « Coupe les caméras au panneau électrique, sinon c’est l’alarme silencieuse. »',
-        dial: '🕶️ « Concentre-toi sur la roue! »',
-        loot: '🕶️ « Qu’est-ce que tu fais là?! Prends le magot et sauve-toi! »',
+        card: '🕶️ « Par derrière! »',
+        door: '🕶️ « La porte grise, vite! »',
+        vault: '🕶️ « Coupe les caméras! »',
+        dial: '🕶️ « La roue! »',
+        loot: '🕶️ « Sauve-toi! »',
       }[HST.phase] || '🕶️ « Pas maintenant… »',
     );
-  if (PV.t < HST.cool)
-    return toast('🕶️ « Trop de police dans le coin. Reviens dans ' + Math.ceil(HST.cool - PV.t) + ' s. »');
+  if (PV.t < HST.cool) return toast('🕶️ Reviens dans ' + Math.ceil(HST.cool - PV.t) + ' s');
   const best = +(localStorage.pv_heist_best || 0);
   panel(
-    '🕶️ Le Renard · Le coup de la banque',
-    `<p class="gres" style="text-align:left;font-size:15px;line-height:1.35">« J'ai un plan pour vider le coffre.<br>
-1. Pique la <b>carte d'accès</b> du directeur, par derrière, sans qu'il te voie.<br>
-2. Passe la <b>porte sécurisée</b> derrière le comptoir.<br>
-3. Évite les <b>caméras</b> (ou coupe-les au panneau électrique).<br>
-4. Force la <b>roue du coffre</b> : arrête l'aiguille dans le vert.<br>
-5. Prends le magot et <b>sème la police</b> (130 m pendant 8 s). »</p>
+    '🕶️ Le coup de la banque',
+    `<p class="gres" style="text-align:left;font-size:15px;line-height:1.4">💳 Carte du directeur (par derrière)<br>
+🚪 Porte grise · 📹 Caméras<br>🔩 Roue du coffre · 💰 Magot<br>🚔 Sème la police</p>
 ${best ? `<p class="gres">Ton record : ${best} $</p>` : ''}
-<button data-a="go"><b>Accepter le coup</b><span>💰</span></button><button data-a="no"><b>Pas maintenant</b></button>`,
+<button data-a="go"><b>Go!</b><span>💰</span></button><button data-a="no"><b>Plus tard</b></button>`,
     a => {
       closeMenu();
       if (a === 'go') startHeist();
@@ -436,7 +431,7 @@ function startHeist() {
   $('heist').hidden = false;
   tone(220, 0.25, 0, 'triangle', 0.08);
   tone(330, 0.3, 0.25, 'triangle', 0.08);
-  toast("🕶️ C'est parti. Le directeur fait sa ronde dans le hall : vole sa carte par derrière!");
+  toast('🕶️ Vole la carte du directeur!');
 }
 
 /* ---------- étape 1 : le directeur ---------- */
@@ -471,7 +466,7 @@ function stealCard() {
   HST.noticeT = PV.t + 90;
   noise(0.08, 3000, 0.2);
   tone(880, 0.1, 0, 'sine', 0.06);
-  toast('💳 Carte volée! Il va s’en rendre compte dans 90 s. Vite, la porte grise derrière le comptoir!');
+  toast('💳 Carte volée! 90 s avant qu’il le remarque');
 }
 function updateMgr(dt) {
   const m = HST.mgr,
@@ -529,7 +524,7 @@ function openSDoor() {
   tone(1320, 0.08, 0, 'square', 0.05);
   tone(1760, 0.12, 0.1, 'square', 0.05);
   noise(0.6, 600, 0.15, 0.1);
-  toast('Bip! La porte glisse. Attention aux caméras : reste hors des cônes rouges!');
+  toast('Évite les cônes rouges!');
 }
 
 /* ---------- étape 3 : caméras + panneau électrique ---------- */
@@ -544,7 +539,7 @@ function startWires() {
   HST.wires = { seq, k: 0, show: PV.t, err: 0 };
   $('hdial').style.display = 'none';
   $('hwires').innerHTML = WCOL.map((c, i) => `<button data-w="${i}" style="background:${c}"></button>`).join('');
-  $('hmsg').textContent = 'Mémorise la séquence…';
+  $('hmsg').textContent = 'Mémorise…';
   showMg(true);
 }
 function wireTap(w) {
@@ -563,7 +558,7 @@ function wireTap(w) {
       HST.camO.forEach(c => (c.cone.visible = c.l.visible = false));
       noise(0.4, 300, 0.4);
       showMg(false);
-      toast('⚡ Caméras coupées! À la roue du coffre.');
+      toast('⚡ Caméras coupées!');
     }
   } else {
     noise(0.25, 5000, 0.5);
@@ -572,7 +567,7 @@ function wireTap(w) {
     W.seq = Array.from({ length: 4 }, () => Math.floor(Math.random() * 4));
     W.k = 0;
     W.show = PV.t + 0.4;
-    $('hmsg').textContent = '⚡ Étincelles! Nouvelle séquence…';
+    $('hmsg').textContent = '⚡ Raté!';
   }
 }
 function updateWires() {
@@ -591,7 +586,7 @@ function updateWires() {
     btns[i].classList.toggle('lit', e >= 0 && k < W.seq.length && W.seq[k] === i && e - k * 0.7 < 0.5);
   if (e >= W.seq.length * 0.7 && W.k === 0 && !W.told) {
     W.told = true;
-    $('hmsg').textContent = 'À toi! Touche les fils dans le même ordre.';
+    $('hmsg').textContent = 'À toi!';
   }
   if (e < W.seq.length * 0.7) W.told = false;
 }
@@ -628,7 +623,7 @@ function dialPress() {
     newPin();
     $('hdial').style.display = 'block';
     $('hwires').innerHTML = '';
-    $('hmsg').textContent = 'Appuie quand l’aiguille est dans le vert';
+    $('hmsg').textContent = 'Arrête dans le vert';
     showMg(true);
     return;
   }
@@ -642,12 +637,12 @@ function dialPress() {
     HST.wheel.rotation.z += 0.8;
     if (D.n >= 3) return openVault();
     newPin();
-    $('hmsg').textContent = 'Clic! Goupille ' + D.n + '/3';
+    $('hmsg').textContent = 'Clic! ' + D.n + '/3';
   } else {
     noise(0.3, 220, 0.7);
     tone(90, 0.25, 0, 'square', 0.08);
     HST.sus = Math.min(1, HST.sus + 0.22);
-    $('hmsg').textContent = 'CLANG! Trop de bruit…';
+    $('hmsg').textContent = 'CLANG!';
   }
 }
 function newPin() {
@@ -705,7 +700,7 @@ function openVault() {
   HST.vAnim = PV.t;
   noise(1.2, 160, 0.5);
   raiseAlarm(false);
-  toast('🚨 Le coffre s’ouvre… et l’alarme sonne! Remplis le sac et sauve-toi!');
+  toast('🚨 Alarme! Remplis le sac!');
 }
 function raiseAlarm(silent) {
   if (HST.alarm) return;
@@ -714,7 +709,7 @@ function raiseAlarm(silent) {
     HST.silent = true;
     HST.stars = Math.min(4, HST.stars + 1);
     HST.policeT = PV.t + 40;
-    toast('📡 Repéré! Alarme silencieuse : la police arrive dans 40 s.');
+    toast('📡 Repéré! Police dans 40 s');
     return;
   }
   HST.alarm = true;
@@ -751,8 +746,8 @@ function policeArrive() {
   }
   if (inBank) {
     HST.stormT = PV.t + 8;
-    toast('🚔 La police encercle la banque! Sors avant qu’elle entre!');
-  } else toast('🚔 La police arrive! Sème-la : plus de 130 m pendant 8 s.');
+    toast('🚔 Sors vite!');
+  } else toast('🚔 Sème la police!');
 }
 function spawnCop(x, z, p) {
   const k = makeCar(0x15171a, 'police'),
@@ -858,7 +853,7 @@ function caught(k) {
   const lost = HST.loot;
   arrest({ g: c });
   setTimeout(() => {
-    toast('🚓 Attrapé! Le magot de ' + lost + ' $ est saisi. Le Renard a disparu…', 4500);
+    toast('🚓 Attrapé! −' + lost + ' $', 4500);
     endHeist(false);
   }, 1300);
 }
@@ -890,9 +885,9 @@ function updateChase(dt) {
   } else HST.inT = 0;
   if (near > 130 && PV.inside < 0) {
     HST.far += dt;
-    if (HST.far >= 8) return escaped('Tu as semé la police!');
+    if (HST.far >= 8) return escaped('Semée!');
   } else HST.far = Math.max(0, HST.far - dt * 2);
-  if (PV.t - HST.chaseT > 150) return escaped('La police abandonne la poursuite!');
+  if (PV.t - HST.chaseT > 150) return escaped('Police semée!');
   /* sirènes */
   if (near < 90 && PV.t > (HST.sirT || 0)) {
     HST.sirT = PV.t + 0.5;
@@ -907,16 +902,7 @@ function escaped(msg) {
   kaching();
   const best = +(localStorage.pv_heist_best || 0);
   if (v > best) localStorage.pv_heist_best = v;
-  toast(
-    '😎 ' +
-      msg +
-      ' Tu gardes ' +
-      v +
-      ' $!' +
-      (v > best ? ' Nouveau record!' : '') +
-      ' Le Renard te fait un clin d’œil.',
-    5500,
-  );
+  toast('😎 ' + msg + ' +' + v + ' $' + (v > best ? ' · Record!' : ''), 4000);
   endHeist(true);
 }
 function endHeist(ok) {
@@ -980,13 +966,13 @@ export function updateHeist(dt) {
     if (HST.sus >= 1 && HST.phase === 'card') {
       PV.player.position.set(HST.ox, 0, 4.6);
       PV.snap = true;
-      return cancelHeist('🧐 « Toi, tu tournes autour de moi depuis tantôt… » Le directeur t’a démasqué! Coup raté.');
+      return cancelHeist('🧐 Démasqué! Coup raté.');
     }
   }
   if (!HST.alarm && HST.phase !== 'card' && HST.sus >= 1) raiseAlarm(true);
   if (HST.phase !== 'card' && !inBank && !HST.alarm && !HST.silent && HST.phase !== 'chase') {
     HST.outT = HST.outT || PV.t;
-    if (PV.t - HST.outT > 30) return cancelHeist('🕶️ « T’as abandonné? On remet ça plus tard. » Coup annulé.');
+    if (PV.t - HST.outT > 30) return cancelHeist('Coup annulé.');
   } else HST.outT = 0;
   if (HST.phase === 'card') HST.sus = Math.max(0, HST.sus - dt * 0.05);
   if (HST.noticeT && !HST.alarm && PV.t > HST.noticeT) {
@@ -994,7 +980,7 @@ export function updateHeist(dt) {
     if (!HST.silent) {
       HST.sus = 1;
       raiseAlarm(true);
-      toast('😠 Le directeur a remarqué que sa carte a disparu! Alarme silencieuse : police dans 40 s.');
+      toast('😠 Carte disparue! Police dans 40 s');
     }
   }
   /* alarme */
@@ -1020,11 +1006,11 @@ export function updateHeist(dt) {
   }
 }
 const OBJ = {
-  card: 'Vole la carte du directeur (par derrière)',
-  door: 'Passe la carte à la porte grise',
-  vault: 'Coupe les caméras ou va à la roue du coffre',
-  dial: 'Arrête l’aiguille dans le vert',
-  loot: 'Remplis le sac et sauve-toi!',
+  card: 'Vole la carte (par derrière)',
+  door: 'Porte grise',
+  vault: 'Caméras ou roue du coffre',
+  dial: 'Arrête dans le vert',
+  loot: 'Remplis le sac!',
   chase: 'Sème la police!',
 };
 function heistHud() {
