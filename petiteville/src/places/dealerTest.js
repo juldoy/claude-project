@@ -16,30 +16,30 @@ import { panel } from './casino.js';
    vitesse limitée, slalom de cônes (portes à franchir, cônes qui revolent), radar de vitesse, freinage d'urgence
    (un ballon traverse la rue), contre-la-montre et stationnement final dans une case jaune. Pointage sur 100
    (accrochages, cônes, excès de vitesse… ; bonus radar, freinage, chrono, stationnement), médaille et rabais de
-   Cassy (bronze 5 %, argent 7 %, or 10 %). Cassy commente. Records gardés (localStorage `pv_essai`).
+   Cassy (bronze 5 %, argent 7 %, or 10 %). Records gardés (localStorage `pv_essai`).
    Étapes : cp (point), zone, slalom, radar, stop, park. ax = axe de la route ('x' ou 'z'), dir = sens de marche. */
-const ES_PARK = { k: 'park', x: -21.5, z: -180, msg: 'Gare-toi dans la case jaune devant la porte' };
-const ES_BACK = { k: 'cp', x: 2, z: -172, r: 10, msg: 'Retourne chez Cassy Auto' };
+const ES_PARK = { k: 'park', x: -21.5, z: -180, msg: 'Gare-toi dans la case jaune' };
+const ES_BACK = { k: 'cp', x: 2, z: -172, r: 10, msg: 'Retour chez Cassy' };
 const esParcours = () => [
   {
     n: 'Ville',
     d: 'Zone de 40, rond-point, freinage d’urgence, stationnement',
     steps: [
-      { k: 'cp', x: 0, z: -140, r: 9, msg: 'Sors du lot et prends la route vers le sud' },
+      { k: 'cp', x: 0, z: -140, r: 9, msg: 'Va vers le sud' },
       {
         k: 'zone',
         box: [-7, 7, -98, -14],
         lim: 40,
         x: 0,
         z: -12,
-        msg: 'Zone de 40 km/h jusqu’au carrefour : respecte la limite',
+        msg: 'Zone 40 km/h',
       },
-      { k: 'cp', x: 0, z: 30, r: 6, msg: 'Continue tout droit jusqu’au rond-point' },
-      { k: 'cp', x: -5.2, z: 37, r: 3.2, msg: 'Fais le tour du rond-point par la droite' },
+      { k: 'cp', x: 0, z: 30, r: 6, msg: 'Va au rond-point' },
+      { k: 'cp', x: -5.2, z: 37, r: 3.2, msg: 'Tour du rond-point' },
       { k: 'cp', x: 0, z: 42.2, r: 3.2, msg: 'Continue le tour' },
-      { k: 'cp', x: 5.2, z: 37, r: 3.2, msg: 'Encore un bout' },
-      { k: 'cp', x: 0, z: 31.4, r: 3.4, msg: 'Sors du rond-point vers le nord' },
-      { k: 'stop', ax: 'z', dir: -1, trig: -14, line: -50, lane: 0, msg: 'Remonte vers le nord… reste alerte!' },
+      { k: 'cp', x: 5.2, z: 37, r: 3.2, msg: 'Continue le tour' },
+      { k: 'cp', x: 0, z: 31.4, r: 3.4, msg: 'Sors vers le nord' },
+      { k: 'stop', ax: 'z', dir: -1, trig: -14, line: -50, lane: 0, msg: 'Vers le nord… attention!' },
       ES_BACK,
       ES_PARK,
     ],
@@ -48,7 +48,7 @@ const esParcours = () => [
     n: 'Aéroport',
     d: 'Slalom de cônes, radar de vitesse, demi-tour, freinage',
     steps: [
-      { k: 'cp', x: 0, z: -196, r: 9, msg: 'Prends la route de l’aéroport vers le nord' },
+      { k: 'cp', x: 0, z: -196, r: 9, msg: 'Vers l’aéroport' },
       {
         k: 'slalom',
         ax: 'z',
@@ -59,11 +59,11 @@ const esParcours = () => [
         gap: 12,
         off: 2.1,
         half: 1.75,
-        msg: 'Slalom! Passe entre chaque paire de cônes',
+        msg: 'Slalom entre les cônes',
       },
-      { k: 'radar', ax: 'z', dir: -1, at: -318, x: 0, msg: 'Plein gaz jusqu’au radar!' },
-      { k: 'cp', x: 0, z: -337, r: 8, msg: 'Fais demi-tour dans le stationnement de l’aéroport' },
-      { k: 'stop', ax: 'z', dir: 1, trig: -305, line: -268, lane: 2, msg: 'Redescends vers le sud… reste alerte!' },
+      { k: 'radar', ax: 'z', dir: -1, at: -318, x: 0, msg: 'Plein gaz au radar!' },
+      { k: 'cp', x: 0, z: -337, r: 8, msg: 'Demi-tour' },
+      { k: 'stop', ax: 'z', dir: 1, trig: -305, line: -268, lane: 2, msg: 'Vers le sud… attention!' },
       ES_BACK,
       ES_PARK,
     ],
@@ -72,20 +72,20 @@ const esParcours = () => [
     n: 'Campagne',
     d: 'Zone scolaire, contre-la-montre, slalom, freinage',
     steps: [
-      { k: 'cp', x: 0, z: -100, r: 9, msg: 'Prends la route vers le sud' },
-      { k: 'cp', x: -22, z: 0, r: 8, msg: 'Au carrefour, tourne vers l’ouest (route de la ferme)' },
+      { k: 'cp', x: 0, z: -100, r: 9, msg: 'Va vers le sud' },
+      { k: 'cp', x: -22, z: 0, r: 8, msg: 'Tourne vers l’ouest' },
       {
         k: 'zone',
         box: [-150, -74, -6, 6],
         lim: 30,
         x: -152,
         z: 0,
-        msg: 'Zone scolaire : 30 km/h maximum',
+        msg: 'Zone scolaire 30 km/h',
       },
-      { k: 'cp', x: -200, z: 0, r: 7, chrono: 1, msg: 'Contre-la-montre! Fonce aux 3 portes' },
+      { k: 'cp', x: -200, z: 0, r: 7, chrono: 1, msg: 'Chrono! Porte 1' },
       { k: 'cp', x: -250, z: 0, r: 7, msg: 'Porte 2' },
-      { k: 'cp', x: -300, z: 0, r: 7, chrono: 2, msg: 'Dernière porte' },
-      { k: 'cp', x: -332, z: 0, r: 8, msg: 'Fais demi-tour' },
+      { k: 'cp', x: -300, z: 0, r: 7, chrono: 2, msg: 'Porte 3' },
+      { k: 'cp', x: -332, z: 0, r: 8, msg: 'Demi-tour' },
       {
         k: 'slalom',
         ax: 'x',
@@ -96,29 +96,19 @@ const esParcours = () => [
         gap: 13,
         off: 1.9,
         half: 1.6,
-        msg: 'Slalom! Passe entre chaque paire de cônes',
+        msg: 'Slalom entre les cônes',
       },
-      { k: 'stop', ax: 'x', dir: 1, trig: -220, line: -182, lane: 1.9, msg: 'Retour en ville… reste alerte!' },
-      { k: 'cp', x: 0, z: -40, r: 9, msg: 'Au carrefour, remonte vers le nord' },
+      { k: 'stop', ax: 'x', dir: 1, trig: -220, line: -182, lane: 1.9, msg: 'Vers la ville… attention!' },
+      { k: 'cp', x: 0, z: -40, r: 9, msg: 'Remonte vers le nord' },
       ES_BACK,
       ES_PARK,
     ],
   },
 ];
 const ES_SAY = {
-  bump: [
-    'Cassy : « Ouch! Ma peinture! »',
-    'Cassy : « Woh! On l’a pas encore payée, celle-là! »',
-    'Cassy : « Mon cœur… doucement! »',
-    'Cassy : « Je vais faire semblant que j’ai rien vu. »',
-  ],
-  fast: [
-    'Cassy : « Ralentis, y a une limite! »',
-    'Cassy : « Le pied léger, s’il te plaît! »',
-    'Cassy : « Un policier va nous arrêter! »',
-  ],
-  cone: ['Cassy : « Un cône de moins! »', 'Cassy : « Pauvre petit cône… »', 'Cassy : « Les cônes, on les évite! »'],
-  good: ['Cassy : « Belle conduite! »', 'Cassy : « T’es un pro! »', 'Cassy : « Wow, tu la maîtrises! »'],
+  bump: ['Ouch! −8', 'Ma peinture! −8', 'Doucement! −8'],
+  fast: ['Trop vite! −2', 'Ralentis! −2'],
+  cone: ['Cône! −5'],
 };
 const esPick = a => a[Math.floor(Math.random() * a.length)];
 const MEDALS = [
@@ -246,43 +236,19 @@ export function startTest(k) {
     pz: k.position.z,
     hits: 0,
     cones: 0,
-    goodT: PV.t + 25,
   };
   tone(880, 0.12, 0, 'sine', 0.07);
   tone(1175, 0.18, 0.14, 'sine', 0.07);
-  nextStep(
-    'Essai routier de la ' +
-      HY_MODELS[mi].n +
-      ' · parcours ' +
-      P.n +
-      ' (' +
-      P.steps.length +
-      ' épreuves). Cassy t’accompagne et te note! ',
-  );
+  nextStep('Essai ' + P.n + '! ');
 }
 function esHud(R) {
   /* affiché dans la pastille du lieu (en haut à droite), remise par hud() à la fin */
   if (!ES.el) ES.el = $('place');
-  const s = Math.round(PV.t - R.t0),
-    st = R.P.steps[R.step] || {};
+  const st = R.P.steps[R.step] || {};
   let extra = '';
-  if (st.k === 'zone') extra = ' · max ' + st.lim + ' km/h';
-  if (R.chrono) extra = ' · chrono ' + (PV.t - R.chrono).toFixed(1) + ' s';
+  if (R.chrono) extra = ' · ' + (PV.t - R.chrono).toFixed(1) + ' s';
   ES.el.textContent =
-    'Essai ' +
-    R.P.n +
-    ' · ' +
-    Math.min(R.step + 1, R.P.steps.length) +
-    '/' +
-    R.P.steps.length +
-    ' · ' +
-    Math.floor(s / 60) +
-    ':' +
-    String(s % 60).padStart(2, '0') +
-    ' · ' +
-    Math.max(0, Math.round(R.score)) +
-    ' pts' +
-    extra;
+    R.step + 1 + '/' + R.P.steps.length + ' · ' + st.msg + extra + ' · ' + Math.max(0, Math.round(R.score)) + ' pts';
 }
 function hideProps() {
   const { cones, ball, line, park, hide } = ES.props;
@@ -343,17 +309,7 @@ function nextStep(pre) {
     beam.material.color.setHex(0xffd600);
   }
   tone(988, 0.12, 0, 'sine', 0.07);
-  toast(
-    (pre || '') +
-      'Épreuve ' +
-      (R.step + 1) +
-      '/' +
-      R.P.steps.length +
-      ' : ' +
-      st.msg +
-      (/[.!?]$/.test(st.msg) ? '' : '.'),
-    pre ? 7000 : 0,
-  );
+  toast((pre || '') + st.msg, 4500);
   esHud(R);
 }
 function pts(R, d, why) {
@@ -363,7 +319,7 @@ function pts(R, d, why) {
 function esSay(R, list, force) {
   if (!force && PV.t - R.sayT < 3) return;
   R.sayT = PV.t;
-  toast(esPick(list));
+  toast(esPick(list), 2500);
 }
 function endTest(ok) {
   const R = CASSY.test;
@@ -373,10 +329,8 @@ function endTest(ok) {
   hideProps();
   hud();
   R.k.userData.testDone = true;
-  if (!ok) return toast('Essai routier annulé. L’auto retourne dans le lot.');
-  const dt = Math.round(PV.t - R.t0),
-    m = HY_MODELS[R.mi],
-    sc = Math.max(0, Math.round(R.score)),
+  if (!ok) return toast('Essai annulé.');
+  const sc = Math.max(0, Math.round(R.score)),
     md = MEDALS.find(x => sc >= x[0]);
   const rec = records(),
     best = sc > (rec[R.pi] || 0);
@@ -388,47 +342,16 @@ function endTest(ok) {
       /* stockage plein ou désactivé : record gardé pour la partie */
     }
   }
-  const sum = R.log.length ? ' (' + R.log.slice(-4).join(', ') + ')' : '';
   if (!md) {
     tone(330, 0.3, 0, 'triangle', 0.08);
     tone(262, 0.4, 0.3, 'triangle', 0.08);
-    return toast(
-      'Essai ' +
-        R.P.n +
-        ' : ' +
-        sc +
-        ' pts en ' +
-        dt +
-        ' s' +
-        sum +
-        '. Cassy : « Euh… on réessaie? Pas de rabais cette fois-ci. »',
-      10000,
-    );
+    return toast(sc + ' pts : pas de médaille. Réessaie!', 6000);
   }
   if ((CASSY.tested[R.mi] || 0) < md[3]) CASSY.tested[R.mi] = md[3];
   if (CASSY.deal && CASSY.deal.mi === R.mi && !CASSY.deal.price) CASSY.deal = null;
   kaching();
   if (md[1] === 'or') [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.16, 0.12 * i, 'square', 0.04));
-  toast(
-    md[2] +
-      ' Médaille d’' +
-      md[1] +
-      '! Essai ' +
-      R.P.n +
-      ' : ' +
-      sc +
-      ' pts en ' +
-      dt +
-      ' s' +
-      (best ? ' · nouveau record!' : '') +
-      sum +
-      '. Cassy : « La ' +
-      m.n +
-      ', elle te plaît? Je t’offre ' +
-      Math.round(md[3] * 100) +
-      ' % de rabais. »',
-    11000,
-  );
+  toast(md[2] + ' ' + sc + ' pts' + (best ? ' · record!' : '') + ' · rabais ' + Math.round(md[3] * 100) + ' %', 7000);
 }
 function records() {
   if (!ES.rec) {
@@ -461,16 +384,10 @@ export function testTick(dt) {
   if (PV.bumpT && PV.bumpT > R.bumpT + 1.2 && PV.bumpSp >= 4) {
     R.bumpT = PV.bumpT;
     R.hits++;
-    R.goodT = PV.t + 25;
     pts(R, -8, 'accrochage');
     noise(0.15, 300, 0.1);
     esSay(R, ES_SAY.bump, true);
   } else if (PV.bumpT > R.bumpT) R.bumpT = PV.bumpT;
-  /* compliment après 25 s sans faute */
-  if (PV.t > R.goodT && kmh > 15) {
-    R.goodT = PV.t + 40;
-    esSay(R, ES_SAY.good);
-  }
   if (st.k === 'cp' || st.k === 'zone') {
     if (st.k === 'zone') {
       const [x0, x1, z0, z1] = st.box;
@@ -494,9 +411,9 @@ export function testTick(dt) {
           b = Math.round(Math.max(0, Math.min(10, (10 * (par * 1.8 - t)) / (par * 0.8))));
         R.chrono = 0;
         pts(R, b, 'chrono');
-        return nextStep('Chrono : ' + t.toFixed(1) + ' s (+' + b + ')! ');
+        return nextStep(t.toFixed(1) + ' s, +' + b + '! ');
       }
-      return nextStep(st.k === 'zone' ? (R.log.some(l => l.includes('vitesse')) ? '' : 'Limite respectée! ') : '');
+      return nextStep(st.k === 'zone' ? (R.log.some(l => l.includes('vitesse')) ? '' : 'Bravo! ') : '');
     }
   } else if (st.k === 'radar') {
     if (crossed(R, st.ax, st.at, st.dir)) {
@@ -504,7 +421,7 @@ export function testTick(dt) {
         b = Math.round(Math.max(0, Math.min(10, ((r - 0.55) / 0.4) * 10)));
       pts(R, b, 'radar');
       tone(1400, 0.08, 0, 'square', 0.05);
-      return nextStep('📸 Radar : ' + Math.round(kmh) + ' km/h (+' + b + ')! ');
+      return nextStep('📸 ' + Math.round(kmh) + ' km/h, +' + b + '! ');
     }
   } else if (st.k === 'slalom') slalom(R, st, x, z);
   else if (st.k === 'stop') stopStep(R, st, x, z, kmh, dt);
@@ -521,12 +438,12 @@ export function testTick(dt) {
       if (R.sub.still > 0.6) {
         const b = Math.round(Math.max(0, 10 - lat * 6 - lon * 3 - (1 - ali) * 40));
         pts(R, b, 'stationnement');
-        return nextStep('Bien garée! (+' + b + ') ');
+        return nextStep('Bien garée, +' + b + '! ');
       }
     } else R.sub.still = 0;
     if (Math.hypot(dx, dz) < 6 && kmh < 2 && !R.sub.hint && (lat >= 0.75 || ali <= 0.9)) {
       R.sub.hint = true;
-      toast('Cassy : « Recule et replace-toi bien droit dans la case. »');
+      toast('Replace-toi droit dans la case', 4000);
     }
   }
   R.px = x;
@@ -572,13 +489,13 @@ function slalom(R, st, x, z) {
       lat = (st.ax === 'z' ? x : z) - mid;
     if (Math.abs(lat) > st.half + 0.2) {
       pts(R, -5, 'porte manquée');
-      toast('Porte ' + (g + 1) + ' manquée!');
+      toast('Porte manquée! −5', 2500);
     } else tone(1046 + g * 120, 0.08, 0, 'sine', 0.06);
     R.sub.i++;
     if (R.sub.i >= st.n) {
       const ok = !R.log.slice(-st.n * 3).some(l => l.includes('cône') || l.includes('porte'));
       if (ok) pts(R, 5, 'slalom parfait');
-      return nextStep(ok ? 'Slalom parfait (+5)! ' : 'Slalom terminé. ');
+      return nextStep(ok ? 'Parfait, +5! ' : '');
     }
     const n2 = st.a + st.dir * (g + 1) * st.gap,
       s2 = (g + 1) % 2 ? 1 : -1,
@@ -624,7 +541,7 @@ function stopStep(R, st, x, z, kmh, dt) {
     ball.visible = true;
     tone(1568, 0.1, 0, 'square', 0.06);
     tone(1568, 0.1, 0.15, 'square', 0.06);
-    toast('⚠ Un ballon roule dans la rue! FREINE avant la ligne rouge!', 3000);
+    toast('⚠ FREINE!', 3000);
     return;
   }
   S.t += dt;
@@ -644,7 +561,7 @@ function stopStep(R, st, x, z, kmh, dt) {
     pts(R, -15, 'freinage raté');
     noise(0.2, 400, 0.12);
     S.done = S.t;
-    S.msg = 'Cassy : « Le ballon!! On l’a frappé! » ';
+    S.msg = 'Le ballon! −15 ';
     ball.visible = false;
     return;
   }
@@ -653,7 +570,7 @@ function stopStep(R, st, x, z, kmh, dt) {
       b = gap < 4 ? 5 : gap < 10 ? 3 : 1;
     pts(R, b, 'freinage');
     S.done = S.t;
-    S.msg = (gap < 4 ? 'Freinage parfait' : 'Bien freiné') + ' (+' + b + ')! ';
+    S.msg = (gap < 4 ? 'Parfait' : 'Bien freiné') + ', +' + b + '! ';
     tone(1318, 0.12, 0, 'sine', 0.07);
   }
 }
