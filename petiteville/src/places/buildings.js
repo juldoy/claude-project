@@ -21,6 +21,7 @@ import { buildHospital } from './hospital.js';
 import { buildIndusInteriors, buildIndustrie } from './industrie.js';
 import { buildMall } from './mall.js';
 import { buildStadium } from './stadium.js';
+import { buildFootball } from './football.js';
 import { buildArena } from './arena.js';
 import { buildAquapark } from './aquapark.js';
 import { buildQuarry } from './quarry.js';
@@ -647,6 +648,7 @@ export function buildPlaces() {
   buildChoco();
   buildMall();
   buildStadium();
+  buildFootball();
   buildArena();
   buildCruise();
   buildHotelFloors();

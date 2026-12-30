@@ -625,7 +625,7 @@ export function buildCity() {
     { x0: -720, x1: -660, z0: -178, z1: 62 }, // limite ouest (après la ferme, x≈-570..-650)
     // côte ouverte sur toute la longueur : la mer couvre tout le sud (x -850..450, voir buildBeach)
     { x0: -870, x1: -660, z0: 40, z1: 57 }, // rivage au-delà de la limite ouest (pas d'accès à la zone hors carte)
-    { x0: 320, x1: 500, z0: -178, z1: 59.5 }, // limite est (après le Stade de la Baie)
+    { x0: 440, x1: 500, z0: -178, z1: 59.5 }, // limite est (après le Stade Boréal, x≈322-422)
     // (zone au nord du stade ouverte : Aréna Petiteville, x≈216-288, z≈-160..-88)
     { x0: 69, x1: 176.5, z0: -178, z1: -160.5 },
     { x0: -870, x1: 470, z0: 405, z1: 420 }, // limites de la mer

@@ -24,6 +24,7 @@ import { APH, LH, ROOF, ball, beam, updateVolley, vHitT, vb } from './places/bea
 import { plook } from './places/buildings.js';
 import { updateCasino } from './places/casino.js';
 import { seatMenu, updateStadium } from './places/stadium.js';
+import { footPeopleAt, updateFootball } from './places/football.js';
 import { arenaCamClamp, arenaSeatMenu, crowdAt, updateArena } from './places/arena.js';
 import { updateCruise } from './places/cruise.js';
 import { ARC, updateArcade } from './places/arcade.js';
@@ -161,7 +162,7 @@ export function update(dt) {
           if (Math.abs(g.position.y - p.y) > 1.2) continue;
           if (Math.hypot(g.position.x - x, g.position.z - z) < 0.7) return n;
         }
-        return crowdAt(x, z) || aqPeopleAt(x, z);
+        return crowdAt(x, z) || footPeopleAt(x, z) || aqPeopleAt(x, z);
       };
       const bumpN = n => {
         if (n && n.indoor) {
@@ -378,6 +379,7 @@ export function update(dt) {
   updateFireworks(dt);
   updateCasino(dt);
   updateStadium(dt);
+  updateFootball(dt);
   updateArena(dt);
   updateCruise(dt);
   updatePlaces(dt);
