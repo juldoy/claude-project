@@ -404,14 +404,29 @@ function ambTick() {
     }
     return;
   }
+  const pp = PV.player.position,
+    onFootNear =
+      !m.aboard && !PV.driving && PV.inside < 0 && Math.hypot(pp.x - m.x, pp.z - m.z) < 30 && nearXZ(k, m.x, m.z, 25);
   if (!m.aboard) {
-    const pp = PV.player.position;
-    if (
-      (inAmb() && slow && nearXZ(k, m.x, m.z, 12)) ||
-      (!PV.driving && PV.inside < 0 && Math.hypot(pp.x - m.x, pp.z - m.z) < 4 && nearXZ(k, m.x, m.z, 25))
-    )
+    if (inAmb() && slow && nearXZ(k, m.x, m.z, 12)) loadPatient();
+    else if (onFootNear && Math.hypot(pp.x - m.x, pp.z - m.z) < 4) {
+      m.foot = true;
       loadPatient();
-  } else if (slow && nearXZ(k, bx, bz, 12) && (inAmb() || !PV.driving)) dropPatient();
+    }
+  } else if (slow && nearXZ(k, bx, bz, 12) && (inAmb() || !PV.driving)) return dropPatient();
+  /* quitter l'ambulance arrête la mission (demande de Jul), sauf pour aller chercher le patient à pied tout près
+     (et revenir à l'ambulance garée à côté) */
+  if (inAmb()) m.foot = false;
+  const backToAmb = m.aboard && m.foot && !PV.driving && PV.inside < 0 && nearXZ(k, pp.x, pp.z, 30);
+  if (!inAmb() && !onFootNear && !backToAmb) cancelCall();
+}
+function cancelCall() {
+  const C = HOSP.call;
+  HOSP.mission = null;
+  HOSP.callT = null;
+  C.pt.visible = C.wt.visible = C.bc.visible = false;
+  C.wt.userData.arms[1].rotation.set(0, 0, 0.08);
+  toast("Mission d'ambulance terminée : tu as quitté l'ambulance.");
 }
 function startCall() {
   const pool = CALLS.filter(([x, z]) => !blocked(x, z, 0.8, null) && Math.hypot(x - HOSP.bay.x, z - HOSP.bay.z) > 30);
@@ -1020,14 +1035,7 @@ export function updateHospital(dt) {
     C.bc.material.opacity = 0.22 + 0.1 * Math.sin(PV.t * 4);
   }
   if (PV.t <= m.nextT || PV.inside >= 0) return;
-  if (!inAmb()) {
-    /* hors de l'ambulance : rappel discret (avant : un message toutes les 6 s, partout) */
-    m.nextT = PV.t + 25;
-    toast(
-      "Mission d'ambulance en cours : reprends l'ambulance" + (m.aboard ? '.' : ' pour aller chercher le patient.'),
-    );
-    return;
-  }
+  if (!inAmb()) return;
   if (!m.aboard) {
     m.nextT = PV.t + 6;
     toast('Patient ' + where(m.x, m.z));
