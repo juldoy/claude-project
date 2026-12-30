@@ -294,15 +294,10 @@ export function buildBankHeist(i) {
     const card = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.02), M(0xffffff, 0.4));
     card.position.set(0.2, 0.95, -0.12);
     m.add(card);
+    /* se faire frôler ne doit pas le retourner vers le joueur (indoorShove), sinon on ne peut jamais être derrière lui */
+    m.userData.noShove = 1;
     HST.mgr = { g: m, card, k: 1, wait: 1.5, look: 0, ph: 0 };
-    HST.mgrSpot = addSpot(
-      0,
-      0,
-      1.25,
-      "🤏 Voler la carte d'accès",
-      stealCard,
-      () => HST.phase === 'card' && behindMgr(),
-    );
+    HST.mgrSpot = addSpot(0, 0, 1.7, "🤏 Voler la carte d'accès", stealCard, () => HST.phase === 'card' && behindMgr());
     HST.mgrSpot.x = m.position.x;
     HST.mgrSpot.z = m.position.z;
   }
@@ -443,7 +438,7 @@ function behindMgr() {
     dz = P.z - g.z,
     d = Math.hypot(dx, dz) || 1,
     [fx, fz] = mgrFwd();
-  return (dx * fx + dz * fz) / d < -0.35;
+  return (dx * fx + dz * fz) / d < -0.2;
 }
 function mgrSees() {
   const g = HST.mgr.g.position,
@@ -500,7 +495,7 @@ function updateMgr(dt) {
       /* se retourne parfois en marchant */
       if (PV.t > (m.nextLook || 0)) {
         m.nextLook = PV.t + 2.5;
-        if (Math.random() < 0.22) {
+        if (Math.random() < 0.15) {
           m.look = 1.4;
           g.rotation.y += PI;
         }
