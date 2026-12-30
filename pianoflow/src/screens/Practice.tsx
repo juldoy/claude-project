@@ -71,7 +71,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
   const syncedLrc = lyrics && lyrics !== 'loading' ? lyrics.synced : null;
   const times = useMemo(() => sheetSrc ? timeSheet(parseChordPro(sheetSrc), syncedLrc, track?.durationMs || 0) : undefined, [sheetSrc, syncedLrc, track?.durationMs]);
   const [follow, setFollow] = useState(() => localStorage.getItem('pianoflow.follow') !== '0');
-  const [ug, setUg] = useState<'' | 'loading' | 'done' | 'none' | 'error'>('');
+  const [ug, setUg] = useState<'' | 'loading' | 'done' | 'none' | 'error' | 'offline'>('');
   const cur = useRef(song?.id);
   cur.current = song?.id;
 
@@ -79,7 +79,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
     setUg('loading');
     fetchUgSheet(artist, title)
       .then(r => { if (cur.current !== id) return; if (r) { saveSheet(id, r.sheet); setUg('done'); } else setUg('none'); })
-      .catch(() => { if (cur.current === id) setUg('error'); });
+      .catch(e => { if (cur.current === id) setUg(!navigator.onLine || e instanceof TypeError ? 'offline' : 'error'); });
   };
   useEffect(() => {
     setUg('');
@@ -179,7 +179,7 @@ export function Practice({ go, train }: { go: (t: string) => void; train: (chord
             <div className="nosheet">
               {ug === 'loading' ? <p className="ug-loading"><Icon n="guitar" size={22} /> Chargement des accords Ultimate Guitar…</p>
                 : getRelay() && <>
-                  {(ug === 'none' || ug === 'error') && <p className="small hint-msg">{ug === 'none' ? "Pas d'accords trouvés sur Ultimate Guitar pour cette chanson." : 'Ultimate Guitar ne répond pas pour le moment.'}</p>}
+                  {(ug === 'none' || ug === 'error' || ug === 'offline') && <p className="small hint-msg">{ug === 'none' ? "Ultimate Guitar n'a pas d'accords pour cette chanson." : ug === 'offline' ? 'Connexion impossible. Vérifie ton Internet, puis réessaie.' : 'Ultimate Guitar est en panne pour le moment. Réessaie plus tard.'}</p>}
                   {ug !== '' && <button className="btn cyan" onClick={() => loadUg(song.id, song.artist, song.title)}><Icon n="guitar" size={18} /> Réessayer Ultimate Guitar</button>}
                 </>}
               {grid ? <>

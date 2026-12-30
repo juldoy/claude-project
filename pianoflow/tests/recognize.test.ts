@@ -13,7 +13,7 @@ describe('recognize', () => {
     expect(cleanTitle('Let It Be - Remastered 2009')).toBe('Let It Be');
     expect(cleanTitle('Lose Control (feat. X)')).toBe('Lose Control');
     expect(cleanTitle('Hallelujah [Live]')).toBe('Hallelujah');
-    expect(cleanTitle("Don't Stop Me Now (Live)")).toBe("Don't Stop Me Now (Live)");
+    expect(cleanTitle("Don't Stop Me Now (Live)")).toBe("Don't Stop Me Now");
     expect(ugSearchUrl('The Beatles', 'Let It Be - Remastered 2009')).toMatch(/value=The\+Beatles\+Let\+It\+Be$/);
   });
   it('parses currently-playing', () => {
@@ -41,5 +41,15 @@ describe('recognize', () => {
     expect(pickMime(m => m === 'audio/mp4')).toBe('audio/mp4');
     expect(pickMime(m => m.startsWith('audio/webm'))).toBe('audio/webm;codecs=opus');
     expect(pickMime(() => false)).toBe('');
+  });
+});
+
+describe('cleanTitle : versions Shazam', () => {
+  it('retire les précisions de version', () => {
+    for (const [a, b] of [['Bohemian Rhapsody (Remastered 2011)', 'Bohemian Rhapsody'], ['Lose Control (Live)', 'Lose Control'], ['Layla (Acoustic Version)', 'Layla'], ['Hello (Radio Edit)', 'Hello'], ["Love Story (Taylor's Version)", 'Love Story'], ['Stay (with Justin Bieber)', 'Stay']])
+      expect(cleanTitle(a)).toBe(b);
+  });
+  it('garde les parenthèses du vrai titre', () => {
+    for (const t of ['A Bar Song (Tipsy)', "I'm Good (Blue)", "Don't You (Forget About Me)", '(I Can’t Get No) Satisfaction']) expect(cleanTitle(t)).toBe(t);
   });
 });

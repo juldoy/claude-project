@@ -23,7 +23,7 @@ export const setRelay = (u: string) => {
 const relays = () => PUBLIC_RELAYS;
 
 /** Code du Worker Cloudflare à coller. Passe par l'API de l'app UG (le site web bloque Cloudflare). */
-export const workerCode = (origin: string) => `// Relais PianoFlow v5 : accords Ultimate Guitar, chanson en cours SiriusXM, jeton Apple Music
+export const workerCode = (origin: string) => `// Relais PianoFlow v6 : accords Ultimate Guitar, chanson en cours SiriusXM, jeton Apple Music
 const ALLOWED = [${JSON.stringify(origin)}, 'http://localhost:5173', 'http://localhost:4173'];
 const slug = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const norm = s => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -43,7 +43,14 @@ async function ug(path) {
   return r.json();
 }
 async function search(params) {
-  return (await ug('tab/search?' + new URLSearchParams({ ...params, page: '1' }) + '&type[]=300')).tabs || [];
+  try { return (await ug('tab/search?' + new URLSearchParams({ ...params, page: '1' }) + '&type[]=300')).tabs || []; }
+  catch (e) { if (e.message === 'UG 404') return []; throw e; } // 404 = aucun résultat, pas une panne
+}
+const who = s => norm(s.replace(/!/g, 'i').replace(/[$]/g, 's').replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').replace(/ø/gi, 'o').trim().replace(/^(the|les) /i, ''));
+// Vrai si l'artiste UG est un de ceux demandés (« A & B », « A feat. B », « A, B »…)
+function sameArtist(asked, found) {
+  const parts = [asked, ...asked.split(/,|&|[+]|\\b(?:feat|ft|featuring|with|and|et|x)\\b[.]?/i)].map(who).filter(Boolean), f = who(found);
+  return !parts.length || (!!f && parts.some(p => f.includes(p) || (f.length > 2 && p.includes(f))));
 }
 function tabUrl(t) {
   const ascii = /^[\\x20-\\x7e]*$/.test(t.artist_name + t.song_name);
@@ -102,14 +109,16 @@ export default {
         for (const x of all) { const k = norm(x.artist_name) + '|' + norm(x.song_name); if (seen.has(k)) continue; seen.add(k); out.push({ id: x.id, artist: x.artist_name, title: x.song_name }); if (out.length >= 8) break; }
         return new Response(JSON.stringify({ results: out }), { headers: cache });
       }
-      if (!t) return new Response(JSON.stringify({ ok: true, version: 5, apple: !!(env && env.APPLE_KEY && env.APPLE_TEAM && env.APPLE_KID) }), { headers });
+      if (!t) return new Response(JSON.stringify({ ok: true, version: 6, apple: !!(env && env.APPLE_KEY && env.APPLE_TEAM && env.APPLE_KID) }), { headers });
       let tabs = [];
-      for (const p of [{ title: t, artist: a }, { title: a + ' ' + t }, { title: t }]) {
-        tabs = (await search(p)).filter(x => x.type === 'Chords');
+      const bare = t.replace(/[(][^)]*[)]/g, ' ').replace(/ +/g, ' ').trim() || t;
+      const tries = [{ title: t, artist: a }, { title: a + ' ' + t }, { title: t }];
+      if (bare !== t) tries.push({ title: a + ' ' + bare }, { title: bare });
+      for (const p of tries) {
+        tabs = (await search(p)).filter(x => x.type === 'Chords' && sameArtist(a, x.artist_name));
         if (tabs.length) break;
       }
-      const wanted = norm(a.split(',')[0]);
-      const score = x => (x.votes || 0) * Math.max(0.1, (x.rating || 0) - 3) * (wanted && norm(x.artist_name).includes(wanted) ? 1000 : 1);
+      const score = x => (x.votes || 0) * Math.max(0.1, (x.rating || 0) - 3);
       const best = tabs.sort((x, y) => score(y) - score(x))[0];
       return new Response(JSON.stringify({ url: best ? tabUrl(best) : null, id: best?.id, artist: best?.artist_name, title: best?.song_name }), { headers: cache });
     } catch (e) {
@@ -120,7 +129,7 @@ export default {
 `;
 
 const personalUrl = (artist: string, title: string) =>
-  getRelay() + '/?' + new URLSearchParams({ a: artist.split(',')[0].trim(), t: cleanTitle(title) });
+  getRelay() + '/?' + new URLSearchParams({ a: artist.trim(), t: cleanTitle(title) });
 
 /** Ask the personal relay. undefined = relay unusable (fall back to public relays). */
 async function askPersonal(artist: string, title: string): Promise<string | null | undefined> {

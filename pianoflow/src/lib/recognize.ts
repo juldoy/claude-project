@@ -5,7 +5,10 @@ export const UG_SEARCH = 'https://www.ultimate-guitar.com/search.php?search_type
 
 /** "Let It Be - Remastered 2009", "Song (feat. X)", "Song [Live]" → titre nu, pour la recherche UG. */
 export const cleanTitle = (title: string) =>
-  title.replace(/\s+-\s+.*$/, '').replace(/\s*[([](feat\.?|ft\.?|with|featuring)\b[^)\]]*[)\]]/gi, '').replace(/\s*\[[^\]]*\]/g, '').trim() || title;
+  title.replace(/\s+-\s+.*$/, '')
+    // Précisions de version que Shazam et Spotify ajoutent ; « (Tipsy) » ou « (Blue) » font partie du titre et restent.
+    .replace(/\s*\((?=[^)]*\b(?:remaster(?:ed|isé)?|live|en direct|acoustic|acoustique|unplugged|radio edit|edit|version|remix|mix|mono|stereo|deluxe|bonus track|sped up|slowed|from)\b)[^)]*\)/gi, '')
+    .replace(/\s*[([](feat\.?|ft\.?|with|featuring)\b[^)\]]*[)\]]/gi, '').replace(/\s*\[[^\]]*\]/g, '').trim() || title;
 
 export const ugSearchUrl = (artist: string, title: string) =>
   UG_SEARCH + encodeURIComponent(`${artist.split(',')[0].trim()} ${cleanTitle(title)}`.trim()).replace(/%20/g, '+');
