@@ -172,6 +172,8 @@ export function buildStadium() {
     G.add(ring);
     for (let x = hx - 59; x <= hx + 59; x += 2.4) box(0.08, 1.1, 0.08, 0x37474f, x, 0, 59.1, { shadow: false });
     box(118.2, 0.08, 0.1, 0x37474f, hx, 1.1, 59.1, { shadow: false });
+    /* garde-corps solide (Jul : on le traversait) ; h 1,5 > saut max (~1,24 m) : on ne l'enjambe pas */
+    colliders.push({ x0: hx - 59.1, x1: hx + 59.1, z0: 59.0, z1: 59.2, h: 1.5 });
     for (const x of [hx - 50, hx - 25, hx, hx + 25, hx + 50]) {
       const lm = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), emit(0xfff3c4));
       propPole(x, 57.8, 4.2, 0x263238, lm);
