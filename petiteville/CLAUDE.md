@@ -79,7 +79,9 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
   les 18 rotations du squelette de commande (bras, avant-bras, jambes : gestes et danses suivent seuls) et l'auto conduite
   (type + couleur, `makeCar`). Avatars = `person()` ordinaires (habillés par `updateNpcBodies`, `npcFarOk`), affichés
   0,2 s en retard (interpolation), seulement dans le même intérieur (`PV.inside`). Solides via `peerBlocked` (physics.js).
-  8 envois/s au plus, 1 toutes les 2 s immobile. `pv_mp` = nom, code, reconnexion auto si Safari recharge l'onglet.
+  8 envois/s au plus, 1 toutes les 2 s immobile. Joueurs fantômes (PR « fantômes ») : ping toutes les 5 s (réponse auto du
+  serveur), salle qui ferme les connexions muettes > 25 s (`sweep` + alarme), avatar caché après 10 s sans état, app en
+  arrière-plan = quitte la salle et revient au retour (`visibilitychange`). `pv_mp` = nom, code, reconnexion auto si Safari recharge l'onglet.
   Serveur : Cloudflare Worker `petiteville-multi` + Durable Object `Room` (SQLite, forfait gratuit, hibernation),
   `wss://petiteville-multi.doyon-julien.workers.dev/room/<CODE>`. Tester en local : `npx wrangler dev --port 8799` dans
   `server/` puis `?mp=ws://127.0.0.1:8799`. Pas encore partagés : bateaux, avions, manèges (l'avatar suit quand même la pose).

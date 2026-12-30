@@ -21,10 +21,13 @@ import { toast } from '../ui/hud.js';
 const SERVER = 'wss://petiteville-multi.doyon-julien.workers.dev';
 const SEND_MS = 125; /* 8 envois/s au plus (forfait gratuit : ~17 h de jeu à 4 par jour) */
 const BEAT_MS = 2000; /* immobile : un envoi toutes les 2 s */
+const STALE_MS = 10000; /* un joueur actif envoie au moins toutes les 2 s */
 const DELAY_MS = 200; /* les autres sont affichés avec 0,2 s de retard pour glisser entre deux messages */
 const CODE_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 /* état de la connexion */
 export const MP = {
+  pingI: 0,
+  paused: false,
   ws: null,
   code: '',
   id: '',
@@ -78,6 +81,9 @@ function open() {
   MP.ws = ws;
   ws.onopen = () => {
     MP.tries = 0;
+    clearInterval(MP.pingI);
+    /* signe de vie toutes les 5 s (réponse automatique du serveur, gratuite) : un joueur muet 25 s est retiré */
+    MP.pingI = setInterval(() => ws.readyState === 1 && ws.send('{"t":"ping"}'), 5000);
     MP.lookS = JSON.stringify(lookOut());
     ws.send(JSON.stringify({ t: 'hi', name: MP.name || 'Joueur', look: JSON.parse(MP.lookS) }));
   };
@@ -91,6 +97,7 @@ function open() {
     onMsg(o);
   };
   ws.onclose = () => {
+    clearInterval(MP.pingI);
     if (MP.ws !== ws) return;
     MP.ws = null;
     MP.id = '';
@@ -113,6 +120,8 @@ function lost() {
 }
 export function mpLeave(quiet) {
   MP.want = false;
+  MP.paused = false;
+  clearInterval(MP.pingI);
   const ws = MP.ws;
   MP.ws = null;
   MP.id = '';
@@ -327,6 +336,17 @@ const lerpA = (a, b, k) => {
 function showPeer(p, now) {
   const buf = p.buf;
   if (!buf.length) return;
+  /* plus rien reçu depuis 10 s (joueur parti sans prévenir) : on le cache au lieu de le laisser figé */
+  const stale = now - buf[buf.length - 1][0] > STALE_MS;
+  if (stale !== !!p.stale) {
+    p.stale = stale;
+    badge();
+  }
+  if (stale) {
+    p.g.visible = false;
+    if (p.car) p.car.visible = false;
+    return;
+  }
   const rt = now - DELAY_MS;
   while (buf.length > 2 && buf[1][0] <= rt) buf.shift();
   let A = buf[0][1],
@@ -391,21 +411,25 @@ export function updateMulti() {
 }
 
 /* ---------- interface ---------- */
+const live = () => [...PEERS.values()].filter(p => !p.stale).length;
 function badge() {
   const e = $('mpb');
   if (!e) return;
   const on = MP.want && MP.code;
   e.hidden = !on;
-  if (on) e.textContent = (MP.id ? '👥 ' : '⏳ ') + MP.code + ' · ' + (MP.id ? PEERS.size + 1 : '…');
+  if (on) e.textContent = (MP.id ? '👥 ' : '⏳ ') + MP.code + ' · ' + (MP.id ? live() + 1 : '…');
 }
 export function mpPanel() {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const on = MP.want && MP.code;
-  const who = [...PEERS.values()].map(p => esc(p.name)).join(', ');
+  const who = [...PEERS.values()]
+    .filter(p => !p.stale)
+    .map(p => esc(p.name))
+    .join(', ');
   panel(
     'Multijoueur',
     (on
-      ? `<p class="gres">Partie <b>${MP.code}</b> · ${MP.id ? PEERS.size + 1 + ' joueur(s)' : 'connexion…'}${who ? '<br>Avec : ' + who : ''}</p>` +
+      ? `<p class="gres">Partie <b>${MP.code}</b> · ${MP.id ? live() + 1 + ' joueur(s)' : 'connexion…'}${who ? '<br>Avec : ' + who : ''}</p>` +
         '<p class="gres">Donne ce code à tes amis (4 joueurs maximum).</p>' +
         '<button data-a="leave"><b>Quitter la partie</b></button>'
       : '<p class="gres">Jouez à 4 maximum : chacun garde ses passants, ses missions et son argent.</p>') +
@@ -450,4 +474,27 @@ export function init() {
     }
   } catch (e) {}
   if (!MP.name) MP.name = 'Joueur ' + Math.floor(10 + Math.random() * 90);
+  /* app en arrière-plan (iPhone verrouillé, autre app) : on quitte proprement la salle pour ne pas rester figé chez
+     les autres, et on revient tout seul au retour */
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (!MP.ws) return;
+      const ws = MP.ws;
+      MP.ws = null;
+      MP.id = '';
+      MP.paused = true;
+      clearInterval(MP.pingI);
+      try {
+        ws.close(1000);
+      } catch (e) {}
+      clearPeers();
+      badge();
+    } else if (MP.paused) {
+      MP.paused = false;
+      if (MP.want && !MP.ws) {
+        MP.tries = 0;
+        open();
+      }
+    }
+  });
 }
