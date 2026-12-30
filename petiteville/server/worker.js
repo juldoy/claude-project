@@ -23,6 +23,28 @@ export default {
 export class Room {
   constructor(state) {
     this.state = state;
+    /* « ping » des clients toutes les 5 s : réponse automatique sans réveiller la salle ; son heure sert à repérer les
+       joueurs partis sans dire au revoir (iPhone mis en veille, réseau coupé) */
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
+  }
+  /* ferme les connexions muettes depuis plus de 25 s : sinon leur avatar reste figé chez les autres et occupe une place */
+  sweep() {
+    const now = Date.now();
+    for (const w of this.peers()) {
+      const a = w.deserializeAttachment(),
+        ar = this.state.getWebSocketAutoResponseTimestamp(w);
+      const last = Math.max(a.seen || 0, ar ? ar.getTime() : 0);
+      if (now - last > 25000) {
+        this.bye(w);
+        try {
+          w.close(4001, 'timeout');
+        } catch (e) {}
+      }
+    }
+  }
+  async alarm() {
+    this.sweep();
+    if (this.peers().length) await this.state.storage.setAlarm(Date.now() + 15000);
   }
   peers() {
     return this.state.getWebSockets().filter(w => {
@@ -59,6 +81,7 @@ export class Room {
     }
     const a = ws.deserializeAttachment() || {};
     if (o.t === 'hi') {
+      this.sweep();
       if (!a.id) {
         if (this.peers().length >= MAX) {
           this.send(ws, { t: 'full' });
@@ -69,7 +92,9 @@ export class Room {
       }
       a.name = String(o.name || 'Joueur').slice(0, 16);
       a.look = o.look && typeof o.look === 'object' ? o.look : {};
+      a.seen = Date.now();
       ws.serializeAttachment(a);
+      if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now() + 15000);
       const peers = this.peers()
         .filter(w => w !== ws)
         .map(w => {
@@ -83,6 +108,7 @@ export class Room {
       /* dernier état gardé (1 fois sur 10) pour qu'un arrivant voie tout de suite où sont les autres */
       if ((a.n = (a.n || 0) + 1) % 10 === 1) {
         a.s = o;
+        a.seen = Date.now();
         ws.serializeAttachment(a);
       }
       this.others(ws, o);
