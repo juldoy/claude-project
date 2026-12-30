@@ -615,8 +615,8 @@ function crowdCar(c, dt) {
         c.hit = 0;
         c.x = g.position.x;
         c.z = g.position.z;
-        if (statueNear(c.x, c.z, 1.9)) c.z -= 2.5;
-        if (!c.chat) crowdTarget(c);
+        if ((c.near || statueNear)(c.x, c.z, 1.9)) c.z -= 2.5;
+        if (!c.chat) (c.pick || crowdTarget)(c);
       }
     }
     return true;
@@ -652,9 +652,12 @@ function crowdCar(c, dt) {
   }
   return false;
 }
-export function updateCrowd(dt) {
-  for (const c of STADE.crowd) {
-    const g = c.g;
+/* foule d'une place (par défaut celle du Stade de la Baie) ; c.near / c.pick = socles et destinations d'une autre place */
+export function updateCrowd(dt, list = STADE.crowd) {
+  for (const c of list) {
+    const g = c.g,
+      near = c.near || statueNear,
+      retarget = c.pick || crowdTarget;
     if (crowdCar(c, dt)) continue;
     if (c.chat) {
       g.position.set(c.x, 0, c.z);
@@ -672,7 +675,7 @@ export function updateCrowd(dt) {
       d = Math.hypot(dx, dz);
     if (d < 0.3) {
       c.wait = 1 + Math.random() * 4;
-      crowdTarget(c);
+      retarget(c);
       continue;
     }
     const st = Math.min(d, c.sp * dt),
@@ -684,24 +687,24 @@ export function updateCrowd(dt) {
       c.block = (c.block || 0) + dt;
       if (c.block > 2.5) {
         c.block = 0;
-        crowdTarget(c);
+        retarget(c);
       }
       continue;
     }
     /* contourne les socles des statues : glisse le long du côté au lieu de passer au travers */
     let ux = dx / d,
       uz = dz / d;
-    const sn = statueNear(c.x + ux * st * 4, c.z + uz * st * 4, 1.85);
+    const sn = near(c.x + ux * st * 4, c.z + uz * st * 4, 1.85);
     if (sn) {
       const px = c.x - sn[0],
         pz = c.z - sn[1];
       if (Math.abs(px) > Math.abs(pz)) [ux, uz] = [0, Math.sign(dz) || 1];
       else [ux, uz] = [Math.sign(dx) || 1, 0];
-      if (statueNear(c.x + ux * st * 4, c.z + uz * st * 4, 1.85)) {
+      if (near(c.x + ux * st * 4, c.z + uz * st * 4, 1.85)) {
         /* coin : on recule et on choisit une autre destination */
         ux = Math.sign(px) || 1;
         uz = Math.sign(pz) || 1;
-        crowdTarget(c);
+        retarget(c);
       }
     }
     /* ne marche jamais sur le joueur (même de côté) */

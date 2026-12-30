@@ -20,6 +20,7 @@ export const PERF_VIEWS = {
   plage: [-26, 52, 690, 680], // (549, 546 k)
   aréna: [252, -100, 285, 640], // (225, 513 k)
   stade: [250, -20, 365, 710], // (290, 566 k)
+  football: [318, -45, 620, 1065], // (493, 851 k) Stade Boréal, devant la porte A
 }; // [x, z, budget dessins, budget triangles (k)]
 export const PERF_BUDGET = {
   shaders: 130, // (108 : 58 + 50 variantes « écran filmé » précompilées, 28 déc. 2026) une nouvelle lampe permanente ou un matériau exotique en ajoute

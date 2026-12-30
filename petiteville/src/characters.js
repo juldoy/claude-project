@@ -791,6 +791,46 @@ export function person(shirt, pants, skin = 0xe8bf9c, hair = 0x3b2a1a, fem = fal
         at(cyl(0.165, 0.165, 0.012, 24), hd(0, 0.075, -0.005), 1, 1, 1, hc, 'hat'),
         at(cyl(0.107, 0.107, 0.035), hd(0, 0.1, -0.005), 1, 1, 1.05, 0xc62828, 'band'),
       );
+    if (ht === 'helmet')
+      /* casque de football : coque arrondie qui descend sur les oreilles + grille devant le visage */
+      body.push(
+        at(
+          gc('helm', () => new THREE.SphereGeometry(0.152, 16, 10, 0, PI * 2, 0, PI * 0.64)),
+          hd(0, 0.012, -0.012),
+          1,
+          1.02,
+          1.08,
+          hc,
+          'hat',
+        ),
+        at(
+          gc('hmask', () => new THREE.BoxGeometry(0.17, 0.014, 0.016)),
+          hd(0, -0.03, 0.152),
+          1,
+          1,
+          1,
+          0xb0b0b0,
+          'band',
+        ),
+        at(
+          gc('hmask', () => null),
+          hd(0, -0.075, 0.142),
+          0.9,
+          1,
+          1,
+          0xb0b0b0,
+          'band',
+        ),
+        at(
+          gc('hmaskv', () => new THREE.BoxGeometry(0.014, 0.07, 0.016)),
+          hd(0, -0.052, 0.152),
+          1,
+          1,
+          1,
+          0xb0b0b0,
+          'band',
+        ),
+      );
   }
   if (shades)
     body.push(

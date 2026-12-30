@@ -145,7 +145,19 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     Match : 2 équipes tirées au hasard parmi `TEAMS` (12) à chaque partie (`pickTeams` : jamais une équipe de la partie
     précédente ni un duel récent, historique `localStorage.pv_bsb_hist`), joueurs recréés (noms, numéros, stats au hasard) ;
     la 1re partie de la session commence déjà en cours (manche et pointage au hasard).
-  - Aréna Petiteville (`places/arena.js`, `ARENA`) : amphithéâtre rond au nord du stade (centre x=252, z=-124),
+  - Stade Boréal, football (`places/football.js` = stade, `places/footballGame.js` = match, `FOOT`, `FB`) : à l'est du Stade
+    de la Baie, au bout de la place publique (esplanade x 292..326 ; stade x≈322-422, z≈-126..36 ; mur est repoussé à x=440).
+    Repère local (u le long du terrain vers le sud, v vers l'ouest) → monde avec `F2W`. Estrades = « rectangle arrondi » à 6-7 m
+    des lignes : tout se place avec `rrAt(s, d)` (s le long du devant des estrades, d = recul), surfaces par `rrSweep`/`capGeo`,
+    collisions par `colStrip`. 4 portes (A ouest face à la place, B, C, D) = vrais passages. Places : `sitFoot(s, rangée, back)`,
+    pose `extra:'nfl'` + `pose.cam/joy/btn` + `CAMFN` (vues : estrades, télé, tableau, jumbotron), vendeurs, casse-croûte,
+    billet VIP, foule de l'esplanade (`updateCrowd(dt, FOOT.crowd)` de stadium.js, `c.near`/`c.pick`), collisions des gens
+    (`footPeopleAt`, loop.js). Match : 12 équipes fictives (`NFL_TEAMS`, historique `pv_nfl_hist`), 11 joueurs par équipe des
+    deux côtés du ballon, jeux scénarisés (`fAt`) : course, passe (sac, incomplète, interception), dégagement, placement,
+    transformation, botté d'envoi ; 1re partie déjà en cours. Match en pause quand on est loin (> 240 m ou dedans).
+    Perf : vus de loin (> 118 m), joueurs/vendeurs/spectateurs cachés ; joueurs habillés de loin (`npcFarOk`) seulement
+    à moins de 105 m ; foule de l'esplanade affichée à moins de ~65 m ; jumbotron filmé seulement à moins de 110 m.
+    : amphithéâtre rond au nord du stade (centre x=252, z=-124),
     porte au sud. Concerts : 8 artistes (`ARTISTS` : chanteuses, chanteurs, groupes), 3 chansons chacun, ordre au hasard
     par session (`ARENA.order`, dernier vu dans `localStorage.pv_arena_last`), `setArtist` recrée le chanteur (+ bassiste
     et guitariste pour un groupe, danseurs pour un solo) ; musique programmée sur l'horloge audio (tonalité, timbre, accords par artiste),
@@ -280,7 +292,7 @@ Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pix
 ### Garde-fous automatiques et leçons (iPad 9, 26 déc. 2026)
 
 - **Budgets du smoke** (`PERF_VIEWS`, `PERF_BUDGET`, `GEO_BUDGET_MB` dans `tests/harness.mjs`) : dessins et triangles en vue
-  du joueur à 5 lieux (centre-ville, zoo, plage, aréna, stade), shaders compilés, lampes permanentes (0), géométries et
+  du joueur à 6 lieux (centre-ville, zoo, plage, aréna, stade, football), shaders compilés, lampes permanentes (0), géométries et
   textures gardées au GPU après la tournée, Mo de géométries. La CI échoue si un budget est dépassé. Ne relever un budget
   que pour un ajout voulu (le dire dans la PR) ; après un allègement, le baisser. `--grep` saute les vues (la CI les fait).
   Nouveau gros lieu : ajouter sa vue à `PERF_VIEWS` (mesure + ~25 %).
