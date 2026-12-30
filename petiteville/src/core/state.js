@@ -8,6 +8,8 @@ export const PV = {
   // places/city
   car: undefined, // initialisé dans places/city.js
   shake: 0,
+  bumpT: 0, // physics.js : moment du dernier choc de l'auto conduite (essai routier de Cassy Auto)
+  bumpSp: 0, // physics.js : vitesse de ce choc
   player: undefined, // initialisé dans places/city.js
   // places/beach
   roof: false,
