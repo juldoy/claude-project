@@ -39,13 +39,12 @@ export function buildParadise(sandT, still) {
   const cols = [0x26c6da, 0xff7043, 0xffca28, 0xec407a, 0x66bb6a, 0x42a5f5, 0xab47bc, 0xef5350, 0x8d6e63],
     hairs = [0x2a1a10, 0x111111, 0x8a5a2b, 0xc9a55a, 0x5a3a1a, 0xe0c27a, 0x7a3b1a];
   let ci = 0;
-  /* adultes en maillot de bain */
+  /* adultes en maillot de bain : toutes les femmes en bikini (demande de Jul, 2026-12-30) */
   const P = fem => {
     const i = ci++;
     return person(cols[i % 9], cols[(i + 5) % 9], SKINS[(i * 3) % 5], hairs[i % 7], fem, {
       swim: true,
-      bikini: false,
-      topless: !!fem,
+      bikini: !!fem,
       build: fem ? 'fit' : 'muscle',
       shape: fem ? 'curvy' : 'toned',
     });
