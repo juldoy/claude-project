@@ -33,6 +33,7 @@ import { enter, exitTo, setIndoor } from './places/doors.js';
 import { PARK, RIDE, updatePark, updateRide } from './places/fantasia.js';
 import { QUEUES, updateFantasia2 } from './places/fantasia2.js';
 import { updateFantasia3 } from './places/fantasia3.js';
+import { updateToutouGames } from './places/toutouGames.js';
 import { animalCar, updateCorn } from './places/farm.js';
 import { updateUsine } from './places/industrie.js';
 import { PIS, bpThrow, updateBeach, updatePartyIsland } from './places/islands.js';
@@ -392,6 +393,7 @@ export function update(dt) {
   updatePark(dt);
   updateFantasia2(dt);
   updateFantasia3(dt);
+  updateToutouGames(dt);
   updateAquapark(dt);
   updateAirport();
   updateQuarry(dt);
