@@ -196,13 +196,19 @@ export function buildCasinoInside(i) {
     [5.5, -4.5],
     [5.5, 3],
   ]) {
-    const tb = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.85, 28, 1, false, PI / 2, PI), M(0x5d2e0f, 0.5));
+    /* demi-disque côté +z (joueurs, spot), côté plat au croupier : la collision suit la table (avant : dessin du côté -z) */
+    const tb = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.85, 28, 1, false, -PI / 2, PI), M(0x5d2e0f, 0.5));
     tb.position.set(ox + bx2, 0.425, oz + bz);
     scene.add(tb);
-    const fl = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.03, 28, 1, false, PI / 2, PI), M(0x0b6623, 0.9));
+    const fl = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.03, 28, 1, false, -PI / 2, PI), M(0x0b6623, 0.9));
     fl.position.set(ox + bx2, 0.86, oz + bz);
     scene.add(fl);
-    colliders.push({ x0: ox + bx2 - 1.6, x1: ox + bx2 + 1.6, z0: oz + bz - 0.1, z1: oz + bz + 1.6 });
+    for (const [hw, dz] of [
+      [1.6, 0.75],
+      [1.35, 1.2],
+      [0.85, 1.6],
+    ])
+      colliders.push({ x0: ox + bx2 - hw, x1: ox + bx2 + hw, z0: oz + bz - 0.05, z1: oz + bz + dz });
     const dl = person(0xf4f4f4, 0x15151a, SKINS[0], 0x5a3a1a, bz > 0, { uniform: 'waiter' });
     dl.position.set(ox + bx2, 0, oz + bz - 0.6);
     spot(bx2, bz + 2.4, 'Blackjack', () => openBlackjack(), 1.2);
