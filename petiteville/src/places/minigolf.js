@@ -146,7 +146,7 @@ export function buildPuttHoles(holes, y = 0) {
       g.position.set(cx, y, cz - 0.25);
       scene.add(g);
       box(2.6, 1.6, 0.5, 0xfff8e1, 0, 0.03, 0, { parent: g });
-      box(0.7, 0.5, 0.52, 0x111111, 0, 0.03, 0, { parent: g });
+      box(1.1, 0.5, 0.52, 0x111111, 0, 0.03, 0, { parent: g });
       const rf = new THREE.Mesh(new THREE.ConeGeometry(1.4, 1, 4), M(0x8d3b2b, 0.7));
       rf.rotation.y = PI / 4;
       rf.position.y = 2.1;
@@ -165,7 +165,7 @@ export function buildPuttHoles(holes, y = 0) {
       H.millG = bl;
       /* moulin solide (à pied et en véhicule) */
       if (!y) colliders.push({ x0: cx - 1.3, x1: cx + 1.3, z0: cz - 0.5, z1: cz });
-      H.gate = [-0.35, 0.35, 0.35, 0.35, 0.08];
+      H.gate = [-0.55, 0.4, 0.55, 0.4, 0.08];
     }
     if (H.mover) {
       golf.moverM = box(0.9, 0.25, 0.3, 0xff7043, cx, y + 0.03, cz);
@@ -204,7 +204,7 @@ export function startGolf(C) {
   golf.putter.position.set(0, -0.6, 0.05);
   golf.putter.rotation.x = 0.5;
   golfHole(0);
-  $('gbar').hidden = false;
+  $('gbar').hidden = $('gscb').hidden = false;
   toast('Vise avec le joystick, frappe avec le bouton orange!');
 }
 export function golfHole(h) {
@@ -220,7 +220,7 @@ export function golfHole(h) {
 }
 export function endGolf(final) {
   golf.on = false;
-  $('gbar').hidden = true;
+  $('gbar').hidden = $('gscb').hidden = $('gcard').hidden = true;
   golf.bm.visible = golf.arrow.visible = false;
   if (golf.putter.parent) golf.putter.parent.remove(golf.putter);
   const { arms } = PV.player.userData;
@@ -259,11 +259,43 @@ export function endGolf(final) {
     PV.menuPos = [PV.player.position.x, PV.player.position.z];
   }
 }
+/* pointage en cours (total des trous finis, écart à la normale) */
+export function golfTotal() {
+  const HS = golf.C.holes;
+  let tot = 0,
+    par = 0;
+  golf.sc.forEach((v, k) => {
+    if (v == null) return;
+    tot += v;
+    par += HS[k].par;
+  });
+  return { tot, d: tot - par };
+}
+const ecart = d => (d === 0 ? 'E' : d > 0 ? '+' + d : String(d));
+/* petite carte de pointage (coin droit, ne cache pas le jeu) */
+export function golfCard() {
+  const c = $('gcard');
+  if (!golf.on || c.hidden) return;
+  const HS = golf.C.holes,
+    { tot, d } = golfTotal();
+  const row = (t, f) =>
+    `<tr><th>${t}</th>` +
+    HS.map((H, k) => `<td${k === golf.h && golf.sc[k] == null ? ' class="cur"' : ''}>${f(H, k)}</td>`).join('') +
+    '</tr>';
+  c.innerHTML =
+    '<table>' +
+    row('Trou', (H, k) => k + 1) +
+    row('Par', H => H.par) +
+    row('Coups', (H, k) => (golf.sc[k] != null ? golf.sc[k] : k === golf.h ? golf.st : '–')) +
+    `</table><div class="tot">Total : ${tot} (${ecart(d)})</div>`;
+}
 export function golfShoot() {
   if (!golf.on || golf.mov || golf.sunk) return;
   const pw = 0.5 - 0.5 * Math.cos(PV.t * 2.6);
-  golf.ball.vx = Math.sin(golf.aim) * pw * 7.5;
-  golf.ball.vz = Math.cos(golf.aim) * pw * 7.5;
+  /* plus de force au maximum (≈ 11 au lieu de 7,5), petits coups inchangés */
+  const v = pw * 7.5 + pw * pw * 3.5;
+  golf.ball.vx = Math.sin(golf.aim) * v;
+  golf.ball.vz = Math.cos(golf.aim) * v;
   golf.mov = true;
   golf.st++;
   golf.swing = PV.t;
@@ -408,6 +440,10 @@ export function nextHole() {
 }
 
 export function init() {
+  $('gscb').addEventListener('click', () => {
+    $('gcard').hidden = !$('gcard').hidden;
+    golfCard();
+  });
   HOLES = [
     { c: [-36, -34], par: 2, poly: rectP(-1.2, -4, 1.2, 4), tee: [0, 3.2], cup: [0, -3.1] },
     {
@@ -443,8 +479,8 @@ export function init() {
       tee: [0, 3.7],
       cup: [0, -3.6],
       segs: [
-        [-1.3, 0, -0.35, 0, 0.3],
-        [0.35, 0, 1.3, 0, 0.3],
+        [-1.3, 0, -0.55, 0, 0.15],
+        [0.55, 0, 1.3, 0, 0.15],
       ],
       mill: true,
     },
@@ -507,6 +543,15 @@ export function init() {
       ],
       tee: [-1.9, 3.8],
       cup: [1.9, 3.8],
+      /* plus difficile : plots dans le virage et muret devant le trou (entrée étroite par la droite) */
+      segs: [[0.8, 2.7, 2.35, 2.7, 0.08]],
+      bump: [
+        [0, -3.3, 0.3],
+        [-1.9, -0.6, 0.22],
+        [1.9, -0.9, 0.22],
+        [-1.2, -3.6, 0.2],
+        [1.2, -3.6, 0.2],
+      ],
     },
   ];
   golf = {

@@ -19,7 +19,7 @@ const G = 9.81,
 /* points de contrôle du parcours (x, y, z) dans le repère local */
 export function coasterRaw(LC) {
   const raw = [
-    [-26, 1.2, 18],
+    [-25, 1.2, 18],
     [-10, 1.2, 18],
     [2, 3, 18],
     [10, 12, 18],
@@ -34,28 +34,29 @@ export function coasterRaw(LC) {
     raw.push([LC.x + (2.5 * ph) / (2 * PI), LC.cy - LC.R * Math.cos(ph), LC.cz - LC.R * Math.sin(ph)]);
   }
   raw.push(
-    [36.8, 1.8, -8.5],
-    [39, 6, -15],
-    [35, 12.5, -20.5],
-    [27, 15, -22],
-    [19, 3, -21.5],
-    [14, 2, -21.2],
-    [9, 8.2, -21],
-    [4, 2.4, -20.6],
-    [-1, 6.8, -19.8],
-    [-7, 3.2, -18],
-    [-14, 6.2, -14.5],
+    [36.6, 1.8, -8.5],
+    [36.1, 5, -13.5],
+    [34.2, 9.5, -18],
+    [30.6, 13.5, -21],
+    [26, 15, -22],
+    [19, 3, -22],
+    [14, 2, -22],
+    [9, 8.2, -22],
+    [4, 2.4, -22],
+    [-1, 6.8, -21.6],
+    [-9, 5.5, -19.8],
+    [-16, 6.6, -16.8],
   );
-  /* hélice : 1 tour ¼ en descendant, centre (-22, -3), rayon 9 */
+  /* hélice : 1 tour 1/6 en descendant, centre (-22, -3), rayon 9 ; entrée dans le sens du virage d'approche */
   const hx = -22,
     hz = -3,
     hr = 9,
     n = 10;
   for (let k = 0; k <= n; k++) {
-    const a = -PI / 2 - (k / n) * (PI * 2.5);
+    const a = (-2 * PI) / 3 - (k / n) * ((PI * 7) / 3);
     raw.push([hx + hr * Math.cos(a), 7.2 - (k / n) * 5.7, hz + hr * Math.sin(a)]);
   }
-  raw.push([-31, 1.2, 4], [-31, 1.2, 11]);
+  raw.push([-31, 1.2, 4], [-31, 1.2, 11], [-29.6, 1.2, 16.2]);
   return raw;
 }
 
@@ -100,28 +101,65 @@ export function coasterTrack(O, LC) {
     d += top ? ds : 0;
     V.push(Math.sqrt(Math.max(9, 16 + 2 * G * (TOP - P[i].y) - LOSS * d)));
   }
-  /* « haut » de la voie : retourné dans le loop, incliné dans les virages selon la vitesse */
-  const kv = new THREE.Vector3(),
-    hd = new THREE.Vector3();
-  for (let i = 0; i < N; i++) {
+  /* « haut » de la voie : retourné dans le loop ; ailleurs, roulis (angle scalaire) calculé selon la vitesse et le
+     taux de virage, puis lissé sur ~8 m : jamais de bascule gauche-droite (les « zigzags » d'avant) */
+  const inLoop = i => {
     const [lx, ly, lz] = loc(i);
-    const up = new THREE.Vector3(0, 1, 0);
-    if (lx > 33 && lx < 37.5 && ly > 2.4 && Math.hypot(ly - LC.cy, lz - LC.cz) < LC.R + 1.5) {
-      up.set(0, LC.cy - ly, LC.cz - lz).normalize();
-    } else if (!zone(i)) {
-      /* courbure horizontale → accélération latérale v²κ ; le rider ressent g + a */
-      kv.subVectors(Tn[(i + 3) % N], Tn[(i - 3 + N) % N]).divideScalar(6 * ds);
-      kv.y = 0;
-      hd.set(Tn[i].x, 0, Tn[i].z).normalize();
-      kv.addScaledVector(hd, -kv.dot(hd));
-      const a = V[i] * V[i],
-        lat = kv.multiplyScalar(Math.min(a, 400));
-      if (lat.length() > G * 2.7) lat.setLength(G * 2.7);
-      up.set(lat.x, G, lat.z).normalize();
-    }
-    U.push(up);
+    return lx > 33 && lx < 37.5 && ly > 2.4 && Math.hypot(ly - LC.cy, lz - LC.cz) < LC.R + 1.5;
+  };
+  const head = [],
+    hf = [];
+  for (let i = 0; i < N; i++) {
+    const t = Tn[i];
+    hf.push(Math.hypot(t.x, t.z));
+    let h = Math.atan2(t.x, t.z);
+    if (i && hf[i] > 0.3 && hf[i - 1] > 0.3) {
+      while (h - head[i - 1] > PI) h -= 2 * PI;
+      while (h - head[i - 1] < -PI) h += 2 * PI;
+    } else if (i) h = head[i - 1];
+    head.push(h);
   }
-  for (let pass = 0; pass < 10; pass++) {
+  let roll = [];
+  for (let i = 0; i < N; i++) {
+    if (zone(i) || inLoop(i) || hf[i] < 0.3) {
+      roll.push(0);
+      continue;
+    }
+    const i0 = Math.max(0, i - 4),
+      i1 = Math.min(N - 1, i + 4),
+      dpsi = (head[i1] - head[i0]) / ((i1 - i0) * ds),
+      lat = V[i] * V[i] * hf[i] * dpsi;
+    roll.push(Math.max(-1.15, Math.min(1.15, Math.atan2(lat, G))));
+  }
+  const W = 14;
+  for (let pass = 0; pass < 3; pass++) {
+    const nr = [];
+    for (let i = 0; i < N; i++) {
+      if (inLoop(i)) {
+        nr.push(0);
+        continue;
+      }
+      let sum = 0;
+      for (let k = -W; k <= W; k++) sum += roll[(i + k + N) % N];
+      nr.push(sum / (2 * W + 1));
+    }
+    roll = nr;
+  }
+  const vert = new THREE.Vector3(),
+    rq = new THREE.Quaternion();
+  for (let i = 0; i < N; i++) {
+    const [, ly, lz] = loc(i);
+    if (inLoop(i)) {
+      U.push(new THREE.Vector3(0, LC.cy - ly, LC.cz - lz).normalize());
+      continue;
+    }
+    vert.set(0, 1, 0).addScaledVector(Tn[i], -Tn[i].y).normalize();
+    /* roulis positif = penche vers l'intérieur d'un virage à gauche */
+    rq.setFromAxisAngle(Tn[i], -roll[i]);
+    U.push(vert.clone().applyQuaternion(rq));
+  }
+  /* raccord doux à l'entrée et à la sortie du loop */
+  for (let pass = 0; pass < 6; pass++) {
     const nu = U.map((u, i) =>
       u
         .clone()
@@ -262,6 +300,67 @@ export function buildCoaster() {
     cars.forEach((c, k) => C.at(C.s - k * 2.3, c.g.position, c.g.quaternion));
   };
   C.place();
+  /* chaîne de traction de la montée : maillons qui avancent à la vitesse du train (4 m/s), roues dentées en bas et en haut */
+  {
+    let i0 = -1,
+      i1 = -1;
+    for (let i = 0; i < N; i++)
+      if (zone(i) === 'lift') {
+        if (i0 < 0) i0 = i;
+        i1 = i;
+      }
+    const sA = (i0 / N) * L,
+      sB = (i1 / N) * L,
+      STEP = 0.3,
+      n = Math.floor((sB - sA) / STEP),
+      mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.17, 0.07, 0.3), M(0xffffff, 0.4, 0.6), n);
+    /* maillons gris acier, un sur six jaune : on voit la chaîne avancer même sur un petit écran */
+    const cA = new THREE.Color(0x9eaab2),
+      cB = new THREE.Color(0xffc107);
+    for (let k = 0; k < n; k++) mesh.setColorAt(k, k % 6 ? cA : cB);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    /* goulotte sombre sous la chaîne */
+    const tr = [];
+    for (let i = i0; i <= i1; i += 4) tr.push(P[i].clone().addScaledVector(U[i], -0.1));
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tr), 160, 0.13, 6), M(0x212121, 0.7)));
+    const gears = [sA, sB].map(sg => {
+      const g = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 10), M(0x546e7a, 0.4, 0.7));
+      const holder = new THREE.Group();
+      C.at(sg, holder.position, holder.quaternion);
+      holder.position.addScaledVector(U[Math.floor((sg / L) * N) % N], -0.3);
+      g.rotation.z = PI / 2;
+      holder.add(g);
+      scene.add(holder);
+      return g;
+    });
+    C.chain = {
+      mesh,
+      sA,
+      STEP,
+      n,
+      gears,
+      q: new THREE.Quaternion(),
+      q90: new THREE.Quaternion(),
+      p: new THREE.Vector3(),
+    };
+    C.chain.q90.setFromAxisAngle(new THREE.Vector3(0, 0, 1), PI / 2);
+  }
+  C.moveChain = () => {
+    const K = C.chain,
+      off = (PV.t * 4) % (K.STEP * 2);
+    for (let k = 0; k < K.n; k++) {
+      const s = K.sA + k * K.STEP + off,
+        i = C.at(s, K.p, K.q);
+      K.p.addScaledVector(U[i], 0.02);
+      if (k % 2) K.q.multiply(K.q90);
+      mt.compose(K.p, K.q, one);
+      K.mesh.setMatrixAt(k, mt);
+    }
+    K.mesh.instanceMatrix.needsUpdate = true;
+    K.gears.forEach(g => (g.rotation.x = -(PV.t * 4) / 0.32));
+  };
+  C.moveChain();
   /* caméra du passager (1re voiture) : à la hauteur des yeux, regarde la voie devant, penche avec le train */
   const camP = new THREE.Vector3(),
     camL = new THREE.Vector3(),
@@ -338,6 +437,7 @@ export function updateCoaster(dt, near) {
     }
   }
   C.place();
+  C.moveChain();
   if (on) {
     const A = PV.player.userData.arms;
     A[0].rotation.x = -2.8;

@@ -16,6 +16,7 @@ import { buildFantasia } from './fantasia.js';
 import { buildSimulator } from './simu4d.js';
 import { buildFantasia2 } from './fantasia2.js';
 import { buildFantasia3 } from './fantasia3.js';
+import { buildToutouGames } from './toutouGames.js';
 import { buildHotelFloors } from './hotel.js';
 import { buildHospital } from './hospital.js';
 import { buildIndusInteriors, buildIndustrie } from './industrie.js';
@@ -658,6 +659,7 @@ export function buildPlaces() {
   buildQuarry();
   buildHospital();
   buildFantasia3();
+  buildToutouGames();
   buildCassy();
   buildDelorean();
   for (const k in insideAnims) {

@@ -342,7 +342,7 @@ body:has(#bpm[style*='block']) #toast {
 #gbar {
   position: fixed;
   right: 20px;
-  bottom: 330px;
+  bottom: min(330px, 62vh);
   width: 170px;
   height: 16px;
   border-radius: 8px;
@@ -353,6 +353,62 @@ body:has(#bpm[style*='block']) #toast {
 }
 #gbar[hidden] {
   display: none;
+}
+/* mini-putt : bouton du pointage et carte compacte en haut à gauche (le jeu reste visible) */
+#gscb {
+  position: fixed;
+  left: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 100px);
+  z-index: 4;
+  font:
+    700 14px system-ui,
+    sans-serif;
+  color: #fff;
+  background: rgba(27, 94, 32, 0.85);
+  border: 2px solid #fff;
+  border-radius: 10px;
+  padding: 5px 10px;
+}
+#gcard {
+  position: fixed;
+  left: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 140px);
+  z-index: 4;
+  max-width: 60vw;
+  font:
+    600 12px system-ui,
+    sans-serif;
+  color: #fff;
+  background: rgba(16, 34, 58, 0.78);
+  border: 2px solid #fff;
+  border-radius: 10px;
+  padding: 6px 8px;
+  pointer-events: none;
+}
+#gscb[hidden],
+#gcard[hidden] {
+  display: none;
+}
+#gcard table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+}
+#gcard td,
+#gcard th {
+  padding: 1px 4px;
+  min-width: 14px;
+}
+#gcard td.cur {
+  background: rgba(253, 216, 53, 0.35);
+}
+#gcard th {
+  color: #a5d6a7;
+}
+#gcard .tot {
+  margin-top: 4px;
+  text-align: center;
+  font-weight: 800;
 }
 #gfill {
   height: 100%;
