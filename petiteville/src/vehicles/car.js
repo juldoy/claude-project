@@ -276,6 +276,19 @@ export function makeCar(color, type = 'berline') {
 export function init() {
   CARS.moto = { n: 'Moto', max: 32, acc: 18, L: 2.1, W: 0.6, wr: 0.33, wz: 0.72, tw: 0.08, bike: true };
   CARS.velo = { n: 'Vélo', max: 10, acc: 6, L: 1.8, W: 0.5, wr: 0.34, wz: 0.55, tw: 0.025, bike: true };
+  /* ferme : cheval sellé (monté comme une moto : pas de moteur, sabots, galop) */
+  CARS.cheval = {
+    n: 'Cheval',
+    out: 'Descendre du cheval',
+    max: 11,
+    acc: 6,
+    L: 2.2,
+    W: 0.7,
+    wr: 0.34,
+    wz: 0.6,
+    tw: 0.05,
+    bike: true,
+  };
   CARS.scooter = { n: 'Scooter', max: 16, acc: 9, L: 1.8, W: 0.6, wr: 0.2, wz: 0.62, tw: 0.07, bike: true };
   CARS.camion = {
     n: 'Camion',
@@ -503,6 +516,35 @@ export function init() {
     ],
     deco: decoMixer,
   };
+  /* ferme : moissonneuse-batteuse (coupe et rabatteur à l'avant, réservoir à grain, vis de déchargement) */
+  CARS.moissonneuse = {
+    n: 'Moissonneuse-batteuse',
+    out: 'Descendre de la moissonneuse',
+    cam: { d: 13, h: 8, a: 6, ly: 1.5 },
+    max: 7,
+    acc: 3.5,
+    L: 7,
+    W: 3,
+    wr: 0.85,
+    wz: 1.9,
+    rad: 1.6,
+    mass: 2.6,
+    top: [
+      [2.4, 0.8],
+      [2.45, 2.6],
+      [1.0, 2.9],
+      [-3.0, 2.9],
+      [-3.4, 2.2],
+      [-3.45, 0.8],
+    ],
+    cab: [
+      [2.45, 2.85],
+      [2.55, 4.2],
+      [1.0, 4.25],
+      [0.95, 2.85],
+    ],
+    deco: decoCombine,
+  };
   /* hôpital : ambulance (cabine basse + caisson carré, gyrophares, sirène) */
   CARS.ambulance = {
     n: 'Ambulance',
@@ -648,6 +690,56 @@ function decoBus(g, S, bodyMat, bx) {
   sign.position.set(0, 2.65, S.L / 2 + 0.06);
   bx(S.W + 0.04, 0.16, 0.24, M(0x222222, 0.6), 0, 0.66, S.L / 2);
   bx(S.W + 0.04, 0.16, 0.24, M(0x222222, 0.6), 0, 0.66, -S.L / 2);
+}
+/* moissonneuse : coupe large à l'avant avec rabatteur qui tourne (« reel »), réservoir et grain (« grain »), vis */
+function decoCombine(g, S, bodyMat, bx) {
+  const dk = M(0x263238, 0.6),
+    steel = M(0x9e9e9e, 0.4, 0.7),
+    yel = M(0xf9a825, 0.5);
+  /* coupe */
+  bx(4.4, 0.5, 1.3, bodyMat, 0, 0.55, 3.75);
+  bx(4.4, 0.08, 1.0, steel, 0, 0.32, 4.3);
+  for (let k = 0; k < 15; k++) bx(0.06, 0.06, 0.35, steel, -2.1 + k * 0.3, 0.3, 4.9);
+  for (const sx of [-2.2, 2.2]) bx(0.08, 0.9, 1.4, bodyMat, sx, 0.75, 3.8);
+  bx(1.2, 0.9, 1.2, dk, 0, 1.0, 2.9);
+  for (const sx of [-1.9, 1.9]) bx(0.1, 0.1, 1.3, dk, sx, 1.55, 3.8).rotation.x = -0.5;
+  const reel = new THREE.Group();
+  reel.name = 'reel';
+  reel.position.set(0, 1.45, 4.35);
+  g.add(reel);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * PI * 2,
+      bar = new THREE.Mesh(
+        gc('cb_bar', () => new THREE.BoxGeometry(4.1, 0.07, 0.07)),
+        yel,
+      );
+    bar.position.set(0, Math.sin(a) * 0.5, Math.cos(a) * 0.5);
+    reel.add(bar);
+  }
+  const ax = new THREE.Mesh(
+    gc('cb_ax', () => new THREE.CylinderGeometry(0.06, 0.06, 4.2, 8).rotateZ(PI / 2)),
+    dk,
+  );
+  reel.add(ax);
+  /* réservoir à grain (ouvert sur le dessus) avec le grain qui monte */
+  bx(2.4, 0.1, 2.6, bodyMat, 0, 2.95, -1.2);
+  for (const sx of [-1.2, 1.2]) bx(0.08, 0.9, 2.6, bodyMat, sx, 3.4, -1.2);
+  for (const sz of [-2.5, 0.1]) bx(2.4, 0.9, 0.08, bodyMat, 0, 3.4, sz);
+  const grain = new THREE.Mesh(
+    gc('cb_grain', () => new THREE.BoxGeometry(2.3, 0.8, 2.5).translate(0, 0.4, 0)),
+    M(0xe0b84a, 0.95),
+  );
+  grain.name = 'grain';
+  grain.position.set(0, 3.0, -1.2);
+  grain.visible = false;
+  g.add(grain);
+  /* vis de déchargement repliée le long du côté gauche, échelle, échappement, toit de cabine */
+  const au = bx(0.3, 0.3, 4.2, yel, S.W / 2 + 0.2, 3.1, -0.6);
+  au.rotation.x = 0.08;
+  for (let k = 0; k < 6; k++) bx(0.5, 0.04, 0.04, dk, -S.W / 2 - 0.1, 0.6 + k * 0.4, 1.4);
+  bx(0.14, 1.1, 0.14, dk, -0.9, 3.4, -2.9);
+  bx(1.8, 0.1, 1.8, M(0xf5f5f5, 0.5), 0, 4.32, 1.75);
+  bx(0.9, 0.35, 0.05, M(0xf5f5f5, 0.5), 0, 2.2, -3.47);
 }
 /* chargeuse : bras articulés (groupe « arm », pivot devant la cabine) et godet (« bucket ») avec son chargement (« load ») */
 function decoLoader(g, S, bodyMat, bx) {

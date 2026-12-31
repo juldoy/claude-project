@@ -121,7 +121,7 @@ export function buildMall() {
     [
       [104, 50],
       [118, 52],
-      [134, 49],
+      [134, 53],
       [160, 52],
     ].forEach(([x, z], k) => {
       const pole = box(0.08, 2.5, 0.08, 0xeeeeee, x, 0, z, { shadow: false });
@@ -146,10 +146,11 @@ export function buildMall() {
         mode: 'walk',
         beach: true,
         alongX: true,
-        fix: 47 + (k % 3) * 3.5,
-        c: 128,
-        lim: 44,
-        p: 90 + k * 14,
+        /* sur le sable, de part et d'autre du quai de pêche (x 123,6..126,4) */
+        fix: 51.6 + (k % 3) * 2.6,
+        c: k < 3 ? 106 : 144.5,
+        lim: 16,
+        p: (k < 3 ? 94 : 133) + (k % 3) * 9,
         dir: k % 2 ? 1 : -1,
         sp: 0.9 + Math.random() * 0.4,
       });
@@ -208,15 +209,7 @@ export function buildMall() {
     const l3 = label('LES GALERIES DE LA PLAGE', '#ff7043', '#ffffff', 14, 1.6, g);
     l3.position.set(0, 7.6, -D / 2 - 0.12);
     l3.rotation.y = PI;
-    for (let k = 0; k < 7; k++)
-      box(9, 0.15, 4, 0x8d6e4a, -W / 2 + 5 + k * 10, 0, -D / 2 - 2.2, { ...P, shadow: false });
-    for (const x of [-22, -8, 8, 22]) {
-      box(1.4, 0.08, 1.4, 0xffffff, x, 0.75, -D / 2 - 2.6, P);
-      box(0.06, 2.4, 0.06, 0xeeeeee, x, 0, -D / 2 - 2.6, P);
-      const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.6, 10), M(0xff7043, 0.7));
-      um.position.set(x, 2.5, -D / 2 - 2.6);
-      g.add(um);
-    }
+    /* côté mer : la promenade (places/promenade.js) */
   });
   box(12, 0.04, 4, 0, 125, 0, 15, { mat: cm, ts: 3, shadow: false });
   /* ---------- intérieur ---------- */

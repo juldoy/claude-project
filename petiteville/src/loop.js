@@ -34,6 +34,7 @@ import { enter, exitTo, setIndoor } from './places/doors.js';
 import { PARK, RIDE, updatePark, updateRide } from './places/fantasia.js';
 import { QUEUES, updateFantasia2 } from './places/fantasia2.js';
 import { updateFantasia3 } from './places/fantasia3.js';
+import { updatePromenade } from './places/promenade.js';
 import { updateToutouGames } from './places/toutouGames.js';
 import { animalCar, updateCorn } from './places/farm.js';
 import { updateUsine } from './places/industrie.js';
@@ -45,6 +46,7 @@ import { AQ, aqPeopleAt, updateAquapark } from './places/aquapark.js';
 import { updateAirport } from './places/airport.js';
 import { updateQuarry } from './places/quarry.js';
 import { updateCamping } from './places/camping.js';
+import { FJ, updateFarmJob } from './places/farmJob.js';
 import { updateHospital } from './places/hospital.js';
 import { updateHeist } from './places/bankHeist.js';
 import { updateCassy } from './places/dealer.js';
@@ -396,11 +398,13 @@ export function update(dt) {
   updatePark(dt);
   updateFantasia2(dt);
   updateFantasia3(dt);
+  updatePromenade(dt);
   updateToutouGames(dt);
   updateAquapark(dt);
   updateAirport();
   updateQuarry(dt);
   updateCamping(dt);
+  updateFarmJob(dt);
   updateHospital(dt);
   updateHeist(dt);
   updateCassy(dt);
@@ -1170,8 +1174,8 @@ export function update(dt) {
       camera.fov = 72;
       camera.updateProjectionMatrix();
     }
-  } else if (camera.fov !== 58) {
-    camera.fov = 58;
+  } else if (camera.fov !== (PV.fov || 58)) {
+    camera.fov = PV.fov || 58;
     camera.updateProjectionMatrix();
   }
   if (0) {
@@ -1340,6 +1344,7 @@ export function start(d) {
         return RIDE;
       },
       PARK,
+      FJ,
       QUEUES,
       AQ,
       get CAMFN() {
