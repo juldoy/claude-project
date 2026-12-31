@@ -192,6 +192,7 @@ function petHint() {
   const on = S.balls.filter(b => b.on);
   const best = on.length && S.coch.on ? on.reduce((a, b) => (petDist(b) < petDist(a) ? b : a)) : null;
   const lead = best && S.turn !== 'score' ? ` · Plus proche : ${best.me ? 'toi' : 'Ginette'}` : '';
+  S.hint.style.top = innerHeight > innerWidth ? '104px' : '12px';
   S.hint.innerHTML =
     `<b>Toi ${S.me} – ${S.her} Ginette</b> · ${who}${lead}<br>` + 'Glisse vers le bas pour doser, relâche pour lancer';
 }
@@ -203,8 +204,8 @@ function petPad() {
   pad.style.cssText = 'position:fixed;inset:0;z-index:3;touch-action:none;display:none';
   const h = document.createElement('div');
   h.style.cssText =
-    'position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(20,50,30,.78);color:#fff;' +
-    'padding:6px 12px;border-radius:12px;font:14px system-ui,sans-serif;text-align:center;pointer-events:none;white-space:nowrap';
+    'position:absolute;left:50%;top:104px;transform:translateX(-50%);background:rgba(20,50,30,.78);color:#fff;' +
+    'padding:6px 12px;border-radius:12px;font:14px system-ui,sans-serif;text-align:center;pointer-events:none;max-width:92vw';
   pad.appendChild(h);
   document.body.appendChild(pad);
   const move = e => {
@@ -260,7 +261,7 @@ function petStart() {
   petPad().style.display = 'block';
   petJoy(false);
   S.me = S.her = 0;
-  setPose('stand', PCX, PCZ, PI / 2, 'petanque', [PCX - 0.2, PCZ - 0.9], 0);
+  setPose('stand', PCX, PCZ - 0.6, PI / 2, 'petanque', [PCX - 0.2, PCZ - 0.9], 0);
   PV.pose.cam = true;
   PV.pose.joy = true;
   PV.pose.btn = () => ({ label: 'Quitter la partie', act: petEnd });
@@ -270,7 +271,8 @@ function petStart() {
       const c = S.coch.m.position;
       return { p: S.cam.set(c.x - 1.6, 1.5, c.z - 0.9), l: S.look.set(c.x, 0, c.z) };
     }
-    return { p: S.cam.set(PCX - 1.9, 2.6, PCZ - 1.0), l: S.look.set(PCX + 7, 0, PCZ) };
+    /* derrière le joueur, dans l'axe du terrain */
+    return { p: S.cam.set(PCX - 2.2, 2.7, PCZ), l: S.look.set(PCX + 5, 0, PCZ) };
   };
   PV.snap = true;
   petMene();
@@ -291,7 +293,7 @@ function petThrow(me, D, lat) {
   const b = S.balls.find(b => b.me === me && !b.on);
   if (!b) return;
   const x0 = me ? PCX + 0.3 : PCX - 0.1,
-    z0 = me ? PCZ - 0.2 : PCZ + 1.0;
+    z0 = me ? PCZ - 0.3 : PCZ + 1.0;
   const P = petPlan(x0, z0, D, lat, 1.05);
   P.b = b;
   P.t = 0;
@@ -437,7 +439,7 @@ export function updatePetanque(dt) {
   const A = S.aim;
   if (A && A.f > 0.04) {
     const T = petAimToTarget(A.f, A.a),
-      P = petPlan(PCX + 0.3, PCZ - 0.2, T.D, T.lat, 1.05);
+      P = petPlan(PCX + 0.3, PCZ - 0.3, T.D, T.lat, 1.05);
     S.dots.forEach((d, k) => petArc(P, (k + 1) / (S.dots.length + 1), d.position));
     S.ring.position.set(Math.min(PX1 - PR_B, P.sx), 0.04, Math.max(PCZ - PHW, Math.min(PCZ + PHW, P.sz)));
     S.prev.visible = true;
