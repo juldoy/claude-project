@@ -128,16 +128,6 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     `aquaRides.js` = Kamikaze, Tourbillon, Le Bol, Aqua-Coaster (jets qui remontent), La Trappe (capsule + boucle),
     La Tornade (entonnoir)). Vestiaires (maillot : `plook.swim`, douches, casiers), toilettes, 2 restos (`aquaBuildings.js`).
   - Zone industrielle : Boulangerie St-Méthode (usine de pain, chaîne de production), Chocolaterie Fantastique.
-  - QG des Gardiens Boréals (`places/heroHQ.js` = bâtiment, place, intérieur, alerte ; `heroTeam.js` = héros et effets
-    de pouvoir ; `heroGames.js` = activités) : au nord de la chocolaterie, porte à l'ouest face à la route de l'aéroport
-    (bâtiment x 27..53, z -208..-174 ; place x 10..27 avec statues, bancs, mâts, téléporteur ; Rafale vole autour de la tour).
-    **Équipe originale** (demande de Jul inspirée d'une équipe connue : aucun nom, costume, logo ni scène existants) :
-    12 héros `HERO_DEFS` (cape, emblème, pouvoir animé `FX[power]` : build au bon endroit, `run(H,u,t,show)`, `off`),
-    Dr Vortex en cellule. Pouvoirs auto toutes les 5-14 s + « montre ton pouvoir! » ; alerte générale (bouton rouge) =
-    héros qui courent autour de la table (`GATHER`, `VIA` pour sortir des salles), pouvoirs en même temps, retour.
-    Activités : drones (30 s, joystick + TIRER, record `pv_hq_best`), haltère (taper vite), tube de transformation (cape
-    accrochée au joueur, gardée en ville), téléporteur QG ↔ place (`HQ.tp` + `onEnter`), labo, carte holo, briefing
-    (diapos), salon (télé, arcade), smoothies, vitrines de reliques. Caméras d'activité retirées seulement si encore à soi (`dropCam`).
   - Zoo de Petiteville (savane, lions, tigres, ours, pandas, singes, pingouins, spectacle marin, aquarium, vivarium,
     restos Safari Grill et Resto de la Jungle).
   - Centre commercial « Galeries de la Plage » (`buildMall`) : 5 boutiques profondes, aire de restauration,
