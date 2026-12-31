@@ -548,7 +548,29 @@ function buildPoches() {
     const p = box(0.1, 1.6, 0.1, 0x6d4c41, bx + 1.32, 0, bz - 1.4);
     propSign([l, p], [p]);
   }
-  CAMP.poch = { bags, k: 0, score: 0, fly: null, f: 0 };
+  /* aperçu de la trajectoire (points) et cible au sol, affichés pendant qu'on vise */
+  const prev = new THREE.Group();
+  prev.userData.poch = 1;
+  prev.position.set(0, 0, 0);
+  const dots = [];
+  for (let k = 0; k < 14; k++) {
+    const d = new THREE.Mesh(
+      gc('pochdot', () => new THREE.SphereGeometry(0.06, 6, 4)),
+      once('pochdotM', () => new THREE.MeshBasicMaterial({ color: 0xffffff })),
+    );
+    d.position.set(bx, 0.5, bz);
+    prev.add(d);
+    dots.push(d);
+  }
+  const ring = new THREE.Mesh(
+    gc('pochring', () => new THREE.RingGeometry(0.14, 0.24, 16).rotateX(-PI / 2)),
+    once('pochringM', () => new THREE.MeshBasicMaterial({ color: 0xffeb3b })),
+  );
+  ring.position.set(bx, 0.06, bz);
+  prev.add(ring);
+  prev.visible = false;
+  scene.add(prev);
+  CAMP.poch = { bags, k: 0, score: 0, fly: null, prev, dots, ring, aim: null, pad: null, hint: null };
   spots.push({
     x: tx - 0.4,
     z: bz,
@@ -558,49 +580,138 @@ function buildPoches() {
     act: pochStart,
   });
 }
-function pochForce() {
-  return 0.5 + 0.5 * Math.sin(PV.t * 2.4 - PI / 2);
+/* trajectoire d'une poche : départ à la main, arrivée (x1, y1, z1), t de 0 à 1 */
+function pochAt(F, t, out) {
+  return out.set(F.x0 + (F.x1 - F.x0) * t, 1.3 + (F.y1 - 1.3) * t + 2.2 * t * (1 - t), F.z0 + (F.z1 - F.z0) * t);
 }
-function pochStart() {
+/* point d'arrivée selon la visée (f = force 0..1, a = côté -1..1) */
+function pochLand(f, a) {
+  const x1 = POCH.tx + 5.2 + f * 6.4,
+    z1 = POCH.bz + a * 1.4,
+    lat = z1 - POCH.bz,
+    hx = POCH.bx + 0.37,
+    onBoard = Math.abs(x1 - POCH.bx) < 0.62 && Math.abs(lat) < 0.31,
+    inHole = Math.hypot(x1 - hx, lat) < 0.16;
+  const y1 = inHole ? 0.2 : onBoard ? 0.31 + (x1 - POCH.bx) * Math.tan(0.25) : 0.03;
+  return { x0: POCH.tx, z0: POCH.bz + 0.25, x1, z1, y1, inHole, onBoard };
+}
+function pochHint() {
+  const P = CAMP.poch;
+  if (P.hint)
+    P.hint.innerHTML =
+      `<b>Poche ${Math.min(4, P.k + 1)}/4 · ${P.score} pt${P.score > 1 ? 's' : ''}</b><br>` +
+      'Glisse vers le bas pour viser, relâche pour lancer';
+}
+/* zone tactile plein écran (sous les boutons) : tirer vers l'arrière comme une fronde */
+function pochPad() {
+  const P = CAMP.poch;
+  if (P.pad) return P.pad;
+  const pad = document.createElement('div');
+  pad.id = 'pochPad';
+  pad.style.cssText = 'position:fixed;inset:0;z-index:3;touch-action:none;display:none';
+  const h = document.createElement('div');
+  h.style.cssText =
+    'position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(20,40,60,.75);color:#fff;' +
+    'padding:6px 12px;border-radius:12px;font:14px system-ui,sans-serif;text-align:center;pointer-events:none';
+  pad.appendChild(h);
+  document.body.appendChild(pad);
+  const move = e => {
+    const A = P.aim;
+    if (!A || e.pointerId !== A.id) return;
+    A.f = Math.max(0, Math.min(1, (e.clientY - A.y0) / (innerHeight * 0.45)));
+    A.a = Math.max(-1, Math.min(1, -(e.clientX - A.x0) / (innerWidth * 0.3)));
+  };
+  pad.addEventListener('pointerdown', e => {
+    if (P.fly || P.k >= 4 || P.aim) return;
+    P.aim = { id: e.pointerId, x0: e.clientX, y0: e.clientY, f: 0, a: 0 };
+    try {
+      pad.setPointerCapture(e.pointerId);
+    } catch (_) {}
+  });
+  pad.addEventListener('pointermove', move);
+  const up = e => {
+    const A = P.aim;
+    if (!A || e.pointerId !== A.id) return;
+    move(e);
+    P.aim = null;
+    P.prev.visible = false;
+    if (A.f > 0.06) pochThrow(A.f, A.a);
+  };
+  pad.addEventListener('pointerup', up);
+  pad.addEventListener('pointercancel', () => {
+    P.aim = null;
+    P.prev.visible = false;
+  });
+  P.pad = pad;
+  P.hint = h;
+  return pad;
+}
+/* joystick caché pendant le jeu : on lance avec toute la surface de l'écran */
+function pochJoy(on) {
+  const j = document.getElementById('joy');
+  if (j) j.style.visibility = on ? '' : 'hidden';
+}
+function pochReset() {
   const P = CAMP.poch;
   P.k = 0;
   P.score = 0;
   P.fly = null;
   P.bags.forEach((m, k) => m.position.set(POCH.tx - 0.6, 0.05, POCH.bz + 0.9 + k * 0.17));
+  pochHint();
+}
+function pochStart() {
+  const P = CAMP.poch;
+  pochPad().style.display = 'block';
+  pochJoy(false);
+  pochReset();
   setPose('stand', POCH.tx - 0.35, POCH.bz, PI / 2, 'poches', [POCH.tx - 1.2, POCH.bz], 0);
   PV.pose.cam = true;
-  PV.pose.btn = () => {
-    if (P.fly || P.k >= 4) return { label: '…', act: () => {} };
-    return { label: 'Lancer · force ' + Math.round(pochForce() * 100) + ' %', act: pochThrow };
-  };
-  PV.CAMFN = () => ({ p: CAMP.v.w.set(POCH.tx - 3.2, 2.2, POCH.bz + 1.2), l: CAMP.v.l.set(POCH.bx, 0.3, POCH.bz) });
+  PV.pose.joy = true; /* le joystick est sous la zone tactile : on quitte avec le bouton */
+  PV.pose.btn = () => ({ label: 'Quitter le jeu', act: pochEnd });
+  PV.CAMFN = () => ({ p: CAMP.v.w.set(POCH.tx - 2.3, 3.1, POCH.bz - 1.3), l: CAMP.v.l.set(POCH.bx - 1.2, 0, POCH.bz) });
   PV.snap = true;
-  toast('Lance quand la force est près de 55 %. 4 poches!');
+  void P;
 }
-function pochThrow() {
+function pochEnd() {
+  const P = CAMP.poch;
+  if (P.pad) P.pad.style.display = 'none';
+  pochJoy(true);
+  P.aim = null;
+  P.prev.visible = false;
+  if (PV.pose && PV.pose.extra === 'poches') standUp();
+}
+function pochThrow(f, a) {
   const P = CAMP.poch;
   if (P.fly || P.k >= 4) return;
-  const f = pochForce(),
-    dist = 6.2 + f * 5,
-    lat = (Math.random() - 0.5) * 0.24,
-    x1 = POCH.tx + dist,
-    z1 = POCH.bz + lat,
-    m = P.bags[P.k];
-  const hx = POCH.bx + 0.37,
-    onBoard = Math.abs(x1 - POCH.bx) < 0.6 && Math.abs(lat) < 0.3,
-    inHole = Math.hypot(x1 - hx, lat) < 0.2;
-  const y1 = inHole ? 0.2 : onBoard ? 0.32 + (x1 - POCH.bx) * Math.tan(0.25) : 0.03;
-  P.fly = { m, t: 0, x0: POCH.tx, z0: POCH.bz + 0.25, x1, z1, y1, inHole, onBoard };
+  /* petit écart naturel du lancer */
+  const F = pochLand(Math.max(0, Math.min(1, f + (Math.random() - 0.5) * 0.02)), a + (Math.random() - 0.5) * 0.04);
+  F.m = P.bags[P.k];
+  F.t = 0;
+  P.fly = F;
   noise(0.12, 700, 0.1);
   PV.player.userData.arms[1].rotation.x = -2.4;
 }
 function updatePoch(dt) {
-  const P = CAMP.poch,
-    F = P && P.fly;
+  const P = CAMP.poch;
+  if (!P) return;
+  const on = PV.pose && PV.pose.extra === 'poches';
+  if (!on && P.pad && P.pad.style.display !== 'none') pochEnd();
+  if (!on) return;
+  /* aperçu pendant qu'on tire vers l'arrière */
+  const A = P.aim;
+  if (A && A.f > 0.06) {
+    const L = pochLand(A.f, A.a);
+    P.dots.forEach((d, k) => pochAt(L, (k + 1) / (P.dots.length + 1), d.position));
+    P.ring.position.set(L.x1, L.onBoard ? L.y1 + 0.02 : 0.06, L.z1);
+    P.ring.material.color.setHex(L.inHole ? 0x76ff03 : L.onBoard ? 0xffeb3b : 0xff5252);
+    P.prev.visible = true;
+    PV.player.userData.arms[1].rotation.x = 0.4 + A.f * 0.6;
+  } else P.prev.visible = false;
+  const F = P.fly;
   if (!F) return;
   F.t += dt / 0.9;
   const t = Math.min(1, F.t);
-  F.m.position.set(F.x0 + (F.x1 - F.x0) * t, 1.3 + (F.y1 - 1.3) * t + 2.2 * t * (1 - t), F.z0 + (F.z1 - F.z0) * t);
+  pochAt(F, t, F.m.position);
   F.m.rotation.y += dt * 6;
   if (t < 1) return;
   P.fly = null;
@@ -618,17 +729,14 @@ function updatePoch(dt) {
     toast('Sur la planche +1');
   } else {
     noise(0.1, 250, 0.1);
-    toast(F.x1 < POCH.bx ? 'Trop court!' : 'Trop loin!');
+    toast(F.x1 < POCH.bx ? 'Trop court!' : Math.abs(F.z1 - POCH.bz) > 0.31 ? 'À côté!' : 'Trop loin!');
   }
+  pochHint();
   if (P.k >= 4)
     setTimeout(() => {
       toast(`Pointage : ${P.score} / 12` + (P.score >= 7 ? ' — champion du camping!' : ''));
-      if (PV.pose && PV.pose.extra === 'poches') {
-        P.k = 0;
-        P.score = 0;
-        P.bags.forEach((m, k) => m.position.set(POCH.tx - 0.6, 0.05, POCH.bz + 0.9 + k * 0.17));
-      }
-    }, 1200);
+      if (PV.pose && PV.pose.extra === 'poches') pochReset();
+    }, 1400);
 }
 /* ---------- barrière d'entrée qui se lève à l'approche ---------- */
 function buildGate() {
