@@ -45,6 +45,7 @@ import { updateOuest } from './places/ouest.js';
 import { AQ, aqPeopleAt, updateAquapark } from './places/aquapark.js';
 import { updateAirport } from './places/airport.js';
 import { updateQuarry } from './places/quarry.js';
+import { updateCamping } from './places/camping.js';
 import { FJ, updateFarmJob } from './places/farmJob.js';
 import { updateHospital } from './places/hospital.js';
 import { updateHeist } from './places/bankHeist.js';
@@ -402,6 +403,7 @@ export function update(dt) {
   updateAquapark(dt);
   updateAirport();
   updateQuarry(dt);
+  updateCamping(dt);
   updateFarmJob(dt);
   updateHospital(dt);
   updateHeist(dt);

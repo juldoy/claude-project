@@ -18,9 +18,10 @@ export const PERF_VIEWS = {
   'centre-ville': [-4, 1, 530, 600], // (422, 475 k)
   zoo: [120, -85, 545, 875], // (435, 699 k)
   plage: [-26, 52, 690, 680], // (549, 546 k)
-  aréna: [252, -100, 285, 640], // (225, 513 k)
-  stade: [250, -20, 365, 710], // (290, 566 k)
+  aréna: [252, -100, 300, 640], // (225, 513 k ; 282 sur main le 31 déc., 288 avec le camping : hasard des PNJ décalé, camping à 650 m)
+  stade: [250, -20, 380, 710], // (290, 566 k ; 352 sur main le 31 déc., 367 avec le camping : même cause)
   football: [318, -45, 620, 1065], // (493, 851 k) Stade Boréal, devant la porte A
+  camping: [-400, -40, 435, 525], // (347, 419 k) Camping du Lac-Vert, allée principale (274, 321 k avant le camping)
 }; // [x, z, budget dessins, budget triangles (k)]
 export const PERF_BUDGET = {
   shaders: 130, // (108 : 58 + 50 variantes « écran filmé » précompilées, 28 déc. 2026) une nouvelle lampe permanente ou un matériau exotique en ajoute
