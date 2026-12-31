@@ -127,6 +127,13 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     le doigt tourne le regard comme `RIDE.camFn` ; `sl.camFn` garde une vue d'ensemble pour Le Bol et La Tornade ;
     `aquaRides.js` = Kamikaze, Tourbillon, Le Bol, Aqua-Coaster (jets qui remontent), La Trappe (capsule + boucle),
     La Tornade (entonnoir)). Vestiaires (maillot : `plook.swim`, douches, casiers), toilettes, 2 restos (`aquaBuildings.js`).
+  - Camping du Lac-Vert (`places/camping.js` = disposition, activités, `CAMP` ; `campUnits.js` = modèles ; `campBuildings.js` =
+    intérieurs) : à l'ouest du parc aquatique (x -492..-362, z -158..-8), entrée sur la route de campagne (x -400, barrière qui
+    se lève, trou dans la clôture). 33 terrains (`ROWS`/`UNITS`) le long des allées z -50/-95/-140 : roulottes, fifth wheels,
+    tentes (sieste), tente-roulotte ; motorisé (`motorise`), VR classe C (`vrc`), golfettes, pick-ups conduisibles (`vehicles/rv.js`) ;
+    station de vidange (`userData.act` des VR). Chaque chaise/table/bûche est assoyable (`sitNearest`), assis près d'un feu allumé :
+    guimauve à griller (`PV.pose.btn`, `hold('guimauve')`). Accueil/dépanneur (bois de chauffage → feu de Ta roulotte), bloc
+    sanitaire, Ta roulotte (fifth wheel visitable, télé, dînette, lit), feu communautaire avec guitariste, jeu de poches.
   - Zone industrielle : Boulangerie St-Méthode (usine de pain, chaîne de production), Chocolaterie Fantastique.
   - Zoo de Petiteville (savane, lions, tigres, ours, pandas, singes, pingouins, spectacle marin, aquarium, vivarium,
     restos Safari Grill et Resto de la Jungle).
@@ -292,7 +299,7 @@ Sur Safari/iPad, le coût principal = **nombre d'appels de dessin** (CPU) et pix
 ### Garde-fous automatiques et leçons (iPad 9, 26 déc. 2026)
 
 - **Budgets du smoke** (`PERF_VIEWS`, `PERF_BUDGET`, `GEO_BUDGET_MB` dans `tests/harness.mjs`) : dessins et triangles en vue
-  du joueur à 6 lieux (centre-ville, zoo, plage, aréna, stade, football), shaders compilés, lampes permanentes (0), géométries et
+  du joueur à 7 lieux (centre-ville, zoo, plage, aréna, stade, football, camping), shaders compilés, lampes permanentes (0), géométries et
   textures gardées au GPU après la tournée, Mo de géométries. La CI échoue si un budget est dépassé. Ne relever un budget
   que pour un ajout voulu (le dire dans la PR) ; après un allègement, le baisser. `--grep` saute les vues (la CI les fait).
   Nouveau gros lieu : ajouter sa vue à `PERF_VIEWS` (mesure + ~25 %).

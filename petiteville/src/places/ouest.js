@@ -64,7 +64,9 @@ export function buildOuest() {
   }
   /* clôtures de bois retirées près du parc aquatique (demande de Jul) ; il en reste plus loin à l'ouest */
   /* cassables en auto (addProp), solides à pied */
-  fenceProps(-372, -4.6, -560, -4.6, 0x8d6e4a);
+  /* ouverture x -405..-395 : entrée du Camping du Lac-Vert (camping.js) */
+  fenceProps(-372, -4.6, -395, -4.6, 0x8d6e4a);
+  fenceProps(-405, -4.6, -560, -4.6, 0x8d6e4a);
   fenceProps(-372, 4.6, -560, 4.6, 0x8d6e4a);
   for (let k = 0; k < 34; k++) {
     const x = -118 - k * 4.6 - Math.random() * 2,

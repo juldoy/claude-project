@@ -3,6 +3,7 @@ import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
 import { M, blob, chrome, emit, glassMat, label } from '../core/textures.js';
 import { makeBike } from './bikes.js';
+import { addRvTypes } from './rv.js';
 
 /* ---------- autos (carrosserie extrudée et arrondie) ---------- */
 export const CARS = {
@@ -534,6 +535,8 @@ export function init() {
     ],
     deco: decoAmbulance,
   };
+  /* camping : motorisé, VR classe C, golfette (vehicles/rv.js) */
+  addRvTypes(CARS);
 }
 /* bandes rouges, croix, inscriptions, portes arrière vitrées et gyrophares de l'ambulance */
 function decoAmbulance(g, S, bodyMat, bx) {

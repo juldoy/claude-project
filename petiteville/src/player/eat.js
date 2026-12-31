@@ -138,6 +138,10 @@ export function makeItem(k) {
     add(new THREE.CapsuleGeometry(0.035, 0.16, 4, 10).rotateZ(PI / 2), 0xe0a960, 0, 0.05, 0.06);
     add(new THREE.CapsuleGeometry(0.022, 0.2, 4, 10).rotateZ(PI / 2), 0xa8432a, 0, 0.08, 0.06);
     add(new THREE.BoxGeometry(0.17, 0.008, 0.012), 0xf2c200, 0, 0.1, 0.06);
+  } else if (k === 'guimauve') {
+    /* guimauve dorée au bout d'un bâton (feu de camp) */
+    add(new THREE.CylinderGeometry(0.008, 0.01, 0.3, 5), 0x8d6e63, 0, 0.0, 0);
+    add(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 8), 0xe0b46a, 0, 0.19, 0, 0.7);
   } else if (k === 'lemonade') {
     add(
       new THREE.CylinderGeometry(0.065, 0.05, 0.19, 16),
@@ -245,6 +249,7 @@ export const CRUMB = {
   icecream: 0xfff3d6,
   popsicle: 0xc2185b,
   hotdog: 0xe0a960,
+  guimauve: 0xf3dfa8,
   lemonade: 0xfff176,
   pizza: 0xe3b05c,
   slush: 0x9fd0ff,
@@ -803,6 +808,9 @@ export function finishEat() {
   } else if (k === 'hotdog') {
     setFx(1.3, 25, 'Bien bourré');
     toast('Un vrai hot-dog de plage!');
+  } else if (k === 'guimauve') {
+    setFx(1.2, 15, 'Sucré');
+    toast('Mmm… fondante et collante!');
   } else if (k === 'lemonade') {
     setFx(1.15, 15, 'Désaltéré');
     toast('Ahhh, bien froide!');
