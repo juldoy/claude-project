@@ -106,14 +106,16 @@ export function airportRoad() {
     parkCar(c, x, -337, h);
   }
   /* arbres le long de la route */
-  /* côté ouest : pas d'arbres devant le concessionnaire Cassy Auto (z > -215) */
+  /* côté ouest : pas d'arbres devant le concessionnaire Cassy Auto (z > -215) ; côté est : pas devant le QG des
+     Gardiens Boréals (place x 10..27, z -208..-174, heroHQ.js) */
   for (let z = -175; z > -320; z -= 16)
-    for (const s of [-1, 1]) if (s > 0 || z < -215) zTree(s * 9, z + (s > 0 ? 8 : 0), false);
+    for (const s of [-1, 1])
+      if ((s > 0 && (z + 8 < -228 || z + 8 > -158)) || (s < 0 && z < -215)) zTree(s * 9, z + (s > 0 ? 8 : 0), false);
   /* panneau d'entrée (revole quand un véhicule le frappe) */
-  const p1 = box(0.25, 2.2, 0.25, 0x546e7a, 9 - 2.2, 0, -190);
-  const p2 = box(0.25, 2.2, 0.25, 0x546e7a, 9 + 2.2, 0, -190);
+  const p1 = box(0.25, 2.2, 0.25, 0x546e7a, 9 - 2.2, 0, -238);
+  const p2 = box(0.25, 2.2, 0.25, 0x546e7a, 9 + 2.2, 0, -238);
   const l = label('✈ AÉROPORT 2 km', '#1565c0', '#ffffff', 5, 1.2);
-  l.position.set(9, 2.6, -190 + 0.15);
+  l.position.set(9, 2.6, -238 + 0.15);
   propSign([p1, p2, l], [p1, p2], 0.12);
 }
 /* véhicule stationné que le joueur peut conduire (ramené ici s'il est abandonné loin) */
