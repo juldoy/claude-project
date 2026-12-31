@@ -48,6 +48,7 @@ export const FOOT = {
   call: null,
   shoutT: 0,
   crowd: [],
+  crowdCols: null,
   statues: [],
   free: [], // sièges gardés libres pour le joueur [s, rangée]
   farOk: true, // joueurs habillés de loin (seulement quand on est au stade)
@@ -201,6 +202,7 @@ const footStatueNear = (x, z, m) => {
   for (const [sx, sz] of FOOT.statues) if (Math.abs(x - sx) < m && Math.abs(z - sz) < m) return [sx, sz];
   return null;
 };
+const footInBox = (b, x, z) => x > b.x0 - 0.7 && x < b.x1 + 0.7 && z > b.z0 - 0.7 && z < b.z1 + 0.7;
 /* la foule de l'esplanade : vers une porte, un casse-croûte, la billetterie ou au hasard (jamais dans un socle) */
 function footCrowdPick(c) {
   for (let k = 0; k < 6; k++) {
@@ -215,7 +217,7 @@ function footCrowdPick(c) {
       c.tx = 295 + Math.random() * 25;
       c.tz = -75 + Math.random() * 60;
     }
-    if (!footStatueNear(c.tx, c.tz, 2.4)) return;
+    if (!footStatueNear(c.tx, c.tz, 2.4) && !(c.cols && c.cols.some(b => footInBox(b, c.tx, c.tz)))) return;
   }
 }
 /* gens qu'on ne traverse pas : foule de l'esplanade et joueurs sur le terrain */
@@ -846,7 +848,11 @@ export function updateFootball(dt) {
     far = (dist > 240 || PV.inside >= 0) && !watched;
   /* joueurs habillés de loin (corps réaliste) seulement quand on est au stade : sinon, vus du Stade de la Baie
      ou de l'aréna, ils prenaient ~270 appels de dessin */
-  const farOk = dist < 105 && PV.inside < 0;
+  /* … et seulement DANS le stade (estrades, terrain, places) : sur l'esplanade, les 26 joueurs et arbitres prioritaires
+     prenaient presque toutes les 48 places de corps réalistes, et la foule restait à moitié en corps simplifiés */
+  const farOk =
+    PV.inside < 0 &&
+    ((PV.pose && PV.pose.extra === 'nfl') || (Math.abs(p.x - FOOT.cx) < 50 && Math.abs(p.z - FOOT.cz) < 81));
   if (farOk !== FOOT.farOk) {
     FOOT.farOk = farOk;
     for (const a of FB.actors) a.g.userData.npcFarOk = farOk;
@@ -871,6 +877,11 @@ export function updateFootball(dt) {
   if (PV.t < FOOT.cheerUntil + 0.5 || PV.t - FOOT.waveT < 10.5) placeFootFans();
   footCrowdLod();
   if (dist > 150) return;
+  if (!FOOT.crowdCols) {
+    /* décors solides de l'esplanade (socles, kiosques, billetterie, mâts, façade) : la foule ne les traverse pas */
+    FOOT.crowdCols = colliders.filter(b => b.fl === undefined && b.x1 > 288 && b.x0 < 330 && b.z1 > -84 && b.z0 < -6);
+    for (const c of FOOT.crowd) c.cols = FOOT.crowdCols;
+  }
   updateFootVendors(dt);
   updateCrowd(dt, FOOT.crowd);
 }
