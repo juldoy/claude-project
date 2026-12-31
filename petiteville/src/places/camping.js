@@ -793,7 +793,9 @@ export function buildCamping() {
     scene.add(lb);
     const p1 = box(0.45, 6.3, 0.45, 0x6d4c41, LANE_X - 4.5, 0, -6.2),
       p2 = box(0.45, 6.3, 0.45, 0x6d4c41, LANE_X + 4.5, 0, -6.2);
-    propSign([l, lb, p1, p2], [p1, p2], 0.5);
+    /* un collider par poteau : un seul collider pour les deux couvrait toute la largeur de l'entrée (on ne passait plus) */
+    propSign([l, lb, p1], [p1], 0.5);
+    propSign([p2], [p2], 0.5);
     blockers.push([LANE_X - 12, LANE_X + 22, -18, -4]);
   }
   /* golfettes au stationnement de l'accueil */
