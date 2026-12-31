@@ -10,6 +10,7 @@ import { songMenu } from '../music.js';
 import { DART, POOL, dartTex, startDarts, startPool } from './barGames.js';
 import { buildCourt } from './basketball.js';
 import { buildChoco } from './chocolaterie.js';
+import { buildHeroHQ } from './heroHQ.js';
 import { buildChurchCeremonies, startCeremony } from './church.js';
 import { B, gableRoof, makeWindow, spots } from './city.js';
 import { buildFantasia } from './fantasia.js';
@@ -664,6 +665,7 @@ export function buildPlaces() {
   buildToutouGames();
   buildCassy();
   buildDelorean();
+  buildHeroHQ();
   for (const k in insideAnims) {
     try {
       (insideAnims[k] || []).forEach(fn => fn(0));
