@@ -24,7 +24,6 @@ import {
   pc,
   picnicTable,
   powerPost,
-  qcFlag,
   rug,
   sitePost,
   tentTrailer,
@@ -386,10 +385,6 @@ function buildUnit(I) {
     const [x, z] = W(1, 2.2);
     cooler(x, z, 0.2, [0xc62828, 0x1565c0][n % 2]);
   }
-  if (n % 5 === 2) {
-    const [x, z] = W(-6.4, 6.5);
-    qcFlag(x, z);
-  }
   if (n % 6 === 4) {
     const [x, z] = W(4.2, 11.4);
     clothesline(x, z, 0);
@@ -604,10 +599,12 @@ function pochLand(f, a) {
     onBoard = Math.abs(x1 - POCH.bx) < 0.62 && Math.abs(lat) < 0.31,
     inHole = Math.hypot(x1 - hx, lat) < 0.16;
   const y1 = inHole ? 0.2 : onBoard ? 0.31 + (x1 - POCH.bx) * Math.tan(0.25) : 0.03;
-  return { x0: POCH.tx, z0: POCH.bz + 0.25, x1, z1, y1, inHole, onBoard };
+  return { x0: POCH.tx, z0: POCH.bz - 0.3, x1, z1, y1, inHole, onBoard };
 }
 function pochHint() {
   const P = CAMP.poch;
+  /* en portrait, sous les boutons du haut ; en paysage, entre eux */
+  if (P.hint) P.hint.style.top = innerHeight > innerWidth ? '104px' : '12px';
   if (P.hint)
     P.hint.innerHTML =
       `<b>Poche ${Math.min(4, P.k + 1)}/4 · ${P.score} pt${P.score > 1 ? 's' : ''}</b><br>` +
@@ -622,7 +619,7 @@ function pochPad() {
   pad.style.cssText = 'position:fixed;inset:0;z-index:3;touch-action:none;display:none';
   const h = document.createElement('div');
   h.style.cssText =
-    'position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(20,40,60,.75);color:#fff;' +
+    'position:absolute;left:50%;top:104px;transform:translateX(-50%);background:rgba(20,40,60,.75);color:#fff;' +
     'padding:6px 12px;border-radius:12px;font:14px system-ui,sans-serif;text-align:center;pointer-events:none';
   pad.appendChild(h);
   document.body.appendChild(pad);
@@ -675,11 +672,12 @@ function pochStart() {
   pochPad().style.display = 'block';
   pochJoy(false);
   pochReset();
-  setPose('stand', POCH.tx - 0.35, POCH.bz, PI / 2, 'poches', [POCH.tx - 1.2, POCH.bz], 0);
+  setPose('stand', POCH.tx - 0.35, POCH.bz - 0.6, PI / 2, 'poches', [POCH.tx - 1.2, POCH.bz], 0);
   PV.pose.cam = true;
   PV.pose.joy = true; /* le joystick est sous la zone tactile : on quitte avec le bouton */
   PV.pose.btn = () => ({ label: 'Quitter le jeu', act: pochEnd });
-  PV.CAMFN = () => ({ p: CAMP.v.w.set(POCH.tx - 2.3, 3.1, POCH.bz - 1.3), l: CAMP.v.l.set(POCH.bx - 1.2, 0, POCH.bz) });
+  /* caméra derrière le joueur, dans l'axe de la planche (le joueur se tient un peu à gauche pour ne pas la cacher) */
+  PV.CAMFN = () => ({ p: CAMP.v.w.set(POCH.tx - 2.2, 2.7, POCH.bz), l: CAMP.v.l.set(POCH.bx - 2, 0, POCH.bz) });
   PV.snap = true;
   void P;
 }
@@ -922,7 +920,6 @@ export function buildCamping() {
   /* golfettes au stationnement de l'accueil */
   campCar('golfette', 0xf5f5f5, -389.5, -31, 0);
   campCar('golfette', 0x2e7d32, -392, -31, 0);
-  qcFlag(-388, -12.5, 6);
   /* parking devant l'accueil */
   box(10, 0.02, 9, 0, -390.5, 0.022, -30, { mat: gm, ts: 4, shadow: false });
   blockers.push([-396, -385, -35, -25]);

@@ -461,52 +461,6 @@ export function sitePost(x, z, n, rot = 0) {
   g.add(m);
   addProp(g, 0.06, { snd: 420, bounce: 0.3 });
 }
-/* drapeau du Québec (texture unique partagée) sur un mât */
-function qcTex() {
-  return once('qcflag', () =>
-    tex((c, S) => {
-      c.fillStyle = '#0b4ea2';
-      c.fillRect(0, 0, S, S);
-      c.fillStyle = '#ffffff';
-      c.fillRect(S * 0.42, 0, S * 0.16, S);
-      c.fillRect(0, S * 0.42, S, S * 0.16);
-      for (const [x, y] of [
-        [0.21, 0.21],
-        [0.79, 0.21],
-        [0.21, 0.79],
-        [0.79, 0.79],
-      ]) {
-        const X = x * S,
-          Y = y * S,
-          r = S * 0.08;
-        c.beginPath();
-        c.ellipse(X, Y - r * 0.3, r * 0.35, r * 0.9, 0, 0, PI * 2);
-        c.ellipse(X - r * 0.6, Y - r * 0.1, r * 0.3, r * 0.6, -0.6, 0, PI * 2);
-        c.ellipse(X + r * 0.6, Y - r * 0.1, r * 0.3, r * 0.6, 0.6, 0, PI * 2);
-        c.fill();
-        c.fillRect(X - r * 0.8, Y + r * 0.35, r * 1.6, r * 0.25);
-        c.fillRect(X - r * 0.12, Y + r * 0.35, r * 0.24, r * 0.7);
-      }
-    }, 256),
-  );
-}
-export function qcFlag(x, z, h = 4.5) {
-  const g = grp(x, z, 0);
-  const p = new THREE.Mesh(
-    gc('flagpole', () => new THREE.CylinderGeometry(0.04, 0.05, h, 6).translate(0, h / 2, 0)),
-    M(0xcfd8dc, 0.3, 0.7),
-  );
-  p.castShadow = true;
-  g.add(p);
-  const f = new THREE.Mesh(
-    gc('qcflaggeo', () => new THREE.PlaneGeometry(1.2, 0.8).translate(0.62, 0, 0)),
-    once('qcflagM', () => new THREE.MeshStandardMaterial({ map: qcTex(), roughness: 0.8, side: THREE.DoubleSide })),
-  );
-  f.position.set(0, h - 0.45, 0);
-  g.add(f);
-  addProp(g, 0.06, { snd: 520, bounce: 0.3 });
-  return f;
-}
 /* flamant rose en plastique (classique du camping) */
 export function flamingo(x, z, a) {
   const g = grp(x, z, a),
