@@ -652,6 +652,28 @@ function crowdCar(c, dt) {
   }
   return false;
 }
+/* le pas (x, z) ne fait entrer dans personne de la foule ni dans un décor de c.cols (on peut toujours s'éloigner :
+   deux personnes déjà collées se décollent au lieu de rester figées) */
+function crowdFree(c, list, x, z) {
+  for (const q of list) {
+    if (q === c || q.hit) continue;
+    const dx = x - q.x,
+      dz = z - q.z,
+      d = dx * dx + dz * dz;
+    if (d < 0.36 && d < (c.x - q.x) ** 2 + (c.z - q.z) ** 2) return false;
+  }
+  if (c.cols)
+    for (const b of c.cols) {
+      const ex = Math.max(b.x0 - x, 0, x - b.x1),
+        ez = Math.max(b.z0 - z, 0, z - b.z1);
+      if (ex * ex + ez * ez < 0.12) {
+        const ox = Math.max(b.x0 - c.x, 0, c.x - b.x1),
+          oz = Math.max(b.z0 - c.z, 0, c.z - b.z1);
+        if (ex * ex + ez * ez < ox * ox + oz * oz) return false;
+      }
+    }
+  return true;
+}
 /* foule d'une place (par défaut celle du Stade de la Baie) ; c.near / c.pick = socles et destinations d'une autre place */
 export function updateCrowd(dt, list = STADE.crowd) {
   for (const c of list) {
@@ -705,6 +727,30 @@ export function updateCrowd(dt, list = STADE.crowd) {
         ux = Math.sign(px) || 1;
         uz = Math.sign(pz) || 1;
         retarget(c);
+      }
+    }
+    /* les autres gens de la place et les décors solides (c.cols) : on contourne de côté, sinon on attend */
+    if (!crowdFree(c, list, c.x + ux * st, c.z + uz * st)) {
+      c.side = c.side || (c.k % 2 ? 1 : -1);
+      let ok = false;
+      for (const sg of [c.side, -c.side]) {
+        const a = Math.atan2(ux, uz) + sg * 1.1,
+          sx = Math.sin(a),
+          sz = Math.cos(a);
+        if (crowdFree(c, list, c.x + sx * st, c.z + sz * st)) {
+          [ux, uz, ok] = [sx, sz, true];
+          c.side = sg;
+          break;
+        }
+      }
+      if (!ok) {
+        g.userData.legs[0].rotation.x = g.userData.legs[1].rotation.x = 0;
+        c.block = (c.block || 0) + dt;
+        if (c.block > 2.5) {
+          c.block = 0;
+          retarget(c);
+        }
+        continue;
       }
     }
     /* ne marche jamais sur le joueur (même de côté) */
