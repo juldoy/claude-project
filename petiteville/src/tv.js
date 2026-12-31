@@ -4,6 +4,7 @@ import { noise } from './audio.js';
 import { $, PI } from './core/engine.js';
 import { panel } from './places/casino.js';
 import { JUMBO, tvFeedTex } from './places/jumbotron.js';
+import { FB, footTvTex } from './places/footballGame.js';
 import { standUp } from './player/player.js';
 import { closeMenu } from './ui/menus.js';
 
@@ -18,6 +19,7 @@ export const TVC = [
   ['Jeu télévisé', 'jeu'],
   ['Musique', 'musique'],
   ['Baseball en direct (Stade de la Baie)', 'baseball'],
+  ['Football en direct (Stade Boréal)', 'football'],
 ];
 export const tvs = { ch: 0, cv: null, tx: null, t0: 0 };
 export function tvInit() {
@@ -46,6 +48,10 @@ export function tvDraw() {
     k = TVC[tvs.ch][1];
   if (k === 'baseball' && JUMBO.rt) {
     JUMBO.watchT = PV.t; /* le stade continue de filmer même si on est loin */
+    return;
+  }
+  if (k === 'football' && FB.rt) {
+    FB.watchT = PV.t; /* le Stade Boréal continue de filmer (et le match de jouer) même si on est loin */
     return;
   }
   g.save();
@@ -344,9 +350,11 @@ export function tvDraw() {
   }
   tvs.tx.needsUpdate = true;
 }
-/* texture à afficher : le poste baseball montre la caméra en direct du stade avec le bandeau de score */
+/* texture à afficher : les postes baseball et football montrent la caméra en direct du stade avec le bandeau de score */
 export function tvMap() {
-  return TVC[tvs.ch][1] === 'baseball' && JUMBO.rt ? tvFeedTex() : tvs.tx;
+  const k = TVC[tvs.ch][1];
+  if (k === 'football' && FB.rt) return footTvTex();
+  return k === 'baseball' && JUMBO.rt ? tvFeedTex() : tvs.tx;
 }
 export function tvOnSet(b) {
   tvInit();

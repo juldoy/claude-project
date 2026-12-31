@@ -101,6 +101,8 @@ export const FB = {
   jbY: 24,
   cam: null,
   tvT: 0,
+  watchT: -9, // une télé du jeu regarde le poste football
+  tv: null, // image du poste football : caméra du stade + bandeau de score
   card: '',
   cardUntil: 0,
   blink: 0,
@@ -193,26 +195,39 @@ export function buildFootballGame(G) {
     FB.cardC = mkCv(1024, 576);
     FB.cardM = scr(g, FB.cardC.t, 30, 16.9, FB.jbY, 0.04);
     FB.cardM.visible = false;
+    /* poste football des télés : image du stade + bandeau de score, dans une petite scène orthographique */
+    const rt = new THREE.WebGLRenderTarget(512, 288);
+    rt.texture.encoding = THREE.sRGBEncoding;
+    const ts = new THREE.Scene(),
+      tc = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+    const quad = (map, h, y, tr) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, h),
+        new THREE.MeshBasicMaterial({ map, toneMapped: false, transparent: tr, depthTest: false }),
+      );
+      m.position.set(0.5, y + h / 2, 0);
+      ts.add(m);
+      return m;
+    };
+    quad(FB.rt.texture, 1, 0, false);
+    quad(FB.bar.t, 0.14, 0.02, true).renderOrder = 1;
+    FB.tv = { rt, scene: ts, cam: tc };
     const [x, z] = F2W(0, 40);
     FB.cam.position.set(x, 26, z);
     FB.cam.lookAt(FOOT.cx, 0, FOOT.cz);
   }
-  /* arbitres (chemise rayée : pâle, casquette noire) */
+  /* arbitres : chemise noire, pantalon blanc, casquette blanche (avant : rayures en boîtes qui flottaient
+     autour du corps réaliste) */
   const cw = PV.curWhere;
   PV.curWhere = -1;
   for (let k = 0; k < 3; k++) {
-    const g = person(0xe0e0e0, 0xf4f4f4, SKINS[(k + 1) % 5], 0x222222, false, {
+    const g = person(0x1c1c1c, 0xf4f4f4, SKINS[(k + 1) % 5], 0x222222, false, {
       hat: 'cap',
-      hatC: 0x111111,
+      hatC: 0xf4f4f4,
       plain: true,
       top: 'long',
       shoe: 0x111111,
     });
-    for (let i = 0; i < 4; i++) {
-      const st = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.27), M(0x111111));
-      st.position.set(0, 0.98 + i * 0.11, 0);
-      g.add(st);
-    }
     g.userData.npcFarOk = true;
     g.rotation.order = 'YXZ';
     FB.refs.push({ g, k, u: 0, v: 0, tu: 0, tv: 0, sig: '', sigT: -9 });
@@ -1507,18 +1522,23 @@ function fbDrawBar() {
   g.fillText(downTxt() + '   ' + qTxt() + ' ' + clockTxt(), 1000, 80);
   B.t.needsUpdate = true;
 }
+export const footWatched = () => PV.t - FB.watchT < 0.5;
+export const footTvTex = () => (FB.tv ? FB.tv.rt.texture : FB.rt.texture);
 function updateScreens(dt, dist) {
   if (!FB.rt) return;
-  const card = PV.t < FB.cardUntil;
+  const card = PV.t < FB.cardUntil,
+    watch = footWatched();
   if (FB.cardM.visible !== card) {
     FB.cardM.visible = card;
     if (card) fbDrawCard();
   }
-  /* télé en direct : seulement près du stade (dehors), au plus ~4 fois par seconde */
-  if (card || dist > 110 || PV.inside >= 0) return;
+  /* jumbotron en direct : seulement près du stade (dehors), au plus ~4 fois par seconde ;
+     une télé du jeu sur le poste football : on filme aussi de loin (rendu allégé), même pendant les fiches */
+  const remote = dist > 110 || PV.inside >= 0;
+  if (!watch && (card || remote)) return;
   FB.tvT -= dt;
   if (FB.tvT > 0) return;
-  FB.tvT = 0.25;
+  FB.tvT = remote ? 0.3 : 0.25;
   fbDrawBar();
   const c = tvCamPos();
   FB.cam.position.copy(c.p);
@@ -1526,7 +1546,13 @@ function updateScreens(dt, dist) {
   const old = renderer.getRenderTarget();
   FB.live.visible = FB.barM.visible = false;
   renderer.setRenderTarget(FB.rt);
-  renderNear(FB.cam);
+  if (remote) renderNear(FB.cam, 110, 999);
+  else renderNear(FB.cam);
   renderer.setRenderTarget(old);
   FB.live.visible = FB.barM.visible = true;
+  if (watch) {
+    renderer.setRenderTarget(FB.tv.rt);
+    renderer.render(FB.tv.scene, FB.tv.cam);
+    renderer.setRenderTarget(old);
+  }
 }

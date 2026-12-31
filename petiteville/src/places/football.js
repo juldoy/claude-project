@@ -7,7 +7,7 @@ import { M, T, TM, box, colliders, emit, label, tex } from '../core/textures.js'
 import { spots } from './city.js';
 import { mapLabels } from './zoo.js';
 import { foodMenu, updateCrowd } from './stadium.js';
-import { FB, buildFootballGame, updateFootballGame } from './footballGame.js';
+import { FB, buildFootballGame, footWatched, updateFootballGame } from './footballGame.js';
 import { setPose, standUp } from '../player/player.js';
 import { panel } from './casino.js';
 import { buy, toast } from '../ui/hud.js';
@@ -709,7 +709,7 @@ export function buildFootball() {
   }
   updateFootVendors(0);
   buildFootballGame(G);
-  mapLabels.push({ n: 'Stade Boréal (football)', door: { x: 318, z: -45 } });
+  mapLabels.push({ n: 'Stade Boréal (football)', door: { x: 318, z: -45 }, box: [292, 410, -115, 25] });
   PV.curWhere = cw;
 }
 /* positionne les spectateurs : assis, debout (vague) ou sautant (acclamations) */
@@ -842,7 +842,8 @@ export function updateFootball(dt) {
   }
   const p = PV.player.position,
     dist = Math.hypot(p.x - FOOT.cx, p.z - FOOT.cz),
-    far = dist > 240 || PV.inside >= 0;
+    watched = footWatched(), // une télé regarde le poste football : le match continue et se filme
+    far = (dist > 240 || PV.inside >= 0) && !watched;
   /* joueurs habillés de loin (corps réaliste) seulement quand on est au stade : sinon, vus du Stade de la Baie
      ou de l'aréna, ils prenaient ~270 appels de dessin */
   const farOk = dist < 105 && PV.inside < 0;
@@ -852,7 +853,7 @@ export function updateFootball(dt) {
     for (const r of FB.refs) r.g.userData.npcFarOk = farOk;
   }
   /* de loin (Stade de la Baie, aréna) : joueurs, vendeurs et spectateurs cachés (dessins et triangles économisés) */
-  const show = dist < 118 && PV.inside < 0;
+  const show = (dist < 118 && PV.inside < 0) || watched;
   if (show !== FOOT.shown) {
     FOOT.shown = show;
     for (const o of [
@@ -865,7 +866,7 @@ export function updateFootball(dt) {
       o.visible = show;
     for (const o of FOOT.inst) o.visible = show;
   }
-  updateFootballGame(dt, far, dist);
+  updateFootballGame(dt, far, watched ? Math.min(dist, 160) : dist);
   if (far) return;
   if (PV.t < FOOT.cheerUntil + 0.5 || PV.t - FOOT.waveT < 10.5) placeFootFans();
   footCrowdLod();

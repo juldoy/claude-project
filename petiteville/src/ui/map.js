@@ -112,6 +112,13 @@ export function openMap() {
     x1 = Math.max(x1, b.door.x);
     z0 = Math.min(z0, b.door.z);
     z1 = Math.max(z1, b.door.z);
+    /* lieu plus grand que sa porte (ex. Stade Boréal) : toute son étendue sur la carte */
+    if (b.box) {
+      x0 = Math.min(x0, b.box[0]);
+      x1 = Math.max(x1, b.box[1]);
+      z0 = Math.min(z0, b.box[2]);
+      z1 = Math.max(z1, b.box[3]);
+    }
   });
   const pp = mapWorldPos();
   x0 -= 30;
