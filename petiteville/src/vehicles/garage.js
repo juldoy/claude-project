@@ -63,7 +63,7 @@ export function applyMods(k) {
   const u = k.userData,
     m = carMods(k);
   if (!u.rimMat) {
-    u.rimMat = M(0xd9dde2, 0.2, 1);
+    u.rimMat = M(0xd9dde2, 0.2, 1).clone(); // clone : M() est en cache, partagé par toutes les autos
     u.wheels.forEach(w => {
       if (w.children[1]) w.children[1].material = u.rimMat;
       if (w.children[2]) w.children[2].material = u.rimMat;
