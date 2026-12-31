@@ -198,27 +198,28 @@ export function buildCampBuildings(ta) {
     /* chambre à l'avant (col de cygne) */
     /* cloison courte : passage large vers la chambre côté porte (z 0,2..2,3) */
     f(0.1, 2.3, 2.5, 0xd7ccc8, 3, -1.05);
-    f(1.7, 0.55, 2.0, 0xf5f5f5, 4.55, -0.8);
-    f(1.6, 0.1, 1.9, 0x8e1b1b, 4.6, -0.8, 0.55, false);
-    f(0.12, 1.1, 2.0, 0x6d4c41, 5.4, -0.8);
-    f(0.4, 0.12, 0.6, 0xffffff, 5.1, -1.3, 0.65, false);
-    f(0.4, 0.12, 0.6, 0xffffff, 5.1, -0.3, 0.65, false);
-    spot(3.9, 1.1, 'Faire une sieste', () =>
-      setPose('lie', ox + 4.55, oz - 0.8, PI / 2, 'bed', [ox + 3.9, oz + 1.2], 0.68),
+    /* lit : tête contre le mur du fond (z -2,3), le corps couché s'allonge vers -z depuis les pieds */
+    f(1.6, 0.55, 2.0, 0xf5f5f5, 4.4, -1.25);
+    f(1.5, 0.1, 1.9, 0x8e1b1b, 4.4, -1.2, 0.55, false);
+    f(1.6, 1.1, 0.12, 0x6d4c41, 4.4, -2.2);
+    f(0.6, 0.12, 0.4, 0xffffff, 4.0, -1.92, 0.65, false);
+    f(0.6, 0.12, 0.4, 0xffffff, 4.8, -1.92, 0.65, false);
+    spot(4.4, 0.4, 'Faire une sieste', () =>
+      setPose('lie', ox + 4.4, oz - 0.35, PI, 'bed', [ox + 4.4, oz + 0.6], 0.68),
     );
-    /* cuisine le long du mur du fond */
-    f(2.2, 0.9, 0.6, 0x8d6e63, 1.8, -1.95);
-    f(2.3, 0.05, 0.65, 0xd7ccc8, 1.8, -1.95, 0.9, false);
-    f(2.2, 0.55, 0.35, 0x8d6e63, 1.8, -2.1, 1.6, false);
-    f(0.5, 0.04, 0.4, 0x212121, 2.4, -1.95, 0.95, false);
-    f(0.45, 0.06, 0.35, 0x9e9e9e, 1.2, -1.95, 0.92, false);
-    spot(1.8, -1.2, 'Faire du café', () => {
+    /* cuisine le long du mur du fond, frigo au bout du comptoir contre le mur */
+    f(1.6, 0.9, 0.6, 0x8d6e63, 1.5, -1.95);
+    f(1.7, 0.05, 0.65, 0xd7ccc8, 1.5, -1.95, 0.9, false);
+    f(1.6, 0.55, 0.35, 0x8d6e63, 1.5, -2.1, 1.6, false);
+    f(0.5, 0.04, 0.4, 0x212121, 1.95, -1.95, 0.95, false);
+    f(0.45, 0.06, 0.35, 0x9e9e9e, 1.0, -1.95, 0.92, false);
+    spot(1.5, -1.2, 'Faire du café', () => {
       hold('cafe');
       toast('Un bon café du matin au camping.');
     });
-    /* frigo contre la cloison, au bout du comptoir (ne bloque plus le passage) */
-    f(0.7, 1.9, 0.65, 0xeceff1, 2.55, -1.2);
-    spot(2.2, -0.3, 'Prendre une boisson', () => hold('soda'));
+    f(0.62, 1.9, 0.65, 0xeceff1, 2.64, -1.95);
+    f(0.03, 0.5, 0.04, 0x9e9e9e, 2.36, -1.6, 0.9, false);
+    spot(2.6, -1.1, 'Prendre une boisson', () => hold('soda'));
     /* dînette : table et 2 banquettes */
     f(0.7, 0.06, 0.9, 0xd7ccc8, -0.6, -1.75, 0.72, true);
     f(0.08, 0.72, 0.08, 0x5d4037, -0.6, -1.75, 0, false);
