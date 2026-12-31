@@ -196,7 +196,8 @@ export function buildCampBuildings(ta) {
       ox = S.ox,
       oz = S.oz;
     /* chambre à l'avant (col de cygne) */
-    f(0.1, 2.3, 3.2, 0xd7ccc8, 3, -0.7);
+    /* cloison courte : passage large vers la chambre côté porte (z 0,2..2,3) */
+    f(0.1, 2.3, 2.5, 0xd7ccc8, 3, -1.05);
     f(1.7, 0.55, 2.0, 0xf5f5f5, 4.55, -0.8);
     f(1.6, 0.1, 1.9, 0x8e1b1b, 4.6, -0.8, 0.55, false);
     f(0.12, 1.1, 2.0, 0x6d4c41, 5.4, -0.8);
@@ -215,9 +216,9 @@ export function buildCampBuildings(ta) {
       hold('cafe');
       toast('Un bon café du matin au camping.');
     });
-    /* frigo (côté porte, à droite) */
-    f(0.75, 1.9, 0.65, 0xeceff1, 2.4, 1.85);
-    spot(2.4, 1.0, 'Prendre une boisson', () => hold('soda'));
+    /* frigo contre la cloison, au bout du comptoir (ne bloque plus le passage) */
+    f(0.7, 1.9, 0.65, 0xeceff1, 2.55, -1.2);
+    spot(2.2, -0.3, 'Prendre une boisson', () => hold('soda'));
     /* dînette : table et 2 banquettes */
     f(0.7, 0.06, 0.9, 0xd7ccc8, -0.6, -1.75, 0.72, true);
     f(0.08, 0.72, 0.08, 0x5d4037, -0.6, -1.75, 0, false);
