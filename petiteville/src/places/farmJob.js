@@ -3,10 +3,11 @@ import { PV } from '../core/state.js';
 import { kaching, noise, tone } from '../audio.js';
 import { gc } from '../characters.js';
 import { PI, scene } from '../core/engine.js';
-import { M, box, label } from '../core/textures.js';
+import { M, box, colliders, label } from '../core/textures.js';
 import { cars, spots } from './city.js';
 import { mergeGeos } from './farm.js';
 import { mapLabels } from './zoo.js';
+import { BARN } from '../player/emotes.js';
 import { makeCar } from '../vehicles/car.js';
 import { hud, toast } from '../ui/hud.js';
 import { addProp, propSign } from '../world/props.js';
@@ -15,6 +16,9 @@ import { addProp, propSign } from '../world/props.js';
    Champ de blé à l'ouest du pâturage (x -657..-639, z -44..-8), grille de cases de 1,5 m.
    Cycle : labourer (tracteur + charrue) → semer (tracteur + semoir) → le blé pousse (accéléré) →
    récolter (moissonneuse-batteuse : coupe, balles de paille, réservoir) → vider le grain au silo → recommencer.
+   Ensuite (demande de Jul) : ramasser les balles de paille avec le tracteur (pique à l'avant, remorque de 6 balles) et
+   les monter au grenier de la grange par le convoyeur (côté est) ; elles s'empilent dans le grenier (intérieur).
+   Le labour ne recommence qu'une fois toutes les balles ramassées et la remorque vide.
    Les outils du tracteur se baissent tout seuls dans le champ (pas de bouton : « Descendre » reste au bouton d'action).
    Le sol du champ = une texture canevas (une couleur par case), le blé = un InstancedMesh (3 touffes par case). */
 export const FJ = {
@@ -26,7 +30,14 @@ export const FJ = {
   nx: 12,
   nz: 24,
   cells: null, // 0 chaume, 1 labouré, 2 semé, 3 mûr, 4 récolté
-  stage: 'plow', // plow | seed | grow | harvest
+  stage: 'plow', // plow | seed | grow | harvest | bales
+  load: 0, // balles sur la remorque du tracteur
+  conv: [], // balles qui montent sur le convoyeur
+  convK: 0, // balles en cours de déchargement (à lancer + sur le convoyeur)
+  convQ: 0, // balles encore à lancer sur le convoyeur
+  convT: 0,
+  loft: 0, // balles livrées au grenier
+  fullT: 0,
   growT: 0,
   tank: 0,
   cut: 0,
@@ -46,7 +57,11 @@ const STAGE_TXT = {
   seed: 'Semis',
   grow: 'Le blé pousse',
   harvest: 'Récolte',
+  bales: 'Balles',
 };
+const TRAIL_MAX = 6;
+/* convoyeur à balles : du sol (est de la grange) jusqu'à la porte du grenier */
+const CONV = { x0: -576.5, y0: 0.75, x1: -585.3, y1: 5.1, z: 26.5 };
 /* couleurs des cases du sol selon l'état */
 const SOIL = ['#8f8a4a', '#5a3d24', '#5f4328', '#6e5530', '#a99b56'];
 
@@ -170,6 +185,89 @@ export function buildFarmJob() {
   F.combine = cb;
   park(makeCar(0x7b4a2a, 'cheval'), -606.5, -16, PI / 2);
   park(makeCar(0xe8e0d0, 'cheval'), -606.5, -19.5, PI / 2);
+  buildConveyor();
+}
+
+/* convoyeur incliné à l'est de la grange, porte du grenier, et balles empilées au grenier (intérieur de la grange) */
+function buildConveyor() {
+  const C = CONV,
+    L = Math.hypot(C.x1 - C.x0, C.y1 - C.y0),
+    a = Math.atan2(C.y1 - C.y0, C.x0 - C.x1),
+    mx = (C.x0 + C.x1) / 2,
+    my = (C.y0 + C.y1) / 2;
+  const g = new THREE.Group();
+  g.position.set(mx, my, C.z);
+  g.rotation.z = -a;
+  scene.add(g);
+  const mk = (w, h, d, m, x, y, z) => {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    o.position.set(x, y, z);
+    o.castShadow = true;
+    g.add(o);
+    return o;
+  };
+  const red = M(0xc62828, 0.5),
+    dk = M(0x263238, 0.7),
+    belt = M(0x212121, 0.9);
+  mk(L, 0.06, 1.0, belt, 0, 0.12, 0);
+  for (const sz of [-0.55, 0.55]) mk(L, 0.28, 0.08, red, 0, 0.12, sz);
+  for (let k = 0; k < 14; k++) mk(0.06, 0.05, 1.0, dk, -L / 2 + (k + 0.5) * (L / 14), 0.17, 0);
+  /* pattes (verticales) */
+  for (const [t, sz] of [
+    [0.15, -0.5],
+    [0.15, 0.5],
+    [0.55, -0.5],
+    [0.55, 0.5],
+  ]) {
+    const x = C.x0 + (C.x1 - C.x0) * t,
+      y = C.y0 + (C.y1 - C.y0) * t;
+    box(0.12, y, 0.12, 0x37474f, x, 0, C.z + sz);
+  }
+  /* trémie au pied et moteur */
+  box(1.4, 0.7, 1.4, 0xc62828, C.x0 + 0.5, 0.05, C.z);
+  box(0.5, 0.4, 0.4, 0x37474f, C.x0 + 0.4, 0.75, C.z - 0.8);
+  /* porte du grenier ouverte sur le mur est de la grange */
+  box(0.08, 1.6, 1.6, 0x1b0f08, -584.93, 4.3, C.z);
+  box(0.12, 0.12, 1.8, 0xffffff, -584.9, 5.95, C.z);
+  colliders.push({ x0: C.x1, x1: C.x0 + 1.2, z0: C.z - 0.7, z1: C.z + 0.7 });
+  {
+    const l = label('CONVOYEUR À BALLES', '#c62828', '#fff', 2.2, 0.5);
+    l.position.set(C.x0 + 1.25, 1.6, C.z);
+    l.rotation.y = PI / 2;
+  }
+  /* balles qui montent (6 au plus à la fois) */
+  for (let k = 0; k < TRAIL_MAX; k++) {
+    const m = baleMesh();
+    m.position.set(C.x0, C.y0 + 0.75, C.z);
+    m.visible = false;
+    m.userData.fjConv = true;
+    scene.add(m);
+    FJ.conv.push({ m, t: -1 });
+  }
+  /* grenier de la grange : 8 places (2 rangées de 4) qui se remplissent */
+  if (BARN.i >= 0) {
+    FJ.loftM = [];
+    for (const z of [-6.6, -5.95])
+      for (const x of [-3.4, -2.3, 2.3, 3.4]) {
+        const m = new THREE.Mesh(
+          gc('fj_sq', () => new THREE.BoxGeometry(1.05, 0.55, 0.6)),
+          M(0xd9b24a, 1),
+        );
+        m.position.set(BARN.ox + x, 3.03, z);
+        m.visible = false;
+        m.userData.fjLoft = true;
+        scene.add(m);
+        FJ.loftM.push(m);
+      }
+  }
+}
+function baleMesh() {
+  const m = new THREE.Mesh(
+    gc('fj_bale', () => new THREE.CylinderGeometry(0.65, 0.65, 1.2, 14).rotateZ(PI / 2)),
+    M(0xd9b64a, 0.95),
+  );
+  m.castShadow = true;
+  return m;
 }
 
 /* charrue et semoir attelés à l'arrière du tracteur (un seul visible selon l'étape) */
@@ -216,8 +314,49 @@ function addTools(k) {
   }
   k.add(seed);
   seed.visible = false;
+  /* pique à balles à l'avant, remorque plate à l'arrière (6 places de balles) */
+  const spear = new THREE.Group();
+  spear.position.set(0, 0, 1.9);
+  mk(new THREE.BoxGeometry(1.4, 0.12, 0.12), dk, 0, 0.7, 0, spear);
+  for (const sx of [-0.35, 0.35]) {
+    const t = mk(new THREE.CylinderGeometry(0.03, 0.05, 1.0, 6).rotateX(PI / 2), steel, sx, 0.7, 0.5, spear);
+    t.castShadow = false;
+  }
+  mk(new THREE.CylinderGeometry(0.05, 0.07, 1.2, 6).rotateX(PI / 2), steel, 0, 0.7, 0.6, spear);
+  k.add(spear);
+  const trail = new THREE.Group();
+  trail.position.set(0, 0, -3.9);
+  mk(new THREE.BoxGeometry(0.15, 0.15, 1.2), dk, 0, 0.6, 1.4, trail);
+  mk(new THREE.BoxGeometry(2.3, 0.14, 3.6), M(0x8d6e4a, 0.8), 0, 0.75, 0, trail);
+  for (const sx of [-1.18, 1.18]) mk(new THREE.BoxGeometry(0.06, 0.3, 3.6), red, sx, 0.9, 0, trail);
+  for (const sx of [-1.05, 1.05]) {
+    const w = mk(
+      new THREE.CylinderGeometry(0.38, 0.38, 0.25, 12).rotateZ(PI / 2),
+      M(0x141414, 0.9),
+      sx,
+      0.38,
+      0,
+      trail,
+    );
+    w.castShadow = false;
+  }
+  const slots = [];
+  for (let r = 0; r < 2; r++)
+    for (let c = 0; c < 3; c++) {
+      const b = baleMesh();
+      b.position.set(0, 1.47 + r * 1.3, -1.2 + c * 1.2);
+      b.rotation.y = PI / 2;
+      b.visible = false;
+      trail.add(b);
+      slots.push(b);
+    }
+  k.add(trail);
+  spear.visible = trail.visible = false;
   k.userData.plow = plow;
   k.userData.seed = seed;
+  k.userData.spear = spear;
+  k.userData.trail = trail;
+  k.userData.slots = slots;
 }
 
 /* ---------- grille du champ ---------- */
@@ -295,6 +434,10 @@ function jobHint() {
   if (F.stage === 'plow')
     return 'Prends le tracteur vert dans la cour et laboure tout le champ de blé (derrière le pâturage).';
   if (F.stage === 'seed') return 'Le champ est labouré! Repasse avec le tracteur : le semoir sème le blé.';
+  if (F.stage === 'bales')
+    return F.load >= TRAIL_MAX
+      ? "La remorque est pleine : décharge les balles au convoyeur, à l'est de la grange."
+      : "Ramasse les balles de paille avec le tracteur (pique à l'avant), puis monte-les au grenier par le convoyeur.";
   if (F.stage === 'grow') return 'Le blé pousse… Va chercher la moissonneuse-batteuse verte près de la grange.';
   return F.tank >= TANK_MAX
     ? 'Le réservoir est plein : va vider le grain au silo, à côté de la grange.'
@@ -320,9 +463,14 @@ function unload(pay) {
   let msg = 'Grain livré au silo! +' + pay + ' $';
   if (F.stage === 'harvest' && count(3) === 0) {
     PV.money += 20;
-    msg += ' · Récolte terminée! Bonus +20 $. Le champ est prêt à être labouré de nouveau.';
-    F.stage = 'plow';
-    for (let i = 0; i < F.cells.length; i++) setCell(i, 0);
+    if (baleLeft()) {
+      msg += ' · Récolte terminée! Bonus +20 $. Ramasse les balles de paille avec le tracteur.';
+      F.stage = 'bales';
+    } else {
+      msg += ' · Récolte terminée! Bonus +20 $. Le champ est prêt à être labouré.';
+      F.stage = 'plow';
+      for (let i = 0; i < F.cells.length; i++) setCell(i, 0);
+    }
   }
   hud();
   toast(msg, 6000);
@@ -346,7 +494,10 @@ export function updateFarmJob(dt) {
   /* le tracteur est créé par city.js après les lieux : on l'équipe au premier passage */
   if (!F.tractor) {
     F.tractor = cars.find(c => c.userData.type === 'tracteur' && c.position.x < -500) || null;
-    if (F.tractor) addTools(F.tractor);
+    if (F.tractor) {
+      addTools(F.tractor);
+      F.tractor.userData.act = tractorAct;
+    }
   }
   const p = PV.player.position,
     near = PV.inside < 0 && p.x < -560 && p.x > -700 && p.z > -80 && p.z < 60;
@@ -384,12 +535,14 @@ export function updateFarmJob(dt) {
   if (T) {
     const tu = T.userData,
       tool = F.stage === 'seed' ? tu.seed : tu.plow;
-    tu.plow.visible = F.stage !== 'seed';
-    tu.seed.visible = F.stage === 'seed';
+    const bal = F.stage === 'bales' || F.load > 0 || F.convK > 0;
+    tu.plow.visible = !bal && F.stage !== 'seed';
+    tu.seed.visible = !bal && F.stage === 'seed';
+    tu.spear.visible = tu.trail.visible = bal;
     const rx = T.position.x - Math.sin(tu.h) * 2.8,
       rz = T.position.z - Math.cos(tu.h) * 2.8,
       inF = cellAt(rx, rz) >= 0 || cellAt(T.position.x, T.position.z) >= 0,
-      down = inF && (F.stage === 'plow' || F.stage === 'seed');
+      down = inF && !bal && (F.stage === 'plow' || F.stage === 'seed');
     tool.position.y += ((down ? 0 : 0.35) - tool.position.y) * Math.min(1, dt * 5);
     tu.max = down ? 5.5 : 9;
     if (k === T && down && Math.abs(tu.vf || 0) > 0.4) {
@@ -407,6 +560,30 @@ export function updateFarmJob(dt) {
       }
     }
   }
+  /* balles : piquées à l'avant du tracteur → remorque ; déchargées au convoyeur */
+  if (T && k === T && F.bales.length) {
+    const tu = T.userData,
+      fx = T.position.x + Math.sin(tu.h) * 2.6,
+      fz = T.position.z + Math.cos(tu.h) * 2.6;
+    for (const b of F.bales) {
+      if (b.got || !b.o.visible) continue;
+      if (Math.hypot(b.o.position.x - fx, b.o.position.z - fz) > 1.9) continue;
+      if (F.load >= TRAIL_MAX) {
+        if (PV.t - F.fullT > 6) {
+          F.fullT = PV.t;
+          toast("Remorque pleine! Va décharger au convoyeur, à l'est de la grange.", 4500);
+        }
+        break;
+      }
+      collectBale(b);
+    }
+  }
+  if (F.stage === 'bales' && !baleLeft() && F.load === 0 && F.convK === 0) {
+    F.stage = 'plow';
+    for (let i = 0; i < F.cells.length; i++) setCell(i, 0);
+    toast('Toutes les balles sont au grenier! Le champ est prêt à être labouré.', 6000);
+  }
+  updateConveyor(dt);
   /* moissonneuse : coupe le blé devant elle, remplit le réservoir, laisse des balles de paille */
   const Cb = F.combine;
   if (Cb) {
@@ -454,7 +631,7 @@ export function updateFarmJob(dt) {
   }
   /* bandeau du haut : progression de l'étape quand on conduit un engin de la ferme */
   let txt = '';
-  if (k === T || k === Cb || F.stage === 'grow') {
+  if (k === T || k === Cb || F.stage === 'grow' || F.convK > 0) {
     const N = F.cells.length,
       pc =
         F.stage === 'plow'
@@ -463,8 +640,14 @@ export function updateFarmJob(dt) {
             ? count(2) / N
             : F.stage === 'grow'
               ? Math.min(1, F.growT / 30)
-              : 1 - count(3) / N;
+              : F.stage === 'harvest'
+                ? 1 - count(3) / N
+                : 1;
     txt = STAGE_TXT[F.stage] + ' ' + Math.round(pc * 100) + ' %';
+    if (F.stage === 'bales') {
+      const n = F.bales.filter(b => b.got).length;
+      txt = 'Balles ' + n + '/' + F.bales.length + ' · Remorque ' + F.load + '/' + TRAIL_MAX;
+    }
     if (k === Cb) txt += ' · Réservoir ' + Math.round((F.tank / TANK_MAX) * 100) + ' %';
   }
   if (txt !== F.txt && PV.t - F.hudT > 0.3) {
@@ -475,25 +658,30 @@ export function updateFarmJob(dt) {
   }
 }
 
-/* balles rondes de paille laissées derrière la moissonneuse (12 au plus : la plus vieille est recyclée) */
+/* balles rondes de paille laissées derrière la moissonneuse (24 au plus ; une balle ramassée est réutilisée) */
 function dropBale(x, z, h) {
   const F = FJ;
   if (cellAt(x, z) < 0 && Math.abs(x - (F.x0 + F.x1) / 2) > 14) return;
   let b;
-  if (F.bales.length < 12) {
-    const m = new THREE.Mesh(
-      gc('fj_bale', () => new THREE.CylinderGeometry(0.65, 0.65, 1.2, 14).rotateZ(PI / 2)),
-      M(0xd9b64a, 0.95),
-    );
-    m.castShadow = true;
+  const free = F.bales.find(q => q.got);
+  if (!free && F.bales.length < 24) {
+    const m = baleMesh();
     m.position.set(x, 0.65, z);
     m.rotation.y = h;
     scene.add(m);
     b = addProp(m, 0.25, { bounce: 0.35, snd: 160 });
     F.bales.push(b);
   } else {
-    b = F.bales.shift();
-    F.bales.push(b);
+    b = free || F.bales[0];
+    if (!free) {
+      F.bales.shift();
+      F.bales.push(b);
+    }
+    b.got = false;
+    b.o.visible = true;
+    b.hitT = 0;
+    b.c.dead = false;
+    if (!colliders.includes(b.c)) colliders.push(b.c);
     b.o.position.set(x, 0.65, z);
     b.o.rotation.set(0, h, 0);
     b.v.set(0, 0, 0);
@@ -509,4 +697,83 @@ function dropBale(x, z, h) {
     b.home.c = { ...c };
   }
   noise(0.2, 300, 0.12);
+}
+
+const baleLeft = () => FJ.bales.some(b => !b.got);
+/* une balle piquée : elle disparaît du champ et apparaît sur la remorque */
+function collectBale(b) {
+  const F = FJ;
+  b.got = true;
+  b.moving = false;
+  b.hitT = 0;
+  b.o.visible = false;
+  b.c.dead = true;
+  F.load++;
+  setSlots();
+  noise(0.25, 260, 0.2);
+  tone(520, 0.08, 0, 'triangle', 0.05);
+  if (F.load >= TRAIL_MAX) toast("Remorque pleine! Va décharger au convoyeur, à l'est de la grange.", 4500);
+}
+function setSlots() {
+  const T = FJ.tractor;
+  if (T) T.userData.slots.forEach((m, i) => (m.visible = i < FJ.load));
+}
+/* action du tracteur : décharger la remorque au pied du convoyeur */
+function tractorAct() {
+  const F = FJ,
+    T = F.tractor;
+  if (F.convK > 0) return { label: 'Déchargement…', act: () => {} };
+  if (F.load > 0 && Math.hypot(T.position.x - CONV.x0, T.position.z - CONV.z) < 7)
+    return { label: 'Décharger les balles (' + F.load + ')', act: startUnload };
+  return null;
+}
+function startUnload() {
+  const F = FJ;
+  if (F.load <= 0 || F.convK > 0) return;
+  F.convK = F.convQ = F.load;
+  F.convT = 0;
+  noise(0.6, 200, 0.2);
+  toast('Les balles montent au grenier! +2 $ par balle.', 4000);
+}
+/* une balle part de la remorque toutes les 0,9 s, monte le convoyeur et entre au grenier */
+function updateConveyor(dt) {
+  const F = FJ,
+    C = CONV;
+  if (F.convQ > 0 && F.load > 0) {
+    F.convT -= dt;
+    const free = F.conv.find(q => q.t < 0);
+    if (F.convT <= 0 && free) {
+      F.convT = 0.9;
+      F.convQ--;
+      F.load--;
+      setSlots();
+      free.t = 0;
+      free.m.visible = true;
+      noise(0.15, 300, 0.1);
+    }
+  }
+  for (const q of F.conv) {
+    if (q.t < 0) continue;
+    q.t += dt / 4;
+    const t = Math.min(1, q.t);
+    q.m.position.set(C.x0 + (C.x1 - C.x0) * t, C.y0 + (C.y1 - C.y0) * t + 0.75, C.z);
+    q.m.rotation.set(0, PI / 2, 0);
+    if (q.t >= 1) {
+      q.t = -1;
+      q.m.visible = false;
+      F.convK--;
+      F.loft++;
+      PV.money += 2;
+      kaching();
+      if (F.loftM) F.loftM.forEach((m, i) => (m.visible = i < F.loft));
+      hud();
+      if (F.convK === 0)
+        toast(
+          F.loft >= 8
+            ? 'Balles rentrées! Le grenier de la grange est plein.'
+            : 'Balles rentrées au grenier de la grange!',
+          4000,
+        );
+    }
+  }
 }
