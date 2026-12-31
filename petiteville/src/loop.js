@@ -29,7 +29,6 @@ import { arenaCamClamp, arenaSeatMenu, crowdAt, updateArena } from './places/are
 import { updateCruise } from './places/cruise.js';
 import { ARC, updateArcade } from './places/arcade.js';
 import { updateChocoOut } from './places/chocolaterie.js';
-import { updateHeroHQ } from './places/heroHQ.js';
 import { B, buildCity, cars, coins, npcs, spots, spreadWalkers } from './places/city.js';
 import { enter, exitTo, setIndoor } from './places/doors.js';
 import { PARK, RIDE, updatePark, updateRide } from './places/fantasia.js';
@@ -410,7 +409,6 @@ export function update(dt) {
   updateKids(dt);
   updateUsine(dt);
   updateChocoOut(dt);
-  updateHeroHQ(dt);
   updateWaterTower(dt);
   updateCorn(dt);
   audioWatch();
