@@ -41,7 +41,8 @@ export const PV = {
   jumpVY: 0,
   jumping: false,
   floorY: 0,
-  deckY: 0, // hauteur du plancher de l'intérieur courant (ponts du navire de croisière), 0 ailleurs
+  deckY: 0,
+  fov: 0, // angle de vue imposé (longue-vue de la promenade), 0 = normal (58) // hauteur du plancher de l'intérieur courant (ponts du navire de croisière), 0 ailleurs
   hopT: -9,
   hopP: null,
   // places/fantasia
