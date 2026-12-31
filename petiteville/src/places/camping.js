@@ -32,6 +32,7 @@ import {
 } from './campUnits.js';
 import { buildCampBuildings } from './campBuildings.js';
 import { buildPetanque, updatePetanque } from './campPetanque.js';
+import { buildCampInteriors, updateCampInteriors } from './campInteriors.js';
 
 /* ---------- Camping du Lac-Vert (à l'ouest du parc aquatique, x -492..-362, z -158..-8) ----------
    Entrée sur la route de campagne (x -400), allée principale nord-sud, 3 allées est-ouest (z -50, -95, -140).
@@ -50,6 +51,7 @@ export const CAMP = {
   wood: false,
   roast: null,
   poch: null,
+  visits: [] /* unités visitables (campInteriors.js) */,
   gate: null,
   perfect: 0,
   v: null /* vecteurs/couleurs réutilisés (créés au build) */,
@@ -315,6 +317,7 @@ function buildUnit(I) {
   if (unit === 'roul' || unit === 'fifth') {
     const T = trailer(ux, uz, rotU, { kind: unit, acc, L: unit === 'fifth' ? 11 : 7.6 + (n % 3) * 0.6 });
     awnFront = T;
+    CAMP.visits.push({ kind: unit, g: T.g, doorX: T.doorX, W: T.W });
     const [cx, cz] = W(-5.2, 3.3);
     campCar(
       unit === 'fifth' ? 'pickup' : n % 2 ? 'jeep' : 'pickup',
@@ -328,7 +331,14 @@ function buildUnit(I) {
     const [cx, cz] = W(-5.2, 3.3);
     campCar('pickup', 0x8e1b1b, cx, cz, carH);
   } else if (unit === 'A' || unit === 'C') {
-    campCar(unit === 'A' ? 'motorise' : 'vrc', unit === 'A' ? 0xf2efe6 : 0xf5f5f5, ux, uz, s > 0 ? -PI / 2 : PI / 2);
+    const car = campCar(
+      unit === 'A' ? 'motorise' : 'vrc',
+      unit === 'A' ? 0xf2efe6 : 0xf5f5f5,
+      ux,
+      uz,
+      s > 0 ? -PI / 2 : PI / 2,
+    );
+    CAMP.visits.push({ kind: unit, car });
   } else if (unit === 'van') {
     campCar('fourgonnette', 0x2e7d32, ux, uz, s > 0 ? -PI / 2 : PI / 2);
   } else if (unit === 'tt') {
@@ -862,6 +872,7 @@ export function buildCamping() {
     }
   });
   buildCampers(sites);
+  buildCampInteriors(CAMP.visits);
   /* bande centrale (entre les rangées z -50 et -95) : bloc sanitaire, feu communautaire, jeu de poches */
   buildCommunityFire(-450, -72.5);
   buildPoches();
@@ -922,6 +933,7 @@ export function buildCamping() {
 export function updateCamping(dt) {
   const p = PV.player.position;
   updateRoast();
+  updateCampInteriors();
   if (PV.inside >= 0) return;
   if (Math.abs(p.x - CAMP.cx) > 140 || Math.abs(p.z - CAMP.cz) > 140) return;
   updateGate(dt);
