@@ -44,6 +44,7 @@ import { updateOuest } from './places/ouest.js';
 import { AQ, aqPeopleAt, updateAquapark } from './places/aquapark.js';
 import { updateAirport } from './places/airport.js';
 import { updateQuarry } from './places/quarry.js';
+import { FJ, updateFarmJob } from './places/farmJob.js';
 import { updateHospital } from './places/hospital.js';
 import { updateHeist } from './places/bankHeist.js';
 import { updateCassy } from './places/dealer.js';
@@ -399,6 +400,7 @@ export function update(dt) {
   updateAquapark(dt);
   updateAirport();
   updateQuarry(dt);
+  updateFarmJob(dt);
   updateHospital(dt);
   updateHeist(dt);
   updateCassy(dt);
@@ -1338,6 +1340,7 @@ export function start(d) {
         return RIDE;
       },
       PARK,
+      FJ,
       QUEUES,
       AQ,
       get CAMFN() {

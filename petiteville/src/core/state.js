@@ -93,6 +93,7 @@ export const PV = {
   // player/emotes
   emote: null,
   loftOn: false,
+  farmTxt: '', // places/farmJob : progression du travail aux champs affichée en haut (vide = rien)
   bjump: null,
   // controls
   steer: 0,

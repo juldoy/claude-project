@@ -26,6 +26,7 @@ import { buildFootball } from './football.js';
 import { buildArena } from './arena.js';
 import { buildAquapark } from './aquapark.js';
 import { buildQuarry } from './quarry.js';
+import { buildFarmJob } from './farmJob.js';
 import { buildCassy } from './dealer.js';
 import { buildCruise } from './cruise.js';
 import { buildOuest } from './ouest.js';
@@ -659,6 +660,7 @@ export function buildPlaces() {
   buildAquapark();
   buildAirport();
   buildQuarry();
+  buildFarmJob();
   buildHospital();
   buildFantasia3();
   buildToutouGames();
