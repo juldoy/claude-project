@@ -155,7 +155,7 @@ function topPopcorn(x, y, z) {
     },
   );
 }
-function topHotdog(x, y0, z) {
+export function topHotdog(x, y0, z) {
   const y = y0 + 0.35;
   const bun = gg('bun', () => new THREE.CapsuleGeometry(0.42, 2.1, 4, 12));
   mesh(bun, M(0xe0a960, 0.8), x, y + 0.5, z - 0.12, { rz: PI / 2, s: [1, 1, 0.75], shadow: true });
@@ -175,7 +175,7 @@ function topHotdog(x, y0, z) {
   for (let k = 0; k < 6; k++) mesh(mg, M(0xffd600, 0.4), x - 1.1 + k * 0.44, y + 1.1, z, { ry: k % 2 ? 0.7 : -0.7 });
 }
 /* machines derrière le comptoir */
-function machine(kind, x, z) {
+export function machine(kind, x, z) {
   if (kind === 'cotton') {
     box(0.8, 0.85, 0.6, 0xeceff1, x, 0.12, z);
     mesh(
@@ -229,7 +229,7 @@ function machine(kind, x, z) {
 }
 
 /* ---- kiosque complet ; face vers +z, comptoir en z ---- */
-function stand(o) {
+export function stand(o) {
   /* construit face à +z, puis tourne tout le kiosque de `rot` autour de (x, z) pour qu'il fasse face au chemin */
   const n0 = scene.children.length,
     c0 = colliders.length,
@@ -391,7 +391,7 @@ function standBody({ x, z, name, col, c2, menu, top, machines, skin, fem }) {
 
 /* ---- table à parasol avec chaises (toutes assoyables, sauf celles prises par un PNJ) ---- */
 const SEAT_H = 0.46;
-function patio(x, z, col, chairs, guests = []) {
+export function patio(x, z, col, chairs, guests = []) {
   const cc = parseInt(col.slice(1), 16);
   mesh(
     gg('ttop', () => new THREE.CylinderGeometry(0.55, 0.55, 0.05, 16)),

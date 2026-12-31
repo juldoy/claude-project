@@ -34,6 +34,7 @@ import { enter, exitTo, setIndoor } from './places/doors.js';
 import { PARK, RIDE, updatePark, updateRide } from './places/fantasia.js';
 import { QUEUES, updateFantasia2 } from './places/fantasia2.js';
 import { updateFantasia3 } from './places/fantasia3.js';
+import { updatePromenade } from './places/promenade.js';
 import { updateToutouGames } from './places/toutouGames.js';
 import { animalCar, updateCorn } from './places/farm.js';
 import { updateUsine } from './places/industrie.js';
@@ -396,6 +397,7 @@ export function update(dt) {
   updatePark(dt);
   updateFantasia2(dt);
   updateFantasia3(dt);
+  updatePromenade(dt);
   updateToutouGames(dt);
   updateAquapark(dt);
   updateAirport();
@@ -1170,8 +1172,8 @@ export function update(dt) {
       camera.fov = 72;
       camera.updateProjectionMatrix();
     }
-  } else if (camera.fov !== 58) {
-    camera.fov = 58;
+  } else if (camera.fov !== (PV.fov || 58)) {
+    camera.fov = PV.fov || 58;
     camera.updateProjectionMatrix();
   }
   if (0) {
