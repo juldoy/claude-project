@@ -31,6 +31,7 @@ import {
   trailer,
 } from './campUnits.js';
 import { buildCampBuildings } from './campBuildings.js';
+import { buildPetanque, updatePetanque } from './campPetanque.js';
 
 /* ---------- Camping du Lac-Vert (à l'ouest du parc aquatique, x -492..-362, z -158..-8) ----------
    Entrée sur la route de campagne (x -400), allée principale nord-sud, 3 allées est-ouest (z -50, -95, -140).
@@ -864,6 +865,7 @@ export function buildCamping() {
   /* bande centrale (entre les rangées z -50 et -95) : bloc sanitaire, feu communautaire, jeu de poches */
   buildCommunityFire(-450, -72.5);
   buildPoches();
+  blockers.push(buildPetanque());
   blockers.push([-457, -443, -79.5, -65.5], [-384, -368, -76, -69]);
   /* station de vidange */
   {
@@ -924,6 +926,7 @@ export function updateCamping(dt) {
   if (Math.abs(p.x - CAMP.cx) > 140 || Math.abs(p.z - CAMP.cz) > 140) return;
   updateGate(dt);
   updatePoch(dt);
+  updatePetanque(dt);
   /* flammes qui dansent (seulement les foyers proches) */
   for (const f of CAMP.fires) {
     if (!f.lit || Math.abs(p.x - f.x) > 45 || Math.abs(p.z - f.z) > 45) continue;
