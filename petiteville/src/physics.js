@@ -140,7 +140,7 @@ export function physics(dt, ix, iy) {
                 (1 - Math.min(0.45, (Math.abs(vf) / u.max) * 0.45));
         PV.steer += (si - PV.steer) * Math.min(1, dt * (si === 0 ? 10 : 6));
       }
-      u.w += (-PV.steer * 2.3 * Math.max(-1, Math.min(1, vf / 7)) - u.w) * Math.min(1, dt * 5);
+      u.w += (-PV.steer * (u.steerK || 2.3) * Math.max(-1, Math.min(1, vf / 7)) - u.w) * Math.min(1, dt * 5);
     } else if (u.drive && !u.sink) {
       /* auto pilotée par le jeu (poursuite de police, bankHeist.js) : [vitesse avant, vitesse de lacet] */
       [vf, u.w] = u.drive(dt, vf);

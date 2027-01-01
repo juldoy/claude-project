@@ -171,6 +171,13 @@ Le code vient d'un seul gros script, découpé automatiquement en modules (déc.
     parterre debout (foule instanciée qui saute au refrain), estrades, loges vitrées, vendeurs de bière, 2 écrans
     latéraux + tableau central 4 faces (télé en direct). Places : `sitArena('stands'|'floor'|'loge')`, pose
     `extra:'arena'` + `CAMFN` (corps caché en vue « mes yeux »). Le soleil est baissé quand on est dedans.
+  - Circuit des Aurores, F1 (`places/f1Track.js` = tracé et décor, `F1` ; `places/f1Race.js` = course, `F1R` ;
+    `vehicles/f1car.js` = monoplace `CARS.f1`, `F1_TEAMS` : 8 écuries inventées) : au nord du Stade Boréal (x 240..430,
+    z -160..-405). Tracé = Catmull-Rom fermée échantillonnée aux 2 m (`F1.P/T/Nn/K`, `F1.V` vitesse conseillée, `f1Near`,
+    `f1Lat`), échantillon 0 = ligne de départ. Stands (8 garages ouverts, une F1 conduisible par garage), estrades au sud
+    (`f1SeatSit` : regarder une course de 8 pilotes du jeu), podium. Course : `f1StartRace(tours)` ; pilotes du jeu =
+    `userData.drive` (physics.js), 5 feux, tours par progression (pas de raccourci), prix 3000 $ → 100 $, podium si top 3.
+    `userData.steerK` (physics.js) = braquage propre au véhicule. F1 garées et enseignes (`F1.det`) cachées de loin (perf).
   - Quai des croisières (`places/cruise.js`, `CRUISE`) : plage prolongée vers l'ouest (mur de limite raccourci à x<-272),
     grande jetée x -218..-198, z 57..172 (`docks` dans `swim.js`, `seaBlocks` dans `boats.js`), navire « Étoile Boréale »
     amarré à l'ouest (coque `buildShipHull`). Les 4 ponts sont de **vrais étages dans le navire** (on voit la ville et la mer) :

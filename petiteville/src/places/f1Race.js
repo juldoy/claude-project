@@ -1,0 +1,475 @@
+import * as THREE from 'three';
+import { PV } from '../core/state.js';
+import { $, PI } from '../core/engine.js';
+import { tone } from '../audio.js';
+import { F1, f1Lat, f1Near, onF1Track } from './f1Track.js';
+import { F1_TEAMS } from '../vehicles/f1car.js';
+import { setPose, standUp } from '../player/player.js';
+import { panel } from './casino.js';
+import { hud, toast } from '../ui/hud.js';
+import { closeMenu } from '../ui/menus.js';
+import { toggleCar } from '../physics.js';
+
+/* ---------- Course de F1 au Circuit des Aurores ----------
+   8 monoplaces (celles des garages) : le joueur + 7 pilotes du jeu, ou 8 pilotes du jeu quand on regarde des estrades.
+   Pilotes du jeu : userData.drive (physics.js) = poursuite d'un point devant sur la piste, vitesse selon F1.V × habileté,
+   couloir décalé pour dépasser. Départ aux 5 feux rouges. Tours comptés par la progression le long du tracé
+   (pas de raccourci : l'échantillon courant n'avance que de proche en proche). */
+export const F1R = {
+  on: false,
+  watch: false, // course regardée des estrades (sans le joueur)
+  laps: 3,
+  phase: '', // 'lights' | 'go' | 'done'
+  t: 0,
+  racers: [], // {k, i, lap, lane, skill, fin, best, lapT0, stuck, me}
+  me: null,
+  results: null,
+  podiumT: 0,
+  podiumPos: 0,
+  podiumStage: 0,
+  seat: null,
+  look: 0,
+  lookP: 0,
+  lastYaw: 0,
+  hud: null,
+  lit: -1,
+  visT: 0,
+};
+const angD = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const fmt = t => {
+  const m = Math.floor(t / 60),
+    s = t - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+};
+const f1Ord = p => (p === 1 ? '1re' : p + 'e');
+
+function hudEl() {
+  if (F1R.hud) return F1R.hud;
+  const e = document.createElement('div');
+  e.id = 'f1hud';
+  e.style.cssText =
+    'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 56px);transform:translateX(-50%);z-index:4;' +
+    'pointer-events:none;background:rgba(10,20,40,.72);color:#fff;font:600 14px system-ui,sans-serif;padding:6px 12px;' +
+    'border-radius:12px;text-align:center;display:none;white-space:nowrap';
+  document.body.appendChild(e);
+  F1R.hud = e;
+  return e;
+}
+function showHud(html) {
+  const e = hudEl();
+  if (html == null) e.style.display = 'none';
+  else {
+    e.style.display = 'block';
+    if (e.innerHTML !== html) e.innerHTML = html;
+  }
+}
+function setLights(n, green = false) {
+  F1.lightM.forEach((m, k) => {
+    const on = green || k < n;
+    m.color.set(on ? (green ? 0x00e676 : 0xff1744) : 0x220000);
+    m.emissive.set(on ? (green ? 0x00c853 : 0xff1744) : 0x000000);
+  });
+}
+const lightsHtml = (n, green) =>
+  '<div style="display:flex;gap:6px;justify-content:center">' +
+  [0, 1, 2, 3, 4]
+    .map(
+      k =>
+        `<span style="width:18px;height:18px;border-radius:50%;background:${green ? '#00e676' : k < n ? '#ff1744' : '#333'}"></span>`,
+    )
+    .join('') +
+  '</div>';
+
+/* place une auto sur la piste à l'échantillon i, décalée de lat */
+function placeOn(k, i, lat, v = 0) {
+  const p = F1.P[i],
+    n = F1.Nn[i],
+    t = F1.T[i],
+    u = k.userData;
+  k.position.set(p[0] + n[0] * lat, 0, p[1] + n[1] * lat);
+  u.h = Math.atan2(t[0], t[1]);
+  k.rotation.set(0, u.h, 0);
+  u.vx = t[0] * v;
+  u.vz = t[1] * v;
+  u.w = 0;
+  u.vf = v;
+}
+function toGarages() {
+  for (const k of F1.cars) {
+    if (PV.driving && PV.car === k) continue;
+    const [x, z, h] = k.userData.spawn,
+      u = k.userData;
+    u.drive = null;
+    k.position.set(x, 0, z);
+    k.rotation.set(0, h, 0);
+    u.h = h;
+    u.vx = u.vz = u.w = u.vf = 0;
+  }
+}
+function endRace(msg) {
+  for (const k of F1.cars) k.userData.out = 'Sortir de la F1';
+  F1R.on = false;
+  F1R.watch = false;
+  F1R.phase = '';
+  F1R.racers = [];
+  F1R.me = null;
+  setLights(0);
+  showHud(null);
+  toGarages();
+  if (msg) toast(msg);
+}
+
+/* ---------- pilotes du jeu ---------- */
+function aiDrive(r, dt, vf) {
+  const k = r.k,
+    u = k.userData,
+    N = F1.N;
+  if (F1R.phase === 'lights') return [0, 0];
+  const v = Math.max(0, vf),
+    look = Math.round((7 + v * 0.32) / F1.ds),
+    j = (r.i + look) % N,
+    p = F1.P[j],
+    n = F1.Nn[j];
+  /* dépassement : une auto devant, dans le même couloir → changer de côté */
+  let cap = 99;
+  for (const o of F1R.racers) {
+    if (o === r) continue;
+    let d = (o.i - r.i + N) % N;
+    if (d > N / 2) continue;
+    d *= F1.ds;
+    if (d < 0.5 || d > 18) continue;
+    const dl = f1Lat(o.k.position.x, o.k.position.z, o.i) - r.lane;
+    if (Math.abs(dl) < 2.4) {
+      r.lane = Math.abs(r.lane) > 1 ? -r.lane : dl > 0 ? -3 : 3;
+      if (d < 9) cap = Math.max(0, o.k.userData.vf - 1.5);
+    }
+  }
+  if (Math.abs(r.lane) > 0.1 && Math.random() < dt * 0.15) r.lane *= 0.5;
+  const tx = p[0] + n[0] * r.lane,
+    tz = p[1] + n[1] * r.lane,
+    want = Math.atan2(tx - k.position.x, tz - k.position.z),
+    err = angD(u.h, want),
+    w = Math.max(-2.8, Math.min(2.8, err * 4.2));
+  /* vitesse : profil du tracé un peu devant, × habileté (+ un peu d'élastique face au joueur) */
+  const ia = (r.i + 3) % N;
+  let vt = F1.V[ia] * r.skill;
+  if (r.fin) vt = Math.min(vt, 24);
+  else if (F1R.me && !F1R.me.fin) {
+    const gap = prog(r) - prog(F1R.me);
+    if (gap > 40) vt *= 0.95;
+    else if (gap < -40) vt *= 1.04;
+  }
+  vt = Math.min(vt, cap);
+  if (!onF1Track(k.position.x, k.position.z, r.i)) vt = Math.min(vt, 22);
+  const nv = vf + Math.max(-26 * dt, Math.min(u.acc * dt, vt - vf));
+  return [nv, w];
+}
+const prog = r => r.lap * F1.N + r.i;
+
+/* ---------- départ ---------- */
+export function f1StartRace(laps = 3, watch = false) {
+  if (F1R.on) endRace();
+  const N = F1.N;
+  let mine = null;
+  if (!watch) {
+    standUp();
+    closeMenu();
+    if (PV.driving && PV.car && PV.car.userData.f1) mine = PV.car;
+    else {
+      if (PV.driving) toggleCar();
+      if (PV.driving) return;
+      mine = F1.cars[0];
+      PV.player.position.set(mine.position.x, 0, mine.position.z);
+      PV.car = mine;
+      PV.driving = true;
+      PV.player.visible = false;
+      hud();
+    }
+  }
+  const order = F1.cars.filter(k => k !== mine);
+  /* le joueur part 5e sur 8 */
+  const slots = watch ? order : [...order.slice(0, 4), mine, ...order.slice(4)];
+  F1R.racers = slots.map((k, s) => {
+    const i = (N - 3 - s * 4) % N,
+      lat = s % 2 ? -2.8 : 2.8;
+    placeOn(k, i, lat);
+    const r = {
+      k,
+      i,
+      lap: 0,
+      lane: lat,
+      skill: 0.84 + ((k.userData.team * 37) % 11) / 100,
+      fin: 0,
+      best: 0,
+      lapT0: 0,
+      stuck: 0,
+      me: k === mine,
+    };
+    k.userData.drive = r.me ? null : (dt, vf) => aiDrive(r, dt, vf);
+    return r;
+  });
+  F1R.me = F1R.racers.find(r => r.me) || null;
+  if (F1R.me) mine.userData.out = 'Abandonner la course';
+  for (const k of F1.cars) k.visible = true;
+  F1.det.visible = true;
+  F1R.on = true;
+  F1R.watch = watch;
+  F1R.laps = laps;
+  F1R.phase = 'lights';
+  F1R.t = 0;
+  F1R.lit = -1;
+  F1R.results = null;
+  if (!watch) {
+    PV.camYaw = mine.userData.h;
+    PV.snap = true;
+    toast('Grand Prix : ' + laps + ' tours. Attends le vert! Sortir = abandonner.', 4500);
+  }
+}
+
+/* ---------- estrades ---------- */
+export function f1SeatSit(x, z) {
+  const s = F1.seats.reduce(
+    (b, q) => (!b || Math.hypot(q[0] - x, q[2] - z) < Math.hypot(b[0] - x, b[2] - z) ? q : b),
+    null,
+  );
+  if (!s) return;
+  setPose('sit', s[0], s[2], PI, 'f1', [x, z], s[1] + 0.45);
+  PV.pose.cam = true;
+  PV.pose.joy = true;
+  PV.pose.btn = () => ({ label: 'Menu des estrades', act: f1SeatMenu });
+  F1R.seat = s;
+  F1R.look = 0;
+  F1R.lookP = 0;
+  F1R.lastYaw = PV.camYaw;
+  PV.CAMFN = f1SeatCam;
+  toast('Joystick ou glisser : regarder. Bouton : lancer une course.', 4000);
+  if (!F1R.on) f1StartRace(3, true);
+}
+function f1SeatCam() {
+  const s = F1R.seat,
+    a = PI + F1R.look,
+    y = s[1] + 1.55,
+    pt = -0.08 + F1R.lookP;
+  /* suivre la tête de course quand on regarde devant soi */
+  return {
+    p: new THREE.Vector3(s[0], y, s[2]),
+    l: new THREE.Vector3(
+      s[0] + Math.sin(a) * 40 * Math.cos(pt),
+      y + Math.sin(pt) * 40,
+      s[2] + Math.cos(a) * 40 * Math.cos(pt),
+    ),
+  };
+}
+function f1SeatMenu() {
+  panel(
+    'Estrades du circuit',
+    '<div class="gbtns"><button data-a="r"><b>Nouvelle course</b><br>3 tours</button>' +
+      '<button data-a="s"><b>Se lever</b></button></div>',
+    a => {
+      closeMenu();
+      if (a === 'r') f1StartRace(3, true);
+      else standUp();
+    },
+  );
+  $('menu').classList.add('tvm');
+}
+
+/* ---------- boucle ---------- */
+export function updateF1(dt) {
+  if (!F1.grp) return;
+  /* regard libre dans les estrades */
+  if (F1R.seat) {
+    if (!(PV.pose && PV.pose.extra === 'f1')) {
+      F1R.seat = null;
+      if (F1R.watch) endRace();
+    } else {
+      F1R.look += angD(F1R.lastYaw, PV.camYaw) - (PV.JOYX || 0) * dt * 1.5;
+      F1R.lookP -= (PV.JOYY || 0) * dt * 0.9;
+      F1R.lastYaw = PV.camYaw;
+      F1R.look = Math.max(-1.9, Math.min(1.9, F1R.look));
+      F1R.lookP = Math.max(-0.5, Math.min(0.6, F1R.lookP));
+    }
+  }
+  if (F1R.podiumT && PV.t > F1R.podiumT) endPodium();
+  /* monoplaces garées cachées de loin (aréna, stades : ~10 appels de dessin) */
+  if (!F1R.on && PV.t > F1R.visT) {
+    F1R.visT = PV.t + 0.5;
+    const P = PV.player.position;
+    F1.det.visible = Math.hypot(P.x - 350, P.z + 200) < 125;
+    for (const k of F1.cars)
+      k.visible = (PV.driving && PV.car === k) || Math.hypot(k.position.x - P.x, k.position.z - P.z) < 110;
+  }
+  if (!F1R.on) return;
+  const me = F1R.me;
+  /* le joueur a quitté son auto : course abandonnée */
+  if (me && !(PV.driving && PV.car === me.k) && !F1R.podiumT) {
+    endRace(F1R.phase === 'done' ? null : 'Course abandonnée.');
+    return;
+  }
+  /* trop loin (regarder) */
+  const P = PV.player.position;
+  if (F1R.watch && (P.x < F1.box[0] - 60 || P.x > F1.box[1] + 60 || P.z > F1.box[3] + 60)) {
+    endRace();
+    return;
+  }
+  F1R.t += dt;
+  const N = F1.N;
+  if (F1R.phase === 'lights') {
+    const n = Math.min(5, Math.floor(F1R.t / 0.8));
+    if (n !== F1R.lit) {
+      F1R.lit = n;
+      setLights(n);
+      if (n >= 1) tone(440, 0.18, 0, 'square', 0.05);
+    }
+    if (me) {
+      /* l'auto du joueur reste sur sa place jusqu'au vert */
+      const u = me.k.userData;
+      u.vx = u.vz = u.w = 0;
+      placeOn(me.k, me.i, f1Lat(me.k.position.x, me.k.position.z, me.i));
+      showHud(lightsHtml(n));
+    }
+    if (F1R.t > 4.0 + ((F1.N * 7) % 10) / 20) {
+      F1R.phase = 'go';
+      F1R.t = 0;
+      setLights(0, true);
+      tone(880, 0.5, 0, 'square', 0.06);
+      for (const r of F1R.racers) r.lapT0 = 0;
+      if (me) toast('GO!', 1200);
+    }
+    return;
+  }
+  if (F1R.phase === 'go' && F1R.t > 3) setLights(0);
+  /* progression de chaque auto */
+  for (const r of F1R.racers) {
+    const k = r.k,
+      j = f1Near(k.position.x, k.position.z, r.i, 6, 24);
+    if (j !== r.i) {
+      if (r.i > N - 40 && j < 40) {
+        /* ligne franchie */
+        if (r.lap >= 1) {
+          const lt = F1R.t - r.lapT0;
+          if (!r.best || lt < r.best) r.best = lt;
+          if (r.me && r.lap < F1R.laps) toast('Tour ' + r.lap + ' : ' + fmt(lt), 1800);
+        }
+        r.lap++;
+        r.lapT0 = F1R.t;
+        if (r.lap > F1R.laps && !r.fin) r.fin = F1R.t;
+      } else if (r.i < 40 && j > N - 40) r.lap--; /* recul sur la ligne */
+      r.i = j;
+    }
+    /* pilote du jeu coincé ou sorti loin : remis sur la piste */
+    if (!r.me) {
+      const sp = Math.abs(k.userData.vf),
+        off = Math.abs(f1Lat(k.position.x, k.position.z, r.i));
+      r.stuck = sp < 3 || off > 18 ? r.stuck + dt : 0;
+      if (r.stuck > 2.5 && (!me || me.k.position.distanceTo(k.position) > 12)) {
+        placeOn(k, r.i, 0, 8);
+        r.lane = 0;
+        r.stuck = 0;
+      }
+    }
+  }
+  const ord = [...F1R.racers].sort((a, b) =>
+    a.fin && b.fin ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : prog(b) - prog(a),
+  );
+  if (me) {
+    const pos = ord.indexOf(me) + 1;
+    if (me.fin && F1R.phase === 'go') {
+      F1R.phase = 'done';
+      me.k.userData.out = 'Sortir de la F1';
+      F1R.t = 0;
+      f1Finish(pos, ord);
+    } else if (F1R.phase === 'go') {
+      const lap = Math.max(1, Math.min(F1R.laps, me.lap)),
+        off = !onF1Track(me.k.position.x, me.k.position.z, me.i),
+        far = Math.abs(f1Lat(me.k.position.x, me.k.position.z, me.i)) > 24;
+      showHud(
+        `Tour ${lap}/${F1R.laps} · <b>${f1Ord(pos)}</b>/8 · ${fmt(F1R.t)}` +
+          (far ? '<br>Retourne sur la piste!' : off ? '' : me.best ? `<br>Meilleur tour ${fmt(me.best)}` : ''),
+      );
+      /* gazon : ça ralentit */
+      if (off) {
+        const u = me.k.userData,
+          f = Math.exp(-dt * 0.9);
+        u.vx *= f;
+        u.vz *= f;
+      }
+    } else showHud(null);
+  } else if (F1R.watch) {
+    const lead = ord[0];
+    showHud(
+      lead.fin
+        ? `Victoire : ${F1_TEAMS[lead.k.userData.team].n}`
+        : `Tour ${Math.max(1, Math.min(F1R.laps, lead.lap))}/${F1R.laps} · en tête : ${F1_TEAMS[lead.k.userData.team].n}`,
+    );
+    if (ord.every(r => r.fin)) {
+      F1R.phase = 'done';
+      if (F1R.t - ord[7].fin > 8) f1StartRace(F1R.laps, true);
+    }
+  }
+  /* autos du jeu hors piste : freinées par le gazon */
+  for (const r of F1R.racers)
+    if (!r.me && !onF1Track(r.k.position.x, r.k.position.z, r.i)) {
+      const u = r.k.userData,
+        f = Math.exp(-dt * 0.6);
+      u.vx *= f;
+      u.vz *= f;
+    }
+}
+
+/* ---------- arrivée ---------- */
+const PRIZE = [3000, 2000, 1000, 500, 300, 200, 150, 100];
+function f1Finish(pos, ord) {
+  const me = F1R.me,
+    gain = PRIZE[pos - 1];
+  PV.money += gain;
+  hud();
+  const list = ord
+    .slice(0, 3)
+    .map((r, k) => `${k + 1}. ${r.me ? 'Toi' : F1_TEAMS[r.k.userData.team].drv} (${F1_TEAMS[r.k.userData.team].n})`)
+    .join('<br>');
+  showHud(`<b>${f1Ord(pos)} place!</b> +${gain} $<br><span style="font-weight:400">${list}</span>`);
+  toast(pos === 1 ? 'VICTOIRE! Drapeau à damier!' : 'Arrivée : ' + f1Ord(pos) + ' place. +' + gain + ' $', 4000);
+  tone(pos <= 3 ? 660 : 440, 0.25, 0, 'triangle', 0.08);
+  F1R.results = { pos, best: me.best };
+  /* top 3 : podium dans 4 s (on ralentit d'abord) */
+  if (pos <= 3) {
+    F1R.podiumPos = pos;
+    F1R.podiumT = PV.t + 4;
+    F1R.podiumStage = 0;
+  }
+}
+function endPodium() {
+  if (F1R.podiumStage === 0) {
+    /* monter sur le podium : on sort de l'auto, les 2 autres pilotes montent aussi */
+    F1R.podiumStage = 1;
+    F1R.podiumT = PV.t + 7;
+    const Pd = F1.podium,
+      k = F1R.podiumPos - 1,
+      st = Pd.steps[k];
+    if (PV.driving) {
+      PV.car.userData.vx = PV.car.userData.vz = PV.car.userData.w = 0;
+      PV.driving = false;
+      PV.player.visible = true;
+      hud();
+    }
+    endRace();
+    setPose('stand', st[0], st[2], 0, 'f1pod', [Pd.x, Pd.z + 4], st[1]);
+    PV.pose.cam = true;
+    const others = [0, 1, 2].filter(q => q !== k);
+    Pd.drivers.forEach((d, q) => {
+      const s2 = Pd.steps[others[q]];
+      d.position.set(s2[0], s2[1], s2[2]);
+      d.visible = true;
+    });
+    PV.CAMFN = () => ({
+      p: new THREE.Vector3(Pd.x, 3.2, Pd.z + 9),
+      l: new THREE.Vector3(Pd.x, 1.9, Pd.z),
+    });
+    toast(F1R.podiumPos === 1 ? 'Sur la plus haute marche!' : 'Sur le podium!', 3500);
+    return;
+  }
+  F1R.podiumT = 0;
+  F1.podium.drivers.forEach(d => (d.visible = false));
+  if (PV.pose && PV.pose.extra === 'f1pod') standUp();
+}
