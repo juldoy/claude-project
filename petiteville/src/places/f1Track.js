@@ -339,11 +339,17 @@ export function buildF1Track() {
     F1.cars.push(c);
   });
   /* actions : course (aux stands et à l'entrée des estrades) */
-  for (const [x, z] of [
-    [PIT.x0 + 5, PIT.z - 4.5],
-    [300, -170],
-  ])
-    spots.push({ x, z, r: 2.6, where: -1, label: 'Course de F1 (3 tours)', act: () => f1StartRace(3) });
+  /* action jamais affichée (cond) : en jeu, c'est le bouton 🏁 qui lance la course, seulement SUR la piste (demande de
+     Jul) ; gardée pour que le smoke teste le départ d'une course */
+  spots.push({
+    x: F1.grid[0][0],
+    z: F1.grid[0][1],
+    r: 2.6,
+    where: -1,
+    label: 'Course de F1 (3 tours)',
+    act: () => f1StartRace(3),
+    cond: () => false,
+  });
   mapLabels.push({ n: 'Circuit des Aurores (F1)', door: { x: 300, z: -150 }, box: F1.box });
 }
 
@@ -688,7 +694,7 @@ function buildFence() {
 /* allée depuis la place publique des stades (esplanade du Stade Boréal) jusqu'au portail, lampadaires et pancarte */
 function buildAccess() {
   const [gx, gz] = F1.gate,
-    z0 = -112,
+    z0 = -77.5 /* bord nord de l'esplanade du Stade Boréal (x 292..326, z -77..-13) */,
     len = z0 - gz;
   const path = new THREE.Mesh(new THREE.PlaneGeometry(8, len), M(0xcfc6b4, 0.9));
   path.rotation.x = -PI / 2;

@@ -394,7 +394,9 @@ export function updateF1(dt) {
     const P = PV.player.position,
       [bx0, bx1, bz0, bz1] = F1.box,
       near = PV.inside < 0 && P.x > bx0 - 12 && P.x < bx1 + 8 && P.z > bz0 - 8 && P.z < bz1 + 50,
-      canGo = near && !F1R.on && !F1R.podiumT && (!PV.driving || PV.car.userData.f1) && !PV.pose;
+      /* bouton seulement SUR la piste (à pied ou en F1), pas ailleurs au circuit (Jul) */
+      onTrack = near && P.z < bz1 + 4 && onF1Track(P.x, P.z, f1Near(P.x, P.z)),
+      canGo = onTrack && !F1R.on && !F1R.podiumT && (!PV.driving || PV.car.userData.f1) && !PV.pose;
     const d1 = canGo ? 'block' : 'none',
       d2 = F1R.me && F1R.phase === 'go' && PV.driving ? 'block' : 'none';
     if (F1R.go.style.display !== d1) F1R.go.style.display = d1;
@@ -404,9 +406,9 @@ export function updateF1(dt) {
       if (F1R.turbo.textContent !== tx) F1R.turbo.textContent = tx;
       F1R.turbo.style.opacity = F1R.boost > 0 || PV.t < F1R.boostT ? '1' : '0.45';
     }
-    if (canGo && !F1R.hinted) {
+    if (near && P.z < F1.gate[1] - 1 && !F1R.on && !F1R.hinted) {
       F1R.hinted = true;
-      toast('Circuit des Aurores! Touche 🏁 en haut pour une course.', 4500);
+      toast('Circuit des Aurores! Va sur la piste pour lancer une course.', 4500);
     }
     /* arches des Aurores qui ondulent (seulement de près) */
     if (near) F1.aurora.forEach(m => m.color.setScalar(0.75 + 0.25 * Math.sin(PV.t * 2.2)));
