@@ -133,6 +133,7 @@ function placeOn(k, i, lat, v = 0) {
   u.vz = t[1] * v;
   u.w = 0;
   u.vf = v;
+  if (u.f1w) u.f1w.px = null;
 }
 function toGarages() {
   for (const k of F1.cars) {
@@ -144,6 +145,7 @@ function toGarages() {
     k.rotation.set(0, h, 0);
     u.h = h;
     u.vx = u.vz = u.w = u.vf = 0;
+    if (u.f1w) u.f1w.px = null;
   }
 }
 function endRace(msg) {
@@ -200,8 +202,8 @@ function aiDrive(r, dt, vf) {
   if (r.fin) vt = Math.min(vt, 24);
   else if (F1R.me && !F1R.me.fin) {
     const gap = prog(r) - prog(F1R.me);
-    if (gap > 40) vt *= 0.95;
-    else if (gap < -40) vt *= 1.04;
+    if (gap > 30) vt *= 0.9;
+    else if (gap < -60) vt *= 1.03;
   }
   vt = Math.min(vt, cap);
   if (!onF1Track(k.position.x, k.position.z, r.i)) vt = Math.min(vt, 22);
@@ -307,7 +309,7 @@ export function f1StartRace(laps = 3, watch = false) {
       i,
       lap: 0,
       lane: lat,
-      skill: 0.84 + ((k.userData.team * 37) % 11) / 100,
+      skill: 0.74 + ((k.userData.team * 37) % 11) / 100 /* Jul : « trop difficiles » (0,84-0,94 avant) */,
       fin: 0,
       best: 0,
       lapT0: 0,
@@ -386,9 +388,69 @@ function f1SeatMenu() {
   $('menu').classList.add('tvm');
 }
 
+/* ---------- glissières : murs minces à ±F1.WL du centre (autos et joueur à pied) ----------
+   st = {i, px, pz} : échantillon et position de l'image précédente ; on ne peut pas traverser la ligne du mur,
+   ni de la piste vers le gazon, ni du gazon vers la piste (entrées : voie des stands, portail). */
+function wallFix(p, st, r, u) {
+  /* téléporté (départ, garage, action) : pas de mur à traverser entre les deux positions */
+  if (st.px != null && (st.px - p.x) ** 2 + (st.pz - p.z) ** 2 > 9) st.px = null;
+  const P0 = st.i >= 0 ? F1.P[st.i] : null;
+  st.i = !P0 || (P0[0] - p.x) ** 2 + (P0[1] - p.z) ** 2 > 900 ? f1Near(p.x, p.z) : f1Near(p.x, p.z, st.i, 6, 6);
+  const i = st.i,
+    lat = f1Lat(p.x, p.z, i),
+    lp = st.px == null ? lat : f1Lat(st.px, st.pz, i),
+    sd = lat >= 0 ? 1 : -1;
+  if (F1.wall[sd > 0 ? 0 : 1][i] && Math.sign(lp) === sd) {
+    const W = F1.WL,
+      a = Math.abs(lp),
+      b = Math.abs(lat);
+    /* côté piste avant → rester en deçà ; côté gazon avant → rester au-delà */
+    const lim = a < W ? W - r : W + r,
+      bad = a < W ? b > lim : b < lim;
+    if (bad) {
+      const n = F1.Nn[i],
+        d = (lim - b) * sd;
+      p.x += n[0] * d;
+      p.z += n[1] * d;
+      if (u) {
+        const into = a < W ? sd : -sd,
+          vn = (u.vx * n[0] + u.vz * n[1]) * into;
+        if (vn > 0) {
+          u.vx -= 1.35 * vn * n[0] * into;
+          u.vz -= 1.35 * vn * n[1] * into;
+          u.vx *= 0.9;
+          u.vz *= 0.9;
+          if (PV.driving && PV.car && PV.car.userData === u && vn > 6) PV.shake = Math.max(PV.shake, 0.3);
+        }
+      }
+    }
+  }
+  st.px = p.x;
+  st.pz = p.z;
+}
+const pw = { i: -1, px: null, pz: null };
+function f1Walls() {
+  const P = PV.player.position,
+    [bx0, bx1, bz0, bz1] = F1.box;
+  if (PV.inside >= 0 || P.x < bx0 - 30 || P.x > bx1 + 30 || P.z < bz0 - 30 || P.z > bz1 + 30) {
+    pw.px = null;
+    for (const k of F1.cars) if (k.userData.f1w) k.userData.f1w.px = null;
+    return;
+  }
+  const list = PV.driving && PV.car && !PV.car.userData.f1 ? [...F1.cars, PV.car] : F1.cars;
+  for (const k of list) {
+    const u = k.userData;
+    u.f1w ||= { i: -1, px: null, pz: null };
+    wallFix(k.position, u.f1w, u.rad, u);
+  }
+  if (PV.driving) pw.px = null;
+  else if (!PV.pose) wallFix(P, pw, 0.35, null);
+}
+
 /* ---------- boucle ---------- */
 export function updateF1(dt) {
   if (!F1.grp) return;
+  f1Walls();
   f1Buttons();
   {
     const P = PV.player.position,
