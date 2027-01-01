@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { PV } from '../core/state.js';
-import { $, PI } from '../core/engine.js';
-import { tone } from '../audio.js';
+import { $, PI, scene } from '../core/engine.js';
+import { noise, tone } from '../audio.js';
+import { gc } from '../characters.js';
+import { FW } from './islands.js';
 import { F1, f1Lat, f1Near, onF1Track } from './f1Track.js';
 import { F1_TEAMS } from '../vehicles/f1car.js';
 import { setPose, standUp } from '../player/player.js';
@@ -34,6 +36,11 @@ export const F1R = {
   hud: null,
   lit: -1,
   visT: 0,
+  go: null, // bouton « 🏁 Course de F1 » (au circuit)
+  turbo: null, // bouton TURBO (en course)
+  boost: 0, // turbos restants
+  boostT: 0, // fin du turbo en cours
+  hinted: false,
 };
 const angD = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const fmt = t => {
@@ -54,6 +61,39 @@ function hudEl() {
   document.body.appendChild(e);
   F1R.hud = e;
   return e;
+}
+function btn(id, css, txt, fn) {
+  const b = document.createElement('button');
+  b.id = id;
+  b.textContent = txt;
+  b.style.cssText =
+    'position:fixed;z-index:4;border:0;color:#fff;font:17px "Lilita One",sans-serif;display:none;' +
+    'touch-action:manipulation;' +
+    css;
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  });
+  document.body.appendChild(b);
+  return b;
+}
+function f1Buttons() {
+  if (F1R.go) return;
+  /* gros bouton bien visible en haut au centre (Jul ne trouvait pas comment lancer une course) */
+  F1R.go = btn(
+    'f1go',
+    'left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 196px);padding:12px 20px;' +
+      'border-radius:24px;background:linear-gradient(90deg,#111 0 10%,#c62828 10% 90%,#111 90%);box-shadow:0 4px 0 #6d0000',
+    '🏁 Lancer une course de F1',
+    () => f1StartRace(3),
+  );
+  F1R.turbo = btn(
+    'f1turbo',
+    'right:30px;bottom:240px;width:84px;height:84px;border-radius:50%;background:#0277bd;box-shadow:0 5px 0 #01375f',
+    'TURBO',
+    f1Turbo,
+  );
 }
 function showHud(html) {
   const e = hudEl();
@@ -107,7 +147,11 @@ function toGarages() {
   }
 }
 function endRace(msg) {
-  for (const k of F1.cars) k.userData.out = 'Sortir de la F1';
+  for (const k of F1.cars) {
+    k.userData.out = 'Sortir de la F1';
+    turboOff(k);
+  }
+  if (PV.CAMFN === introCam) PV.CAMFN = null;
   F1R.on = false;
   F1R.watch = false;
   F1R.phase = '';
@@ -166,6 +210,71 @@ function aiDrive(r, dt, vf) {
 }
 const prog = r => r.lap * F1.N + r.i;
 
+/* ---------- turbo (3 par course) ---------- */
+function f1Turbo() {
+  const me = F1R.me;
+  if (!me || F1R.phase !== 'go' || F1R.boost <= 0 || PV.t < F1R.boostT) return;
+  F1R.boost--;
+  F1R.boostT = PV.t + 2.6;
+  const u = me.k.userData;
+  u.max = 78;
+  u.acc = 40;
+  u.flame.visible = true;
+  PV.shake = Math.max(PV.shake, 0.25);
+  noise(0.7, 900, 0.12);
+  tone(220, 0.5, 0, 'sawtooth', 0.04);
+}
+function turboOff(k) {
+  const u = k.userData;
+  u.max = 66;
+  u.acc = 24;
+  u.flame.visible = false;
+}
+/* ---------- feux d'artifice au-dessus du podium (moteur de la Party Island : FW de islands.js) ---------- */
+function f1Fireworks(n) {
+  const Pd = F1.podium;
+  for (let i = 0; i < n; i++)
+    setTimeout(
+      () => {
+        const col = new THREE.Color().setHSL([0, 0.15, 0.33, 0.5, 0.75, 0.85][Math.floor(Math.random() * 6)], 1, 0.5),
+          m = new THREE.Mesh(
+            gc('fwr', () => new THREE.SphereGeometry(0.14, 6, 4)),
+            new THREE.MeshBasicMaterial({ color: 0xfff3b0 }),
+          );
+        m.position.set(Pd.x + (Math.random() - 0.5) * 30, 2, Pd.z - 12 + (Math.random() - 0.5) * 12);
+        scene.add(m);
+        FW.rk.push({
+          m,
+          v: new THREE.Vector3((Math.random() - 0.5) * 3, 26 + Math.random() * 8, (Math.random() - 0.5) * 3),
+          life: 1.1 + Math.random() * 0.4,
+          col,
+          type: ['sphere', 'ring', 'willow', 'double', 'palm'][Math.floor(Math.random() * 5)],
+          tr: 0,
+        });
+        tone(300, 0.6, 0, 'sawtooth', 0.02);
+      },
+      i * 380 + Math.random() * 150,
+    );
+}
+/* caméra « télé » pendant les feux : survol de la grille jusque derrière ton auto */
+function introCam() {
+  const me = F1R.me,
+    k = me.k,
+    u = k.userData,
+    t = Math.min(1, F1R.t / 4),
+    e = t * t * (3 - 2 * t),
+    fx = Math.sin(u.h),
+    fz = Math.cos(u.h),
+    lx = Math.cos(u.h),
+    lz = -Math.sin(u.h),
+    a = [k.position.x + fx * 30 - lx * 12, 18, k.position.z + fz * 30 - lz * 12],
+    b = [k.position.x - fx * 6.4, 2.3, k.position.z - fz * 6.4];
+  return {
+    p: new THREE.Vector3(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e),
+    l: new THREE.Vector3(k.position.x + fx * 7 * e, 0.7, k.position.z + fz * 7 * e),
+  };
+}
+
 /* ---------- départ ---------- */
 export function f1StartRace(laps = 3, watch = false) {
   if (F1R.on) endRace();
@@ -219,10 +328,13 @@ export function f1StartRace(laps = 3, watch = false) {
   F1R.t = 0;
   F1R.lit = -1;
   F1R.results = null;
+  F1R.boost = 3;
+  F1R.boostT = 0;
   if (!watch) {
     PV.camYaw = mine.userData.h;
     PV.snap = true;
-    toast('Grand Prix : ' + laps + ' tours. Attends le vert! Sortir = abandonner.', 4500);
+    introCam.keep = true; /* garde-fou de la Party Island : ne pas la remettre à zéro */
+    PV.CAMFN = introCam;
   }
 }
 
@@ -277,6 +389,28 @@ function f1SeatMenu() {
 /* ---------- boucle ---------- */
 export function updateF1(dt) {
   if (!F1.grp) return;
+  f1Buttons();
+  {
+    const P = PV.player.position,
+      [bx0, bx1, bz0, bz1] = F1.box,
+      near = PV.inside < 0 && P.x > bx0 - 12 && P.x < bx1 + 8 && P.z > bz0 - 8 && P.z < bz1 + 50,
+      canGo = near && !F1R.on && !F1R.podiumT && (!PV.driving || PV.car.userData.f1) && !PV.pose;
+    const d1 = canGo ? 'block' : 'none',
+      d2 = F1R.me && F1R.phase === 'go' && PV.driving ? 'block' : 'none';
+    if (F1R.go.style.display !== d1) F1R.go.style.display = d1;
+    if (F1R.turbo.style.display !== d2) F1R.turbo.style.display = d2;
+    if (d2 === 'block') {
+      const tx = PV.t < F1R.boostT ? '🚀🚀🚀' : 'TURBO ×' + F1R.boost;
+      if (F1R.turbo.textContent !== tx) F1R.turbo.textContent = tx;
+      F1R.turbo.style.opacity = F1R.boost > 0 || PV.t < F1R.boostT ? '1' : '0.45';
+    }
+    if (canGo && !F1R.hinted) {
+      F1R.hinted = true;
+      toast('Circuit des Aurores! Touche 🏁 en haut pour une course.', 4500);
+    }
+    /* arches des Aurores qui ondulent (seulement de près) */
+    if (near) F1.aurora.forEach(m => m.color.setScalar(0.75 + 0.25 * Math.sin(PV.t * 2.2)));
+  }
   /* regard libre dans les estrades */
   if (F1R.seat) {
     if (!(PV.pose && PV.pose.extra === 'f1')) {
@@ -326,7 +460,7 @@ export function updateF1(dt) {
       const u = me.k.userData;
       u.vx = u.vz = u.w = 0;
       placeOn(me.k, me.i, f1Lat(me.k.position.x, me.k.position.z, me.i));
-      showHud(lightsHtml(n));
+      showHud(lightsHtml(n) + `<div style="margin-top:4px">${F1R.laps} tours · pars au VERT · TURBO ×3</div>`);
     }
     if (F1R.t > 4.0 + ((F1.N * 7) % 10) / 20) {
       F1R.phase = 'go';
@@ -334,11 +468,19 @@ export function updateF1(dt) {
       setLights(0, true);
       tone(880, 0.5, 0, 'square', 0.06);
       for (const r of F1R.racers) r.lapT0 = 0;
-      if (me) toast('GO!', 1200);
+      if (me) {
+        toast('GO!', 1200);
+        if (PV.CAMFN === introCam) PV.CAMFN = null;
+        PV.camYaw = me.k.userData.h;
+      }
     }
     return;
   }
   if (F1R.phase === 'go' && F1R.t > 3) setLights(0);
+  if (me && F1R.boostT && PV.t > F1R.boostT) {
+    F1R.boostT = 0;
+    turboOff(me.k);
+  }
   /* progression de chaque auto */
   for (const r of F1R.racers) {
     const k = r.k,
@@ -433,6 +575,7 @@ function f1Finish(pos, ord) {
   tone(pos <= 3 ? 660 : 440, 0.25, 0, 'triangle', 0.08);
   F1R.results = { pos, best: me.best };
   /* top 3 : podium dans 4 s (on ralentit d'abord) */
+  f1Fireworks(pos === 1 ? 14 : pos <= 3 ? 8 : 0);
   if (pos <= 3) {
     F1R.podiumPos = pos;
     F1R.podiumT = PV.t + 4;

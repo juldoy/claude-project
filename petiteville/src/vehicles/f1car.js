@@ -188,7 +188,8 @@ function f1WheelGeo(w) {
   });
 }
 let detM = null,
-  wheelM = null;
+  wheelM = null,
+  flameM = null;
 export function makeF1(color, type, S) {
   const g = new THREE.Group(),
     t = f1Team(color);
@@ -245,8 +246,17 @@ export function makeF1(color, type, S) {
     g.add(wg);
     wheels.push(wg);
   }
+  /* flamme bleue du turbo (cachée hors turbo : aucun dessin) */
+  flameM ||= new THREE.MeshBasicMaterial({ color: 0x66ccff });
+  const flame = new THREE.Mesh(
+    gc('f1_flame', () => new THREE.ConeGeometry(0.16, 1.1, 8).rotateX(-PI / 2)),
+    flameM,
+  );
+  flame.position.set(0, 0.5, -3.0);
+  flame.visible = false;
+  g.add(flame);
   g.userData = Object.assign(
-    { bodyMat, wheels, type, h: 0, vx: 0, vz: 0, w: 0, vf: 0, len: S.L, rad: S.rad, mass: S.mass, f1: true },
+    { bodyMat, wheels, type, h: 0, vx: 0, vz: 0, w: 0, vf: 0, len: S.L, rad: S.rad, mass: S.mass, f1: true, flame },
     S,
   );
   g.rotation.order = 'YXZ';
