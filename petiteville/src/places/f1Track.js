@@ -17,6 +17,8 @@ import { f1SeatSit, f1StartRace } from './f1Race.js';
    utilisée par les pilotes du jeu). L'échantillon 0 est sur la ligne de départ. */
 export const F1 = {
   hw: 6.5, // demi-largeur de la piste
+  WL: 11, // distance des glissières au centre
+  wall: null, // [extérieur (+), intérieur (−)][échantillon] : glissière présente
   N: 0,
   ds: 2,
   len: 0,
@@ -279,41 +281,54 @@ export function buildF1Track() {
     }
     boxes(marks, false);
   }
-  /* murs de pneus à l'extérieur des virages serrés (dégagement de gazon avant) */
+  /* glissières (Jul : « on peut couper au milieu de la piste ») : de chaque côté à F1.WL du centre, sauf là où le grillage
+     ou la voie des stands en tient lieu ; collision « mur mince » dans f1Race.js (f1Walls), rail fusionné en 1 mesh */
   {
-    const tires = [];
-    let last = -99;
-    for (let i = 0; i < N; i++) {
-      if (Math.abs(F1.K[i]) < 1 / 45 || i - last < 2) continue;
-      const o = -Math.sign(F1.K[i]) * (hw + 13),
-        [x, z] = f1At(i, o);
-      if (nearTrack(x, z, hw + 5)) continue;
-      if (x < 238 || x > 437 || z < -414 || z > -160) continue;
-      if (x > 294 && x < 416 && z > -218) continue; /* stands, podium, estrades */
-      last = i;
-      tires.push([x, z, angOf(i)]);
+    const WL = F1.WL,
+      inFence = (x, z) => x > 228.5 && x < 438 && z > -415 && z < -174.6,
+      pitBox = (x, z) => x > 292 && x < 408 && z > -216;
+    F1.wall = [[], []];
+    for (let i = 0; i < N; i++)
+      [1, -1].forEach((sd, k) => {
+        const [x, z] = f1At(i, sd * WL);
+        F1.wall[k].push(inFence(x, z) && !(sd < 0 && pitBox(x, z)) && !nearTrack(x, z, hw + 2));
+      });
+    const L = [],
+      tires = [];
+    for (let i = 0; i < N; i += 2) {
+      const j = (i + 2) % N;
+      [1, -1].forEach((sd, k) => {
+        if (!F1.wall[k][i] || !F1.wall[k][j]) return;
+        const [ax, az] = f1At(i, sd * WL),
+          [bx, bz] = f1At(j, sd * WL),
+          len = Math.hypot(bx - ax, bz - az) + 0.15,
+          ry = Math.atan2(bx - ax, bz - az);
+        L.push([0.16, 0.42, len, 0xcfd8dc, (ax + bx) / 2, 0.38, (az + bz) / 2, ry]);
+        L.push([0.12, 0.8, 0.12, 0x607d8b, ax, 0, az]);
+        /* pneus devant la glissière à l'extérieur des virages serrés */
+        if (i % 4 === 0 && Math.abs(F1.K[i]) > 1 / 45 && sd === Math.sign(F1.K[i])) {
+          const [tx, tz] = f1At(i, sd * (WL - 0.6));
+          tires.push([tx, tz, ry]);
+        }
+      });
     }
+    boxes(L);
     const geo = new THREE.CylinderGeometry(0.42, 0.42, 0.9, 10);
-    const im = new THREE.InstancedMesh(geo, M(0xffffff, 0.9), tires.length * 6);
+    const im = new THREE.InstancedMesh(geo, M(0xffffff, 0.9), Math.max(1, tires.length * 6));
     const d = new THREE.Object3D(),
       c = new THREE.Color();
     let n = 0;
-    for (const [x, z, h] of tires) {
-      const lx = Math.cos(h),
-        lz = -Math.sin(h);
+    for (const [x, z, h] of tires)
       for (let k = 0; k < 3; k++)
-        for (let s = 0; s < 2; s++) {
+        for (let q = 0; q < 2; q++) {
           const off = (k - 1) * 0.86;
-          d.position.set(x + Math.sin(h) * off, 0.45 + s * 0.9, z + Math.cos(h) * off);
+          d.position.set(x + Math.sin(h) * off, 0.45 + q * 0.9, z + Math.cos(h) * off);
           d.updateMatrix();
           im.setMatrixAt(n, d.matrix);
-          im.setColorAt(n, c.set(s === 0 ? 0x1c1c1c : k % 2 ? 0xf2f2f2 : 0xd32f2f));
+          im.setColorAt(n, c.set(q === 0 ? 0x1c1c1c : k % 2 ? 0xf2f2f2 : 0xd32f2f));
           n++;
         }
-      const hx = Math.abs(Math.sin(h)) * 1.3 + Math.abs(lx) * 0.45,
-        hz = Math.abs(Math.cos(h)) * 1.3 + Math.abs(lz) * 0.45;
-      colliders.push({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz });
-    }
+    im.count = n;
     im.castShadow = true;
     im.receiveShadow = true;
     F1.grp.add(im);
@@ -541,7 +556,7 @@ function buildSponsors() {
   for (let i = 20; i < N && k < 12; i += Math.floor(N / 12)) {
     if (Math.abs(F1.K[i]) > 1 / 80) continue;
     const s = i % 2 ? 1 : -1,
-      o = s * (F1.hw + 4.5),
+      o = s * (F1.WL + 2.5),
       [x, z] = f1At(i, o);
     if (nearTrack(x, z, F1.hw + 3) || z > -176 || (z > -215 && x > 300 && x < 400)) continue;
     const a = angOf(i) + (s > 0 ? -PI / 2 : PI / 2),
@@ -717,12 +732,15 @@ function buildAccess() {
   /* grillage, portail et bordures de l'allée : un seul mesh */
   boxes(F1.fenceL.concat(L), false);
   /* lampadaires en quinconce (4 : chacun est un objet à part, vu de l'aréna) */
-  for (let k = 0, z = gz + 8; z < z0 - 4; z += 14, k++) propPole(gx + (k % 2 ? 5 : -5), z, 4.5, 0x37474f, 0xfff3c4);
+  for (let k = 0, z = gz + 8; z < z0 - 12; z += 14, k++) propPole(gx + (k % 2 ? 5 : -5), z, 4.5, 0x37474f, 0xfff3c4);
   /* pancarte à l'entrée de l'allée (revole sous une auto) */
-  const p1 = box(0.2, 2.2, 0.2, 0x546e7a, gx - 7.4, 0, z0 - 1);
-  const p2 = box(0.2, 2.2, 0.2, 0x546e7a, gx - 4.6, 0, z0 - 1);
+  /* pancarte sur le gazon à gauche de l'entrée (hors de l'allée et de l'esplanade : Jul s'y cognait) */
+  const sx = 286.5,
+    sz = z0 - 3;
+  const p1 = box(0.2, 2.2, 0.2, 0x546e7a, sx - 1.4, 0, sz);
+  const p2 = box(0.2, 2.2, 0.2, 0x546e7a, sx + 1.4, 0, sz);
   const l = label('🏁 CIRCUIT DE F1', '#0b1f3a', '#7fffd4', 3.6, 1, scene);
-  l.position.set(gx - 6, 2.7, z0 - 0.85);
+  l.position.set(sx, 2.7, sz + 0.15);
   propSign([p1, p2, l], [p1, p2], 0.1);
 }
 
@@ -734,7 +752,7 @@ function buildAurora() {
   cols.forEach((cc, k) => {
     const i = (F1.N - 10 - k * 9) % F1.N,
       p = F1.P[i],
-      g = new THREE.TorusGeometry(F1.hw + 4, 0.45, 8, 40, PI);
+      g = new THREE.TorusGeometry(F1.WL + 1.2, 0.45, 8, 40, PI);
     g.rotateY(angOf(i));
     g.translate(p[0], 0, p[1]);
     c.set(cc);
@@ -744,7 +762,7 @@ function buildAurora() {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geos.push(g);
     for (const s of [-1, 1]) {
-      const [x, z] = f1At(i, s * (F1.hw + 4));
+      const [x, z] = f1At(i, s * (F1.WL + 1.2));
       colliders.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 });
     }
   });

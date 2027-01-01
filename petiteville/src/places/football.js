@@ -287,7 +287,7 @@ export function buildFootball() {
     ring.receiveShadow = true;
     G.add(ring);
     for (const [x, z] of [
-      [296, -74],
+      [289.5, -74] /* déplacé hors de l'entrée de l'allée du circuit de F1 (Jul s'y cognait) */,
       [296, -16],
       [318, -74],
       [318, -16],
