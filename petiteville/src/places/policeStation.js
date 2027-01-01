@@ -10,6 +10,7 @@ import { hpChair, hpSitNpc } from './hospital.js';
 import { hold } from '../player/eat.js';
 import { rebuildPlayer } from '../player/player.js';
 import { jailPlayer } from '../police.js';
+import { spots } from './city.js';
 import { toast } from '../ui/hud.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -449,6 +450,8 @@ function buildCells(S, IP) {
   colliders.push({ x0: ox - 9, x1: ox - 2.15, z0: oz + BZ - 0.1, z1: oz + BZ + 0.1, h: 99 });
   PV.POL = { ip: IP, ox, oz };
   seat(-4.3, -6.15, 0, 0.62, [-4.3, -5.5], "S'asseoir sur le lit");
+  /* permis même enfermé (le bouton d'action est bloqué en cellule sauf pour les spots `jail`) */
+  spots[spots.length - 1].jail = true;
   /* détenu assis sur le lit de la cellule 1 */
   {
     const p = S.npc(-7.6, -6.15, 0, { top: 't', hat: false, shades: false, beard: true }, false, 0xe65100, 0xe65100);

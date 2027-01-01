@@ -121,6 +121,10 @@ export function updateJail() {
     PV.JAIL = null;
     fade(() => {
       if (PV.inside === PV.POL.ip) {
+        /* assis sur le lit de la cellule : se lever avant de sortir */
+        try {
+          standUp();
+        } catch (e) {}
         PV.player.position.set(PV.POL.ox - 3.9, 0, PV.POL.oz - 4.0);
         PV.face = PI;
         PV.camYaw = PI;
