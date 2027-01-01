@@ -167,9 +167,43 @@ export function buildPuttHoles(holes, y = 0) {
       if (!y) colliders.push({ x0: cx - 1.3, x1: cx + 1.3, z0: cz - 0.5, z1: cz });
       H.gate = [-0.55, 0.4, 0.55, 0.4, 0.08];
     }
-    if (H.mover) {
-      golf.moverM = box(0.9, 0.25, 0.3, 0xff7043, cx, y + 0.03, cz);
-    }
+    /* obstacles mobiles : [z, amplitude, vitesse, demi-largeur, phase] (mover: true = ancien réglage) */
+    if (H.mover === true) H.mover = [[0, 0.8, 1.6, 0.45, 0]];
+    H.moverMs = (H.mover || []).map(([mz, , , hw]) => box(hw * 2, 0.25, 0.3, 0xff7043, cx, y + 0.03, cz + mz));
+    /* fosses de sable (la balle freine beaucoup) */
+    (H.sand || []).forEach(([x0, z0, x1, z1]) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), M(0xe8d39a, 1));
+      m.rotation.x = -PI / 2;
+      m.position.set(cx + (x0 + x1) / 2, y + 0.034, cz + (z0 + z1) / 2);
+      m.receiveShadow = true;
+      scene.add(m);
+    });
+    /* pentes : [x0, z0, x1, z1, ax, az] (la balle est poussée dans le sens des flèches) */
+    (H.slope || []).forEach(([x0, z0, x1, z1, ax, az]) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), M(0x5fb86a, 0.95));
+      m.rotation.x = -PI / 2;
+      m.position.set(cx + (x0 + x1) / 2, y + 0.034, cz + (z0 + z1) / 2);
+      m.receiveShadow = true;
+      scene.add(m);
+      const tri = gc('gchev', () => {
+          const sh = new THREE.Shape();
+          sh.moveTo(0, 0.16);
+          sh.lineTo(0.13, -0.08);
+          sh.lineTo(-0.13, -0.08);
+          sh.closePath();
+          return new THREE.ShapeGeometry(sh);
+        }),
+        ang = Math.atan2(ax, az),
+        nx = Math.max(1, Math.round((x1 - x0) / 0.8)),
+        nz = Math.max(1, Math.round((z1 - z0) / 0.8));
+      for (let i = 0; i < nx; i++)
+        for (let j = 0; j < nz; j++) {
+          const a = new THREE.Mesh(tri, M(0xf1f8e9, 0.8));
+          a.rotation.set(-PI / 2, 0, ang + PI);
+          a.position.set(cx + x0 + ((i + 0.5) * (x1 - x0)) / nx, y + 0.037, cz + z0 + ((j + 0.5) * (z1 - z0)) / nz);
+          scene.add(a);
+        }
+    });
   });
 }
 export function startGolf(C) {
@@ -337,8 +371,12 @@ export function golfCol(b, s, r, e) {
 }
 export function updateGolf(dt) {
   if (golf.mill) golf.mill.rotation.z += dt * 1.3;
-  const mx = Math.sin(PV.t * 1.6) * 0.8;
-  if (golf.moverM) golf.moverM.position.x = HOLES[5].c[0] + mx;
+  const moverX = (H, i) => {
+    const [, amp, spd, , ph = 0] = H.mover[i];
+    return Math.sin(PV.t * spd + ph) * amp;
+  };
+  for (const Hs of [HOLES, golf.C && golf.C.holes])
+    if (Hs) for (const Hm of Hs) (Hm.moverMs || []).forEach((m, i) => (m.position.x = Hm.c[0] + moverX(Hm, i)));
   if (!golf.on) return;
   const H = golf.C.holes[golf.h],
     gy = golf.C.y,
@@ -356,7 +394,15 @@ export function updateGolf(dt) {
         const a = (((H.millG || golf.mill).rotation.z % (PI / 2)) + PI / 2) % (PI / 2);
         if (a < 0.35 || a > PI / 2 - 0.35) segs.push(H.gate);
       }
-      if (H.mover) segs.push([mx - 0.45, 0, mx + 0.45, 0, 0.15]);
+      (H.mover || []).forEach(([mz, , , hw], k) => {
+        const mx = moverX(H, k);
+        segs.push([mx - hw, mz, mx + hw, mz, 0.15]);
+      });
+      for (const [x0, z0, x1, z1, ax, az] of H.slope || [])
+        if (b.x > x0 && b.x < x1 && b.z > z0 && b.z < z1) {
+          b.vx += ax * h;
+          b.vz += az * h;
+        }
       for (const s of segs) golfCol(b, s, 0.09, 1.75);
       for (const [x, z, r] of H.bump || []) golfCol(b, [x, z, x, z, r], 0.09, 1.95);
       const dc = Math.hypot(b.x - H.cup[0], b.z - H.cup[1]),
@@ -377,12 +423,15 @@ export function updateGolf(dt) {
     }
     const sp = Math.hypot(b.vx, b.vz);
     if (golf.mov) {
-      const k = Math.max(0, sp - dt * 0.55) * Math.exp(-dt * 1.1);
+      const inSand = (H.sand || []).some(([x0, z0, x1, z1]) => b.x > x0 && b.x < x1 && b.z > z0 && b.z < z1),
+        onSlope = (H.slope || []).some(([x0, z0, x1, z1]) => b.x > x0 && b.x < x1 && b.z > z0 && b.z < z1),
+        k = Math.max(0, sp - dt * (inSand ? 4 : 0.55)) * Math.exp(-dt * (inSand ? 3 : 1.1));
       if (sp > 0) {
         b.vx *= k / sp;
         b.vz *= k / sp;
       }
-      if (k < 0.05) {
+      /* sur une pente, la balle continue de rouler (sauf coincée contre une bordure après 8 s) */
+      if (k < 0.05 && (!onSlope || PV.t - golf.swing > 8)) {
         golf.mov = false;
         b.vx = b.vz = 0;
         if (golf.st >= 7) {
@@ -413,6 +462,9 @@ export function updateGolf(dt) {
   if (!golf.mov && !golf.sunk) {
     golf.aim -= (jx + ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0))) * dt * 1.6;
   }
+  /* jauge cachée pendant que la balle roule et après qu'elle tombe (revient au coup/trou suivant) */
+  const gh = golf.mov || !!golf.sunk;
+  if ($('gbar').hidden !== gh) $('gbar').hidden = gh;
   const pw = 0.5 - 0.5 * Math.cos(PV.t * 2.6);
   $('gfill').style.width = (pw * 100).toFixed(0) + '%';
   golf.arrow.visible = !golf.mov && !golf.sunk;
@@ -444,20 +496,28 @@ export function init() {
     $('gcard').hidden = !$('gcard').hidden;
     golfCard();
   });
+  /* parcours de la plage : chaque trou a son élément (pente, sable, moulin, murets, mobiles, plots…) */
   HOLES = [
-    { c: [-36, -34], par: 2, poly: rectP(-1.2, -4, 1.2, 4), tee: [0, 3.2], cup: [0, -3.1] },
+    /* 1. la colline : pente de côté au milieu, il faut viser en biais */
+    {
+      c: [-36, -34],
+      par: 2,
+      poly: rectP(-1.2, -4, 1.2, 4),
+      tee: [0, 3.2],
+      cup: [-0.5, -3.1],
+      slope: [[-1.2, -1.2, 1.2, 1.2, 2.2, 0]],
+    },
+    /* 2. la plage : grande fosse de sable, un seul couloir étroit à gauche */
     {
       c: [-46, -34],
       par: 2,
       poly: rectP(-1.3, -4, 1.3, 4),
-      tee: [0, 3.2],
-      cup: [0, -3.2],
-      bump: [
-        [-0.6, 0.6, 0.25],
-        [0.6, 0.6, 0.25],
-        [0, -1.2, 0.25],
-      ],
+      tee: [0.6, 3.2],
+      cup: [0.4, -3.2],
+      sand: [[-0.55, -1.8, 1.3, 1.2]],
+      bump: [[-0.9, -2.6, 0.22]],
     },
+    /* 3. le coude : virage en L, sable dans le coin (pas de rebond facile) */
     {
       c: [-56, -34],
       par: 3,
@@ -471,7 +531,10 @@ export function init() {
       ],
       tee: [-1.8, 3.2],
       cup: [2.2, -2.8],
+      sand: [[-3, -4, -1.6, -2.6]],
+      bump: [[0.9, -2.8, 0.24]],
     },
+    /* 4. le moulin */
     {
       c: [-56, -46],
       par: 3,
@@ -484,6 +547,7 @@ export function init() {
       ],
       mill: true,
     },
+    /* 5. le zigzag : deux murets en chicane */
     {
       c: [-46, -46],
       par: 3,
@@ -495,10 +559,22 @@ export function init() {
         [1.5, -1.5, -0.5, -1.5, 0.08],
       ],
     },
-    { c: [-36, -46], par: 2, poly: rectP(-1.3, -4.5, 1.3, 4.5), tee: [0, 3.7], cup: [0, -3.7], mover: true },
+    /* 6. la circulation : deux barres qui glissent, en sens contraire */
+    {
+      c: [-36, -46],
+      par: 3,
+      poly: rectP(-1.3, -4.5, 1.3, 4.5),
+      tee: [0, 3.7],
+      cup: [0, -3.7],
+      mover: [
+        [1.4, 0.75, 2.1, 0.45, 0],
+        [-1.4, 0.75, 1.4, 0.45, PI],
+      ],
+    },
+    /* 7. la montée : la fin monte vers le trou, un coup trop mou redescend */
     {
       c: [-36, -58],
-      par: 2,
+      par: 3,
       poly: [
         [-1.2, 4.5],
         [1.2, 4.5],
@@ -509,28 +585,32 @@ export function init() {
       ],
       tee: [0, 3.8],
       cup: [0, -3.9],
-      bump: [[0, 0.3, 0.35]],
+      bump: [[0, 1.2, 0.35]],
+      slope: [
+        [-0.6, -4.5, 0.6, -3, 0, 2.4],
+        [-1.2, -3, 1.2, -1.5, 0, 2.4],
+      ],
     },
+    /* 8. le flipper : quelques plots et une barre mobile devant le trou */
     {
       c: [-46, -58],
       par: 3,
       poly: rectP(-2, -4.5, 2, 4.5),
       tee: [0, 3.8],
-      cup: [0.6, -3.6],
+      cup: [0.6, -3.7],
       bump: [
-        [-1, 2, 0.22],
-        [1, 2, 0.22],
-        [0, 1, 0.22],
-        [-1, 0, 0.22],
-        [1, 0, 0.22],
-        [0, -1, 0.22],
-        [-0.9, -2.3, 0.22],
-        [1.3, -2.2, 0.22],
+        [-1, 1.8, 0.24],
+        [1, 1.8, 0.24],
+        [0, 0.4, 0.24],
+        [-1.2, -1.2, 0.24],
+        [1.2, -1.2, 0.24],
       ],
+      mover: [[-2.7, 1.1, 1.8, 0.5, 0]],
     },
+    /* 9. le U : sable au fond du virage, muret devant le trou (entrée par la droite) */
     {
       c: [-56, -58],
-      par: 3,
+      par: 4,
       poly: [
         [-3, 4.5],
         [-0.8, 4.5],
@@ -543,14 +623,11 @@ export function init() {
       ],
       tee: [-1.9, 3.8],
       cup: [1.9, 3.8],
-      /* plus difficile : plots dans le virage et muret devant le trou (entrée étroite par la droite) */
       segs: [[0.8, 2.7, 2.35, 2.7, 0.08]],
+      sand: [[-0.8, -4.5, 0.8, -3.3]],
       bump: [
-        [0, -3.3, 0.3],
         [-1.9, -0.6, 0.22],
         [1.9, -0.9, 0.22],
-        [-1.2, -3.6, 0.2],
-        [1.2, -3.6, 0.2],
       ],
     },
   ];
@@ -568,7 +645,6 @@ export function init() {
     sunk: 0,
     swing: -9,
     mill: null,
-    moverM: null,
     C: null,
   };
 }
