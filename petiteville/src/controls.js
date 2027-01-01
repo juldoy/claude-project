@@ -134,7 +134,8 @@ export function init() {
   zr.addEventListener('lostpointercapture', endDrag);
   $('act').addEventListener('pointerdown', e => {
     e.preventDefault();
-    if (PV.JAIL && PV.JAIL.until < 1e8) {
+    /* en cellule : seuls le lit (spot `jail`) et « Se lever » restent permis */
+    if (PV.JAIL && PV.JAIL.until < 1e8 && !PV.pose && !(PV.cur && PV.cur.jail)) {
       toast('🔒 Tu es enfermé! Attends la fin de ta peine.');
       return;
     }
