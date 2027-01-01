@@ -110,8 +110,10 @@ export function updateEngine() {
       r = cmotor.a.currentTime,
       lv = radio.st ? 0.6 : 1;
     const e = cmotor.ev;
-    cmotor.o.frequency.setTargetAtTime(e ? 220 + sp * 900 : 34 + sp * 62, r, 0.15);
-    cmotor.o2.frequency.setTargetAtTime(e ? 330 + sp * 1350 : 68 + sp * 124, r, 0.15);
+    /* F1 : moteur aigu qui hurle à haut régime */
+    const hi = u.f1 ? 2.4 : 1;
+    cmotor.o.frequency.setTargetAtTime(e ? 220 + sp * 900 : (34 + sp * 62) * hi, r, 0.15);
+    cmotor.o2.frequency.setTargetAtTime(e ? 330 + sp * 1350 : (68 + sp * 124) * hi, r, 0.15);
     cmotor.f.frequency.setTargetAtTime(e ? 2400 : 200 + sp * 420, r, 0.2);
     cmotor.g.gain.setTargetAtTime((e ? 0.004 + sp * 0.008 : 0.018 + sp * 0.022) * lv, r, 0.2);
   }

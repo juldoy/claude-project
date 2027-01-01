@@ -4,6 +4,7 @@ import { PI, scene } from '../core/engine.js';
 import { M, blob, chrome, emit, glassMat, label } from '../core/textures.js';
 import { makeBike } from './bikes.js';
 import { addRvTypes } from './rv.js';
+import { addF1Type } from './f1car.js';
 
 /* ---------- autos (carrosserie extrudée et arrondie) ---------- */
 export const CARS = {
@@ -136,6 +137,7 @@ export function extrude(shape, W, bev) {
 }
 export function makeCar(color, type = 'berline') {
   if (CARS[type].bike) return makeBike(color, type);
+  if (CARS[type].make) return CARS[type].make(color, type, CARS[type]);
   const S = CARS[type],
     g = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.55, envMapIntensity: 1.2 });
@@ -579,6 +581,7 @@ export function init() {
   };
   /* camping : motorisé, VR classe C, golfette (vehicles/rv.js) */
   addRvTypes(CARS);
+  addF1Type(CARS);
 }
 /* bandes rouges, croix, inscriptions, portes arrière vitrées et gyrophares de l'ambulance */
 function decoAmbulance(g, S, bodyMat, bx) {

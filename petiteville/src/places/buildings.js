@@ -24,6 +24,7 @@ import { buildMall } from './mall.js';
 import { buildPromenade } from './promenade.js';
 import { buildStadium } from './stadium.js';
 import { buildFootball } from './football.js';
+import { buildF1Track } from './f1Track.js';
 import { buildArena } from './arena.js';
 import { buildAquapark } from './aquapark.js';
 import { buildQuarry } from './quarry.js';
@@ -654,6 +655,7 @@ export function buildPlaces() {
   buildPromenade();
   buildStadium();
   buildFootball();
+  buildF1Track();
   buildArena();
   buildCruise();
   buildHotelFloors();

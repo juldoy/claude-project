@@ -25,6 +25,7 @@ import { plook } from './places/buildings.js';
 import { updateCasino } from './places/casino.js';
 import { seatMenu, updateStadium } from './places/stadium.js';
 import { footPeopleAt, updateFootball } from './places/football.js';
+import { F1R, updateF1 } from './places/f1Race.js';
 import { arenaCamClamp, arenaSeatMenu, crowdAt, updateArena } from './places/arena.js';
 import { updateCruise } from './places/cruise.js';
 import { ARC, updateArcade } from './places/arcade.js';
@@ -384,6 +385,7 @@ export function update(dt) {
   updateCasino(dt);
   updateStadium(dt);
   updateFootball(dt);
+  updateF1(dt);
   updateArena(dt);
   updateCruise(dt);
   updatePlaces(dt);
@@ -1322,6 +1324,7 @@ export function start(d) {
       closeMenu,
       toggleCar,
       hud,
+      F1R,
       get player() {
         return PV.player;
       },
