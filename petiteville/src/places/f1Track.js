@@ -6,7 +6,7 @@ import { cars, spots } from './city.js';
 import { mapLabels } from './zoo.js';
 import { makeCar } from '../vehicles/car.js';
 import { F1_TEAMS } from '../vehicles/f1car.js';
-import { propSign } from '../world/props.js';
+import { propPole, propSign } from '../world/props.js';
 import { SKINS, person } from '../characters.js';
 import { f1SeatSit, f1StartRace } from './f1Race.js';
 
@@ -35,6 +35,9 @@ export const F1 = {
   grp: null,
   det: null,
   box: [236, 436, -412, -158],
+  fenceL: null, // boîtes du grillage (fusionnées avec celles de l allée)
+  aurora: [], // matériaux des arches des Aurores (pulsent)
+  gate: [297.5, -173.7], // entrée (portail) au bout de l'allée venant de la place des stades
 };
 const CTRL = [
   [340, -182],
@@ -320,6 +323,9 @@ export function buildF1Track() {
   buildGantries();
   buildSponsors();
   buildPodium();
+  buildFence();
+  buildAccess();
+  buildAurora();
   /* 8 monoplaces dans les garages (toutes conduisibles) */
   F1_TEAMS.forEach((t, k) => {
     const [x, z, h] = F1.garages[k],
@@ -338,7 +344,7 @@ export function buildF1Track() {
     [300, -170],
   ])
     spots.push({ x, z, r: 2.6, where: -1, label: 'Course de F1 (3 tours)', act: () => f1StartRace(3) });
-  mapLabels.push({ n: 'Circuit des Aurores (F1)', door: { x: 300, z: -170 }, box: F1.box });
+  mapLabels.push({ n: 'Circuit des Aurores (F1)', door: { x: 300, z: -150 }, box: F1.box });
 }
 
 /* stands : muret, voie des stands, 8 garages ouverts (on y entre à pied), toit avec enseigne */
@@ -416,7 +422,7 @@ function buildStands() {
   for (let x = x0 - 2; x <= x1 + 2; x += 4) L.push([0.12, 3.2, 0.12, 0x78909c, x, 0, fz]);
   for (const y of [1.1, 2.2, 3.1]) L.push([x1 - x0 + 4, 0.06, 0.06, 0x90a4ae, (x0 + x1) / 2, y, fz]);
   colliders.push({ x0: x0 - 2, x1: x1 + 2, z0: fz - 0.2, z1: fz + 0.2 });
-  colliders.push({ x0, x1, z0: z1, z1: z0 });
+  colliders.push({ x0: x0 - 0.2, x1: x1 + 0.2, z0, z1 }); /* gradins pleins : on ne passe pas au travers */
   colliders.push({ x0: x0 - 0.5, x1: x1 + 0.5, z0: z1 - 0.9, z1: z1 - 0.3 });
   boxes(L);
   /* sièges et spectateurs */
@@ -574,4 +580,172 @@ function buildPodium() {
     return g;
   });
   F1.podium = { x, z, steps: st, drivers };
+}
+
+/* grillage tout autour du circuit (Jul : « ça prendrait un grillage autour de la piste ») : 4 côtés droits = 4 colliders,
+   portail au sud-ouest ; côté sud = même ligne que le grillage des estrades */
+const FENCE = { x0: 227, x1: 438.6, z0: -416, z1: -173.7, h: 3.2 };
+function chainTex() {
+  const t = new THREE.CanvasTexture(
+    (() => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 64;
+      const g = cv.getContext('2d');
+      g.strokeStyle = '#b0bec5';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(64, 64);
+      g.moveTo(64, 0);
+      g.lineTo(0, 64);
+      g.stroke();
+      return cv;
+    })(),
+  );
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function buildFence() {
+  const { x0, x1, z0, z1, h } = FENCE,
+    [gx] = F1.gate,
+    gw = 4.2,
+    segs = [
+      [x0, z0, x1, z0],
+      [x1, z0, x1, z1],
+      [x0, z0, x0, z1],
+      [x0, z1, gx - gw, z1],
+      [F1_GS.x1 + 2, z1, x1, z1],
+    ];
+  /* treillis (texture découpée alphaTest : pas de transparence coûteuse) */
+  const pos = [],
+    uv = [],
+    nor = [],
+    L = [];
+  for (const [ax, az, bx, bz] of segs) {
+    const len = Math.hypot(bx - ax, bz - az),
+      nx = (bz - az) / len,
+      nz = -(bx - ax) / len;
+    const q = [
+      [ax, 0, az, 0, 0],
+      [bx, 0, bz, len, 0],
+      [ax, h, az, 0, h],
+      [ax, h, az, 0, h],
+      [bx, 0, bz, len, 0],
+      [bx, h, bz, len, h],
+    ];
+    for (const [x, y, z, u, v] of q) {
+      pos.push(x, y, z);
+      uv.push(u / 0.5, v / 0.5);
+      nor.push(nx, 0, nz);
+    }
+    for (let k = 0, n = Math.ceil(len / 4); k <= n; k++) {
+      const t = k / n;
+      L.push([0.12, h + 0.1, 0.12, 0x78909c, ax + (bx - ax) * t, 0, az + (bz - az) * t]);
+    }
+    const mx = (ax + bx) / 2,
+      mz = (az + bz) / 2,
+      ry = Math.atan2(bx - ax, bz - az);
+    L.push([0.07, 0.07, len, 0x90a4ae, mx, h, mz, ry]);
+    L.push([0.07, 0.07, len, 0x90a4ae, mx, 0.1, mz, ry]);
+    colliders.push({
+      x0: Math.min(ax, bx) - 0.2,
+      x1: Math.max(ax, bx) + 0.2,
+      z0: Math.min(az, bz) - 0.2,
+      z1: Math.max(az, bz) + 0.2,
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const m = new THREE.MeshStandardMaterial({
+    map: chainTex(),
+    alphaTest: 0.5,
+    side: THREE.DoubleSide,
+    roughness: 0.6,
+    metalness: 0.3,
+  });
+  const o = addMesh(g, m);
+  o.receiveShadow = false;
+  F1.fenceL = L;
+  /* portail d'entrée : 2 piliers solides + arche lumineuse « CIRCUIT DES AURORES » */
+  const P = [];
+  for (const x of [gx - gw - 0.5, F1_GS.x0 - 0.9]) {
+    P.push([1, 6.5, 1, 0x0b1f3a, x, 0, z1]);
+    colliders.push({ x0: x - 0.55, x1: x + 0.55, z0: z1 - 0.55, z1: z1 + 0.55 });
+  }
+  const mid = (gx - gw - 0.5 + F1_GS.x0 - 0.9) / 2,
+    w = F1_GS.x0 - 0.9 - (gx - gw - 0.5);
+  P.push([w + 1, 1.3, 0.8, 0x0b1f3a, mid, 6.5, z1]);
+  L.push(...P);
+  for (const s of [1, -1]) {
+    const l = label('CIRCUIT DES AURORES', '#0b1f3a', '#7fffd4', w, 1.1, F1.det);
+    l.position.set(mid, 7.15, z1 + s * 0.42);
+    l.rotation.y = s > 0 ? 0 : PI;
+  }
+}
+
+/* allée depuis la place publique des stades (esplanade du Stade Boréal) jusqu'au portail, lampadaires et pancarte */
+function buildAccess() {
+  const [gx, gz] = F1.gate,
+    z0 = -112,
+    len = z0 - gz;
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(8, len), M(0xcfc6b4, 0.9));
+  path.rotation.x = -PI / 2;
+  path.position.set(gx, 0.025, (z0 + gz) / 2);
+  path.receiveShadow = true;
+  F1.grp.add(path);
+  /* bordures de damier de chaque côté */
+  const L = [];
+  for (let z = gz + 1; z < z0; z += 2)
+    for (const s of [-1, 1])
+      L.push([
+        0.5,
+        0.02,
+        1,
+        (Math.round(z / 2) + (s > 0 ? 1 : 0)) % 2 ? 0x111111 : 0xffffff,
+        gx + s * 4.25,
+        0.03,
+        z + 0.5,
+      ]);
+  /* grillage, portail et bordures de l'allée : un seul mesh */
+  boxes(F1.fenceL.concat(L), false);
+  /* lampadaires en quinconce (4 : chacun est un objet à part, vu de l'aréna) */
+  for (let k = 0, z = gz + 8; z < z0 - 4; z += 14, k++) propPole(gx + (k % 2 ? 5 : -5), z, 4.5, 0x37474f, 0xfff3c4);
+  /* pancarte à l'entrée de l'allée (revole sous une auto) */
+  const p1 = box(0.2, 2.2, 0.2, 0x546e7a, gx - 7.4, 0, z0 - 1);
+  const p2 = box(0.2, 2.2, 0.2, 0x546e7a, gx - 4.6, 0, z0 - 1);
+  const l = label('🏁 CIRCUIT DE F1', '#0b1f3a', '#7fffd4', 3.6, 1, scene);
+  l.position.set(gx - 6, 2.7, z0 - 0.85);
+  propSign([p1, p2, l], [p1, p2], 0.1);
+}
+
+/* arches des Aurores : 3 grandes arches lumineuses (vert, turquoise, violet) au-dessus de la grille de départ */
+function buildAurora() {
+  const cols = [0x39ff9e, 0x2de2e6, 0xb266ff],
+    geos = [],
+    c = new THREE.Color();
+  cols.forEach((cc, k) => {
+    const i = (F1.N - 10 - k * 9) % F1.N,
+      p = F1.P[i],
+      g = new THREE.TorusGeometry(F1.hw + 4, 0.45, 8, 40, PI);
+    g.rotateY(angOf(i));
+    g.translate(p[0], 0, p[1]);
+    c.set(cc);
+    const n = g.attributes.position.count,
+      col = new Float32Array(n * 3);
+    for (let j = 0; j < n; j++) col.set([c.r, c.g, c.b], j * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geos.push(g);
+    for (const s of [-1, 1]) {
+      const [x, z] = f1At(i, s * (F1.hw + 4));
+      colliders.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 });
+    }
+  });
+  /* une seule géométrie, couleur sans éclairage (lumineuse) qui pulse par la couleur du matériau */
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true }),
+    o = new THREE.Mesh(mergeBufferGeometries(geos), m);
+  o.userData.f1 = true;
+  F1.grp.add(o);
+  F1.aurora.push(m);
 }
